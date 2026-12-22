@@ -31,6 +31,7 @@ async function completePayment(page: Page) {
     page.getByText("Demo payment confirmed", { exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "View and download tickets" }).click();
+  await expect(page).toHaveURL(/\/checkout\/[^/]+\/tickets$/);
 }
 
 test("partial refund releases precisely one admission, waitlist converts, and host reschedules", async ({
@@ -101,7 +102,10 @@ test("partial refund releases precisely one admission, waitlist converts, and ho
     expect((await second.request.get(ownerCare)).status()).toBe(404);
 
     await host.goto(`/host/events/${seed.event_id}/operations`);
-    await host.getByLabel("Action", { exact: true }).selectOption("reschedule");
+    // Not by label: an exact label would have to include the options in it.
+    await host
+      .getByRole("combobox", { name: "Action", exact: true })
+      .selectOption("reschedule");
     await host.getByLabel("Scope (Asia/Dhaka)").selectOption({ index: 1 });
     await host.getByLabel("New start (Asia/Dhaka)").fill("2099-12-21T14:00");
     await host

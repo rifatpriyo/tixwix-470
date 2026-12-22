@@ -19,6 +19,7 @@
     "worker:post-purchase": "node --env-file-if-exists=.env.local scripts/post-purchase-worker.mjs",
     "test:preview": "node scripts/verify-preview.mjs",
     "test:lab": "playwright test --config playwright.lab.config.ts",
+    "test:flow": "playwright test --config playwright.flow.config.ts",
     "lab:shots": "node scripts/lab-shots.mjs",
     "lab:hall": "node scripts/lab-hall.mjs",
     "demo:events": "node --no-warnings scripts/seed-demo-events.mjs"
