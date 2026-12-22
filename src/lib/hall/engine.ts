@@ -123,6 +123,8 @@ export class Hall {
     washes: THREE.MeshBasicMaterial[];
   };
   private ready = false;
+  /** The last click, to tell a double click by. */
+  private clicked = { index: -1, time: 0, changed: false };
   private frame = 0;
   private last = 0;
   private moving = false;
@@ -237,6 +239,8 @@ export class Hall {
     if (view.kind === "tour") return this.tour();
     if (view.kind === "seat" && !this.index.has(view.id)) return;
     this.view = view;
+    // A click before this and one after it are not a double click.
+    this.clicked.index = -1;
     if (view.kind !== "seat") this.labels.showTags(true);
     this.go(this.poseOf(view), () => this.settle(view));
     this.options.onView?.(view);
@@ -1103,7 +1107,6 @@ export class Hall {
     const fingers = new Map<number, { x: number; y: number }>();
     let moved = 0;
     let turning = false;
-    let before = { index: -1, time: 0, changed: false };
     let hovered = -1;
     const hover = (index: number) => {
       canvas.style.cursor = index >= 0 ? "pointer" : "grab";
@@ -1182,16 +1185,17 @@ export class Hall {
       if (index < 0) return;
       const { id } = this.seats[index];
       const again =
-        before.index === index && event.timeStamp - before.time < 350;
+        this.clicked.index === index &&
+        event.timeStamp - this.clicked.time < 350;
       if (again) {
         // The first click has already picked or let go. Sitting down in a seat
         // should leave it as it was before both.
-        if (before.changed) this.options.onPick?.(id);
-        before.index = -1;
+        if (this.clicked.changed) this.options.onPick?.(id);
+        this.clicked.index = -1;
         this.options.onSit?.(id);
         return;
       }
-      before = {
+      this.clicked = {
         index,
         time: event.timeStamp,
         changed: this.options.onPick?.(id) ?? false,
@@ -1240,8 +1244,9 @@ export class Hall {
       },
       options,
     );
-    const seen = new IntersectionObserver(([entry]) => {
-      visible.view = entry.isIntersecting;
+    const seen = new IntersectionObserver((entries) => {
+      // A slow page can deliver leaving and coming back together.
+      visible.view = entries.at(-1)!.isIntersecting;
       show();
     });
     seen.observe(this.host);

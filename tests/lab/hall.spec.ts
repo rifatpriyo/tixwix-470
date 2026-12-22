@@ -91,6 +91,8 @@ test("pointing at a seat tells the same as its colour", async ({
   await expect(page.getByText(/^Row [A-Z], seat/)).toHaveCount(0);
 });
 test("any input ends the tour", async ({ page }) => {
+  // The tour draws all the time, which software does slowly. Fewer pixels help.
+  await page.setViewportSize({ width: 390, height: 560 });
   await open(page, "/lab/hall-auditorium?size=small");
   const start = page.getByRole("button", { name: "Take a tour" });
   await start.click();
