@@ -9,6 +9,11 @@
 - Set `lang={textLang(text)}` on titles and descriptions people write, and add no negative letter spacing: both matter for Bangla.
 - Look at your work in `/lab` on the dev server. Add new screens and states to `src/app/lab/screens.tsx`, then run `npm run lab:shots`. Lab routes end in `.lab.tsx` so production leaves them out. Do not add a lab `layout` file.
 - `npm run test:lab` checks how those screens behave, and scans them for accessibility faults. Add a test when you add behaviour.
+- Lab screens can be used, not only looked at. `/lab/event?reserve=401`, `409` or `offline` sets how asking for seats ends, and the buttons on the checkout screens lead to the next state. `lab-frame.tsx` gives all those answers.
+- The seat map, the hall and the side panel share one selection, kept in `seat-booking.tsx`. Choosing seats together, the nearest free seat and arrow keys are pure functions in `src/lib/best-seats.ts` and `src/lib/seat-map.ts`.
+- A ticket's code sits on `.qr`, white in both themes, with its four modules of margin. The tests read it with `jsqr`. The door view and `src/lib/ticket-document.ts` follow the same ticket design.
+- When a button disappears after its work, move the focus to what replaced it. `checkout-panel.tsx` and `booking-care.tsx` show how.
+- `npm run test:flow` books, pays and refunds in the real app, by keyboard and by touch. Stop the development server first. `tests/support/stand-in.mjs` answers in place of Supabase, so add to it when the app makes a new kind of call.
 - The 3D hall is `src/lib/hall`: plain three.js, no React, wrapped by `src/components/seat-preview.tsx`. Decide positions and cameras in `layout.ts`, `dims.ts` and `camera.ts`, which are pure and unit tested. Seats change in place; never rebuild the scene for new availability. Add static shapes through `Kit` so that they merge: the whole hall must stay under 60 draw calls. After any change run `npm run lab:hall` and look at `.qa/hall`.
 - Never add a `loading.tsx` above a public page. Its placeholder is all a visitor without JavaScript sees, and an unknown event would answer 200. Private sections have their own.
 - The browser tests find controls by accessible name. Read `tests/e2e` and `tests/e2e-live` before renaming one.

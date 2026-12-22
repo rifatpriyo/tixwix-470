@@ -6,7 +6,7 @@ This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) 
 
 F5 (price and availability filters, full sorting) works only where the owner has applied `20261222140000_catalogue_filters.sql`. Elsewhere the site falls back to the older search and hides those controls; keep that fallback.
 
-Still partial, so do not call them complete: F2 (one mapped category, at most 8 rows of 12 seats), and F9 (no real payment gateway).
+Still partial, so do not call them complete: F2 (one mapped category, at most 8 rows of 12 seats), F9 (no real payment gateway), and F19 (only "best seats together").
 
 The interface is being redesigned in parts. `docs/ui-overhaul/PLAN.md` is the owner's request for that work and describes the design direction. Do one part at a time, when asked.
 
@@ -19,7 +19,7 @@ Preserve existing work and unrelated changes. Never reset a shared/production da
 - Validate user identity on the server and read roles from the protected database. Never authorize from client-submitted IDs, roles, or editable Auth metadata.
 - Use Node from `.nvmrc` or supported Node 24 LTS.
 - Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` for relevant changes. Run `npm run test:e2e` after a production build when UI/routes change.
-- Distinguish mocked tests, embedded PostgreSQL tests, and actual Supabase integration tests. The real integration suite is opt-in via `SUPABASE_TEST_*` variables; skipped tests are not passes.
+- Distinguish mocked tests, embedded PostgreSQL tests, and actual Supabase integration tests. `npm run test:flow` runs the real app on an embedded database behind a stand-in for Supabase, so it is not a Supabase test. The real integration suite is opt-in via `SUPABASE_TEST_*` variables; skipped tests are not passes.
 
 ## Context7
 
