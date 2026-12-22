@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 const config: NextConfig = {
   poweredByHeader: false,
@@ -23,4 +24,28 @@ const config: NextConfig = {
     ];
   },
 };
-export default config;
+
+// The design lab (src/app/lab) uses `page.lab.tsx` and `route.lab.ts`. Only the
+// development server knows those names, so production builds leave the lab out
+// and answer /lab with a 404.
+const development: NextConfig = {
+  ...config,
+  pageExtensions: ["lab.tsx", "lab.ts", "tsx", "ts"],
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          // Fixture events have ids that start with "1ab"; see lab/fixtures.ts.
+          source: "/api/event-posters/:id(1ab[0-9a-f-]+)",
+          destination: "/lab/poster/:id",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
+};
+
+export default function nextConfig(phase: string) {
+  return phase === PHASE_DEVELOPMENT_SERVER ? development : config;
+}

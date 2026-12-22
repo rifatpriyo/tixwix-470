@@ -1,0 +1,637 @@
+import type { Ticket } from "@/lib/checkout";
+import type { HostApplication, Review } from "@/lib/domain";
+import type { EventDetail, EventReview, EventStatus } from "@/lib/events";
+import type {
+  BookingCare,
+  EventOperations,
+  Notice,
+  RefundPolicy,
+  WaitlistEntry,
+} from "@/lib/post-purchase";
+import type { PromoCampaign } from "@/lib/checkout";
+import type { Inventory, Reservation, Seat } from "@/lib/reservations";
+
+/** Every fixture id starts with "1ab", so the poster rewrite in next.config.ts
+    can tell lab events from real ones. */
+export const labId = (kind: number, index: number) =>
+  `1ab${kind.toString(16).padStart(5, "0")}-0000-4000-8000-${String(index).padStart(12, "0")}`;
+const hour = 3_600_000;
+const day = 24 * hour;
+/** Midnight in Dhaka today, so dates stay believable whenever the lab opens. */
+const today = () => Math.floor((Date.now() + 6 * hour) / day) * day - 6 * hour;
+const at = (days: number, hours: number) =>
+  new Date(today() + days * day + hours * hour).toISOString();
+
+type Layout = [rows: number, columns: number, taken: "some" | "all"] | null;
+type Spec = {
+  title: string;
+  category: EventDetail["category"];
+  venue: [name: string, address: string, city: string];
+  organizer: string;
+  description: string;
+  sessions: [days: number, hours: number, length: number, canceled?: true][];
+  tickets: [name: string, taka: number, capacity: number][];
+  layout: Layout;
+  poster?: false;
+};
+const specs: Spec[] = [
+  {
+    title: "Monsoon Static",
+    category: "concert",
+    venue: ["Acoustic Hall", "12 Dhanmondi Road", "Dhaka"],
+    organizer: "Rooftop Sessions",
+    description:
+      "Four bands, one night, and a set built around the sound of rain on tin roofs.\n\nDoors open an hour before the first set. Seats are numbered in the hall; the floor is standing.",
+    sessions: [
+      [2, 19, 3],
+      [3, 19, 3],
+      [4, 19, 3, true],
+    ],
+    tickets: [
+      ["Hall seat", 1200, 96],
+      ["Standing floor", 600, 150],
+    ],
+    layout: [8, 12, "some"],
+  },
+  {
+    title: "মেঘের পরে রোদ",
+    category: "concert",
+    venue: ["ছায়ানট মিলনায়তন", "ধানমন্ডি", "ঢাকা"],
+    organizer: "সুরের ধারা",
+    description:
+      "বর্ষার গান ও কবিতার এক সন্ধ্যা। পুরোনো সুর, নতুন কণ্ঠ।\n\nঅনুষ্ঠান শুরুর এক ঘণ্টা আগে গেট খুলবে।",
+    sessions: [[5, 18.5, 2.5]],
+    tickets: [["সাধারণ আসন", 500, 24]],
+    layout: [4, 6, "some"],
+  },
+  {
+    title: "The Last Ferry to Barishal",
+    category: "movie",
+    venue: ["Riverside Cinema", "Sadarghat Terminal Road", "Dhaka"],
+    organizer: "Riverside Cinema",
+    description:
+      "A quiet thriller set over one night crossing. In Bangla with English subtitles.",
+    sessions: [
+      [0, 21, 2],
+      [1, 18, 2],
+      [1, 21, 2],
+    ],
+    tickets: [["Standard", 450, 96]],
+    layout: [8, 12, "some"],
+  },
+  {
+    title: "Nobody Laughs in Mirpur",
+    category: "comedy",
+    venue: ["Basement 27", "Road 11, Banani", "Dhaka"],
+    organizer: "Open Mic Dhaka",
+    description:
+      "Six stand-ups try new material. Some of it will work. Ages 16 and over.",
+    sessions: [[1, 20, 2]],
+    tickets: [["Seat", 350, 24]],
+    layout: [4, 6, "all"],
+  },
+  {
+    title: "Friday Night Five-a-Side Final",
+    category: "sports",
+    venue: ["Northside Turf", "Sector 7, Uttara", "Dhaka"],
+    organizer: "Northside League",
+    description: "Eight teams, one trophy, and a very short pitch.",
+    sessions: [[4, 17, 4]],
+    tickets: [
+      ["Stand", 200, 400],
+      ["Pitch side", 500, 40],
+    ],
+    layout: null,
+  },
+  {
+    title: "Clay, Ink and Tea: a weekend makers’ fair",
+    category: "other",
+    venue: ["Old Mill Yard", "Zindabazar", "Sylhet"],
+    organizer: "Makers of Sylhet",
+    description:
+      "Forty stalls, two workshops, and tea from the hills behind the yard.",
+    sessions: [
+      [9, 10, 9],
+      [10, 10, 9],
+    ],
+    tickets: [["Day entry", 0, 800]],
+    layout: null,
+    poster: false,
+  },
+  {
+    title: "রাত বারোটার নাটক",
+    category: "other",
+    venue: ["মহিলা সমিতি মঞ্চ", "নাটক সরণি, বেইলি রোড", "ঢাকা"],
+    organizer: "মঞ্চকথা",
+    description: "এক রাতের গল্প, তিনটি চরিত্র, একটি বন্ধ দরজা।",
+    sessions: [
+      [6, 19, 1.5],
+      [7, 19, 1.5],
+    ],
+    tickets: [["আসন", 300, 48]],
+    layout: [4, 12, "some"],
+  },
+  {
+    title: "Bassline Warehouse",
+    category: "concert",
+    venue: ["Dock 4", "Agrabad Commercial Area", "Chattogram"],
+    organizer: "Low End Theory CTG",
+    description: "Drum and bass until late. Standing only.",
+    sessions: [[8, 22, 5]],
+    tickets: [
+      ["Early entry", 800, 100],
+      ["General admission", 1000, 300],
+    ],
+    layout: null,
+  },
+  {
+    title: "Paper Lantern Planet",
+    category: "movie",
+    venue: ["Riverside Cinema", "Sadarghat Terminal Road", "Dhaka"],
+    organizer: "Riverside Cinema",
+    description: "Hand-drawn animation for ages six and up. 84 minutes.",
+    sessions: [
+      [2, 11, 1.5],
+      [2, 15, 1.5],
+    ],
+    tickets: [["Standard", 350, 96]],
+    layout: [8, 12, "some"],
+  },
+  {
+    title: "Two Mics, One Rickshaw",
+    category: "comedy",
+    venue: ["Basement 27", "Road 11, Banani", "Dhaka"],
+    organizer: "Open Mic Dhaka",
+    description: "An improvised double act. You supply the destination.",
+    sessions: [[12, 20, 1.5]],
+    tickets: [["Seat", 400, 24]],
+    layout: [4, 6, "some"],
+  },
+  {
+    title: "Hill Tracts Trail Run 25K",
+    category: "sports",
+    venue: ["Start Line, Lakeside Field", "Rangamati Sadar", "Rangamati"],
+    organizer: "Trail Runners BD",
+    description: "A marked course with four water points and one long climb.",
+    sessions: [[20, 6, 6]],
+    tickets: [["Runner", 1500, 250]],
+    layout: null,
+  },
+  {
+    title: "Strings After Dark",
+    category: "concert",
+    venue: ["Acoustic Hall", "12 Dhanmondi Road", "Dhaka"],
+    organizer: "Rooftop Sessions",
+    description: "A string quartet plays by lamplight for ninety minutes.",
+    sessions: [[15, 20, 1.5]],
+    tickets: [["Hall seat", 1500, 96]],
+    layout: [8, 12, "some"],
+  },
+  {
+    title:
+      "Boundary Rope: a cricket documentary with live commentary and questions",
+    category: "movie",
+    venue: ["Campus Auditorium", "Mohakhali", "Dhaka"],
+    organizer: "Film Society",
+    description: "A long title, kept here to test how cards wrap.",
+    sessions: [[11, 17, 2]],
+    tickets: [["Seat", 150, 48]],
+    layout: [4, 12, "some"],
+  },
+  {
+    title: "Kite Day",
+    category: "other",
+    venue: ["Riverbank Field", "Keraniganj", "Dhaka"],
+    organizer: "Old Town Kite Club",
+    description: "Bring a kite or build one on the day.",
+    sessions: [[25, 9, 8]],
+    tickets: [["Entry", 100, 1000]],
+    layout: null,
+  },
+];
+
+export const labEvents = (): EventDetail[] =>
+  specs.map((spec, index) => {
+    const sessions = spec.sessions.map(
+      ([days, hours, length, canceled], n) => ({
+        id: labId(2, index * 10 + n),
+        starts_at: at(days, hours),
+        ends_at: at(days, hours + length),
+        canceled_at: canceled ? at(-1, 12) : null,
+      }),
+    );
+    const tickets = spec.tickets.map(([name, taka, capacity], n) => ({
+      id: labId(3, index * 10 + n),
+      name,
+      price_minor: taka * 100,
+      capacity,
+    }));
+    return {
+      id: labId(1, index),
+      host_id: labId(9, 0),
+      slug: `lab-${index}`,
+      title: spec.title,
+      description: spec.description,
+      category: spec.category,
+      organizer_name: spec.organizer,
+      status: "published",
+      version: 1,
+      created_at: at(-20, 10),
+      updated_at: at(-10, 10),
+      venue: {
+        name: spec.venue[0],
+        address: spec.venue[1],
+        city: spec.venue[2],
+      },
+      sessions,
+      tickets,
+      poster: spec.poster === false ? null : `lab/${index}.svg`,
+      next_session: sessions[0].starts_at,
+      starting_price: Math.min(...tickets.map((t) => t.price_minor)),
+    };
+  });
+/** Named events for screens that need a particular shape. */
+export const labSlug = {
+  large: "lab-0",
+  small: "lab-1",
+  soldOut: "lab-3",
+  general: "lab-4",
+  noPoster: "lab-5",
+};
+export const labEvent = (slug: string) =>
+  labEvents().find((event) => event.slug === slug);
+
+function seats([rows, columns, taken]: NonNullable<Layout>, category: string) {
+  return Array.from({ length: rows * columns }, (_, index): Seat => {
+    const row = Math.floor(index / columns);
+    const number = (index % columns) + 1;
+    const letter = String.fromCharCode(65 + row);
+    return {
+      id: labId(4, index),
+      category_id: category,
+      section: "Main",
+      row_label: letter,
+      row_index: row,
+      seat_number: number,
+      columns,
+      label: `${letter}${number}`,
+      // A fixed pattern, so screenshots can be compared.
+      available: taken === "some" && (index * 7 + row * 3) % 11 > 2,
+    };
+  });
+}
+export function labInventory(session: string): Inventory | null {
+  const index = labEvents().findIndex((event) =>
+    event.sessions.some((s) => s.id === session),
+  );
+  if (index < 0) return null;
+  const event = labEvents()[index];
+  const { layout } = specs[index];
+  const canceled = !!event.sessions.find((s) => s.id === session)?.canceled_at;
+  return {
+    session_id: session,
+    server_now: new Date().toISOString(),
+    eligible: !canceled,
+    canceled,
+    preview: layout ? "concert-hall-v1" : null,
+    seats: layout ? seats(layout, event.tickets[0].id) : [],
+    categories: event.tickets.map((ticket, n) => {
+      const numbered = !!layout && n === 0;
+      return {
+        id: ticket.id,
+        name: ticket.name,
+        price_minor: ticket.price_minor ?? 0,
+        kind: numbered ? "numbered" : "general_admission",
+        remaining: numbered ? null : Math.floor((ticket.capacity ?? 0) * 0.3),
+      };
+    }),
+  };
+}
+
+const policy: RefundPolicy = {
+  id: labId(5, 1),
+  version: 2,
+  cutoff_hours: 24,
+  refund_percent: 80,
+  demo_default: false,
+};
+export type LabCheckout =
+  "pending" | "failed" | "expired" | "review" | "confirmed";
+export function labBooking(kind: LabCheckout): Reservation {
+  const event = labEvents()[0];
+  const now = Date.now();
+  // The next ten-minute mark, so refreshes do not restart the countdown.
+  const expires = (Math.floor(now / 600_000) + 1) * 600_000;
+  const open = kind === "pending" || kind === "failed";
+  const payment = {
+    id: labId(6, 1),
+    booking_id: labId(6, 0),
+    quote_version: 1,
+    provider: "demo" as const,
+    subtotal_minor: 300_000,
+    discount_minor: 25_000,
+    amount_minor: 275_000,
+    promo_code: "MONSOON",
+    currency: "BDT" as const,
+    expires_at: new Date(expires).toISOString(),
+    created_at: new Date(now).toISOString(),
+  };
+  return {
+    id: labId(6, 0),
+    event_id: event.id,
+    session_id: event.sessions[0].id,
+    event_title: event.title,
+    venue_name: event.venue!.name,
+    starts_at: event.sessions[0].starts_at,
+    state: open ? "pending" : kind === "confirmed" ? "confirmed" : "expired",
+    expires_at: new Date(expires).toISOString(),
+    created_at: new Date(now).toISOString(),
+    confirmed_at: kind === "confirmed" ? new Date(now).toISOString() : null,
+    checkout_open: open,
+    subtotal_minor: 300_000,
+    discount_minor: 25_000,
+    total_minor: 275_000,
+    currency: "BDT",
+    promo_code: "MONSOON",
+    quote_version: 1,
+    refund_policy: policy,
+    payment:
+      kind === "failed"
+        ? { ...payment, state: "failed" }
+        : kind === "confirmed"
+          ? { ...payment, state: "succeeded" }
+          : null,
+    reconciliation:
+      kind === "review"
+        ? {
+            reference: labId(6, 9),
+            reason: "hold_expired",
+            received_at: new Date(now).toISOString(),
+          }
+        : null,
+    server_now: new Date(now).toISOString(),
+    items: [
+      {
+        id: labId(6, 2),
+        category_id: event.tickets[0].id,
+        seat_id: labId(4, 40),
+        label: "Main D5",
+        category_name: "Hall seat",
+        quantity: 1,
+        unit_price_minor: 120_000,
+      },
+      {
+        id: labId(6, 3),
+        category_id: event.tickets[0].id,
+        seat_id: labId(4, 41),
+        label: "Main D6",
+        category_name: "Hall seat",
+        quantity: 1,
+        unit_price_minor: 120_000,
+      },
+      {
+        id: labId(6, 4),
+        category_id: event.tickets[1].id,
+        seat_id: null,
+        label: "Standing floor",
+        category_name: "Standing floor",
+        quantity: 1,
+        unit_price_minor: 60_000,
+      },
+    ],
+  };
+}
+
+export function labTickets(): Ticket[] {
+  const event = labEvents()[0];
+  const base = {
+    booking_id: labId(6, 0),
+    session_id: event.sessions[0].id,
+    event_title: event.title,
+    venue_name: event.venue!.name,
+    starts_at: event.sessions[0].starts_at!,
+    checked_in_at: null,
+  };
+  return [
+    {
+      ...base,
+      id: labId(7, 1),
+      category_name: "Hall seat",
+      label: "Main D5",
+      is_numbered: true,
+      admission_number: 1,
+      code: "1a2b3c4d5e6f70818293a4b5c6d7e8f9",
+      status: "valid",
+    },
+    {
+      ...base,
+      id: labId(7, 2),
+      category_name: "Hall seat",
+      label: "Main D6",
+      is_numbered: true,
+      admission_number: 1,
+      code: "",
+      status: "refund_pending",
+    },
+    {
+      ...base,
+      id: labId(7, 3),
+      category_name: "Standing floor",
+      label: "Standing floor",
+      is_numbered: false,
+      admission_number: 1,
+      code: "",
+      status: "canceled",
+    },
+  ];
+}
+export function labCare(): BookingCare {
+  const starts = labEvents()[0].sessions[0].starts_at;
+  return {
+    mode: "voluntary",
+    schedule: null,
+    effective_start: starts,
+    original_start: starts,
+    terms: policy,
+    legacy_state: null,
+    legacy_needed: false,
+    options: [
+      {
+        id: labId(7, 1),
+        label: "Main D5",
+        paid_minor: 110_000,
+        refund_minor: 88_000,
+        eligible: true,
+        reason: null,
+      },
+      {
+        id: labId(7, 2),
+        label: "Main D6",
+        paid_minor: 110_000,
+        refund_minor: 88_000,
+        eligible: false,
+        reason: "A refund for this ticket is in progress.",
+      },
+    ],
+    refunds: [
+      {
+        id: labId(8, 1),
+        booking_id: labId(6, 0),
+        provider: "demo",
+        amount_minor: 88_000,
+        reason: "voluntary",
+        state: "processing",
+        created_at: at(-1, 14),
+        updated_at: at(-1, 14),
+        items: [{ ticket_id: labId(7, 2), amount_minor: 88_000 }],
+        history: [
+          {
+            id: 1,
+            state: "processing",
+            created_at: at(-1, 14),
+            detail: null,
+            provider_reference: null,
+          },
+        ],
+      },
+    ],
+  };
+}
+export const labWaitlist = (): WaitlistEntry[] =>
+  (["offered", "queued", "expired"] as const).map((state, index) => ({
+    id: labId(10, index),
+    state,
+    deadline: state === "offered" ? at(0, 23) : null,
+    booking_id: null,
+    event_title: labEvents()[3 - index].title,
+    event_slug: labEvents()[3 - index].slug,
+    category_name: "Seat",
+    starts_at: labEvents()[3 - index].next_session!,
+    quantity: index + 1,
+  }));
+export const labNotices = (): Notice[] => [
+  {
+    id: labId(11, 0),
+    kind: "waitlist",
+    title: "A seat is available",
+    message: "Accept the offer before it expires tonight.",
+    booking_id: null,
+    waitlist_id: labId(10, 0),
+    delivered_at: at(0, 9),
+    read_at: null,
+  },
+  {
+    id: labId(11, 1),
+    kind: "refund",
+    title: "Refund update",
+    message: "Your refund is being processed.",
+    booking_id: labId(6, 0),
+    waitlist_id: null,
+    delivered_at: at(-1, 15),
+    read_at: at(-1, 16),
+  },
+];
+
+/** The same events as a host sees them, one in each status. */
+export function labManaged(): { event: EventDetail; reviews: EventReview[] }[] {
+  const statuses: EventStatus[] = [
+    "changes_requested",
+    "draft",
+    "pending_review",
+    "published",
+  ];
+  return statuses.map((status, index) => {
+    const event = { ...labEvents()[index], status };
+    if (status === "draft") {
+      event.title = "";
+      event.next_session = null;
+    }
+    return {
+      event,
+      reviews:
+        status === "changes_requested"
+          ? [
+              {
+                id: labId(12, index),
+                event_id: event.id,
+                actor_id: labId(9, 1),
+                previous_status: "pending_review",
+                new_status: "changes_requested",
+                feedback: "Please say which entrance guests should use.",
+                created_at: at(-1, 11),
+              },
+            ]
+          : [],
+    };
+  });
+}
+export const labOperations = (): EventOperations => ({
+  title: labEvents()[0].title,
+  policy,
+  server_now: new Date().toISOString(),
+  sessions: labEvents()[0].sessions.map((session, index) => ({
+    id: session.id,
+    starts_at: session.starts_at!,
+    ends_at: session.ends_at,
+    revision: 1,
+    canceled_at: session.canceled_at ?? null,
+    unused: [38, 12, 0][index],
+  })),
+  history: [
+    {
+      id: labId(13, 0),
+      revision: 1,
+      action: "cancel",
+      reason: "The hall is closed for repairs that evening.",
+      old_start: labEvents()[0].sessions[2].starts_at!,
+      old_end: null,
+      new_start: null,
+      new_end: null,
+      session_id: labEvents()[0].sessions[2].id,
+      created_at: at(-1, 12),
+      actor_id: labId(9, 0),
+    },
+  ],
+});
+export const labPromos = (): PromoCampaign[] => [
+  {
+    id: labId(14, 0),
+    event_id: labEvents()[0].id,
+    version: 1,
+    code: "MONSOON",
+    kind: "fixed",
+    value: 25_000,
+    starts_at: at(-5, 0),
+    ends_at: at(2, 0),
+    minimum_subtotal_minor: 100_000,
+    usage_limit: 100,
+    per_customer_limit: 1,
+    enabled: true,
+  },
+];
+export const labApplication: HostApplication = {
+  id: labId(15, 0),
+  applicant_id: labId(9, 0),
+  previous_application_id: null,
+  organizer_name: "Rooftop Sessions",
+  contact_email: "hello@example.com",
+  contact_phone: "+8801700000000",
+  description:
+    "We run small acoustic nights on rooftops and in borrowed halls, usually for under two hundred people.",
+  status: "rejected",
+  reviewed_by: labId(9, 1),
+  reviewed_at: "2026-11-02T08:00:00Z",
+  feedback: "Add a phone number we can reach during events.",
+  created_at: "2026-11-01T08:00:00Z",
+  updated_at: "2026-11-02T08:00:00Z",
+};
+export const labReviews: Review[] = [
+  {
+    id: labId(16, 0),
+    application_id: labApplication.id,
+    reviewer_id: labId(9, 1),
+    decision: "rejected",
+    feedback: labApplication.feedback,
+    created_at: "2026-11-02T08:00:00Z",
+  },
+];

@@ -17,7 +17,8 @@
     "test:e2e:live": "playwright test --config playwright.live.config.ts",
     "test:postgres": "node tests/native/reservations.mjs",
     "worker:post-purchase": "node --env-file-if-exists=.env.local scripts/post-purchase-worker.mjs",
-    "test:preview": "node scripts/verify-preview.mjs"
+    "test:preview": "node scripts/verify-preview.mjs",
+    "lab:shots": "node scripts/lab-shots.mjs"
   },
   "dependencies": {
     "@fontsource-variable/anek-bangla": "^5.3.1",
