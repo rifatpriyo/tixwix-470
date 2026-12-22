@@ -132,6 +132,14 @@ test("says so when no answer came back, and knows the second try", async ({
   await page.keyboard.press("Enter");
   await expect(answer(page)).toContainText("already checked in");
   await expect(answer(page)).toContainText("probably went through");
+
+  // An error is an answer: it says what is wrong, and can be skipped.
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Ticket code").fill("E-error");
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
+  await expect(answer(page)).toContainText("Session unavailable.");
+  await page.getByRole("button", { name: "Skip this ticket" }).click();
+  await expect(page.getByLabel("Ticket code")).toBeFocused();
 });
 
 test("keeps the code entry when the camera is refused", async ({ page }) => {

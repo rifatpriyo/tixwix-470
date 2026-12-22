@@ -10,8 +10,9 @@ export const EventStatusBadge = ({ status }: { status: EventStatus }) => (
           ? "warning"
           : "secondary"
     }
-    className="capitalize"
   >
-    {status.replaceAll("_", " ")}
+    <span className="inline-block first-letter:uppercase">
+      {status.replaceAll("_", " ")}
+    </span>
   </Badge>
 );

@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { CheckCircledIcon } from "@radix-ui/react-icons";
 import { buttonVariants } from "@/components/ui/button";
 import type { QueueItem } from "@/components/review-queue";
+import { cn } from "@/lib/utils";
 
 /** Stays at the bottom of the window while the page above it scrolls. */
 export function DecisionBar({
@@ -17,7 +18,12 @@ export function DecisionBar({
   return (
     <section
       aria-label={label}
-      className="sticky bottom-0 z-10 -mx-4 mt-10 border-t bg-background px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0"
+      className={cn(
+        "sticky bottom-0 z-10 -mx-4 mt-10 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0 @3xl:pt-4",
+        // On a phone the box for words is one line until there are some, so that
+        // the page above it can be read.
+        "@max-3xl:[&_textarea]:field-sizing-content @max-3xl:[&_textarea]:max-h-40 @max-3xl:[&_textarea]:min-h-11",
+      )}
     >
       {children}
     </section>

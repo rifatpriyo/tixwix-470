@@ -63,6 +63,11 @@ test.describe("the event editor", () => {
     page,
   }) => {
     await open(page, "/lab/editor-draft");
+    // The bar at the bottom leads to the list of what is missing.
+    await page.getByRole("link", { name: /things are still missing/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "Before you submit" }),
+    ).toBeInViewport();
     await page.getByRole("button", { name: "Submit for review" }).click();
     await expect(page.getByRole("status")).toContainText(
       "Check the highlighted fields.",

@@ -583,8 +583,19 @@ export function EventEditor({
                     : record.status === "published"
                       ? "Live as you see it here."
                       : left
-                        ? `Saved. ${left === 1 ? "1 thing is" : `${left} things are`} still missing.`
+                        ? "Saved. "
                         : "Everything is saved."}
+              {/* On a phone the list is far below. */}
+              {record &&
+                !dirty &&
+                !locked &&
+                record.status !== "published" &&
+                left > 0 && (
+                  <a href="#checklist" className="text-link">
+                    {left === 1 ? "1 thing is" : `${left} things are`} still
+                    missing
+                  </a>
+                )}
             </p>
           )}
           {!locked && (

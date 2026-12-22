@@ -177,6 +177,7 @@ export function CheckInPanel({
       setBusy(true);
       let outcome: Outcome = "unchecked";
       let detail = noAnswer;
+      let answered = true;
       if (!credential.trim() || credential.trim().length > 128) {
         outcome = "invalid";
       } else {
@@ -198,16 +199,15 @@ export function CheckInPanel({
             if ("checked_in_at" in data.result)
               detail = `Let in: ${letIn(data.result.checked_in_at, Date.now())}.`;
           } else if (data.error) detail = data.error;
+          else answered = false;
         } catch {
-          /* Stays "unchecked". */
+          answered = false;
         }
       }
-      if (outcome === "unchecked") lost.current.add(credential);
-      else {
-        const again = lost.current.delete(credential);
-        if (outcome === "already_checked_in" && again)
-          detail += " The try without an answer probably went through.";
-      }
+      if (!answered) lost.current.add(credential);
+      else if (outcome === "already_checked_in" && lost.current.has(credential))
+        detail += " The try without an answer probably went through.";
+      if (outcome !== "unchecked") lost.current.delete(credential);
       if (outcome === "accepted") doorMemory.count(sessionId, Date.now());
       const checked = {
         key: Date.now(),
