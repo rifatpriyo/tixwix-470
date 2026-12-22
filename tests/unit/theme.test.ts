@@ -39,6 +39,9 @@ const pairs = [
   ["on-danger-soft", "danger-soft"],
   ["on-warning-soft", "warning-soft"],
   ["on-success-soft", "success-soft"],
+  ["on-pass", "pass"],
+  ["on-hold", "hold"],
+  ["on-stop", "stop"],
 ];
 
 describe.each(Object.entries(themes))("%s theme", (name, theme) => {

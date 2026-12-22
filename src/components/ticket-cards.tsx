@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -12,6 +12,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { StubCard } from "@/components/ui/stub-card";
+import { useScreenAwake } from "@/components/use-screen-awake";
 import { admissionLabel, ticketCode, type Ticket } from "@/lib/checkout";
 import { dhakaDay, dhakaTime, textLang } from "@/lib/events";
 import { cn } from "@/lib/utils";
@@ -30,32 +31,6 @@ const closed: Partial<Record<Ticket["status"], [stamp: string, why: string]>> =
       "The date changed. Accept the new one to get a code, or ask for your money back.",
     ],
   };
-
-/** Keeps the screen on while a code is shown. Not every browser can. */
-function useScreenAwake(on: boolean) {
-  useEffect(() => {
-    if (!on || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let over = false;
-    const ask = () => {
-      if (document.visibilityState !== "visible") return;
-      navigator.wakeLock
-        .request("screen")
-        .then((granted) => {
-          if (over) void granted.release();
-          else lock = granted;
-        })
-        .catch(() => {});
-    };
-    ask();
-    document.addEventListener("visibilitychange", ask);
-    return () => {
-      over = true;
-      document.removeEventListener("visibilitychange", ask);
-      void lock?.release();
-    };
-  }, [on]);
-}
 
 /** One stub for each admission. Its code opens over the whole screen, bright,
     for the scanner at the door. */

@@ -33,6 +33,13 @@
   --color-warning-soft-foreground: var(--on-warning-soft);
   --color-success-soft: var(--success-soft);
   --color-success-soft-foreground: var(--on-success-soft);
+  /* Fill the whole screen at the door: come in, look twice, stop. */
+  --color-pass: var(--pass);
+  --color-pass-foreground: var(--on-pass);
+  --color-hold: var(--hold);
+  --color-hold-foreground: var(--on-hold);
+  --color-stop: var(--stop);
+  --color-stop-foreground: var(--on-stop);
   --color-border: var(--border);
   --color-input: var(--border-strong);
   --color-ring: var(--action);
@@ -83,6 +90,12 @@
   --on-warning-soft: #f7ce84;
   --success-soft: #0f2f27;
   --on-success-soft: #8fe8d0;
+  --pass: #0c7c4c;
+  --on-pass: #ffffff;
+  --hold: #f2a93b;
+  --on-hold: #241500;
+  --stop: #c3271f;
+  --on-stop: #ffffff;
   /* --border only separates. --border-strong marks controls and passes 3:1. */
   --border: #263b33;
   --border-strong: #6b8f83;
@@ -121,6 +134,12 @@
   --on-warning-soft: #6b4300;
   --success-soft: #e0f0ea;
   --on-success-soft: #0d5546;
+  --pass: #0c7c4c;
+  --on-pass: #ffffff;
+  --hold: #f2a93b;
+  --on-hold: #241500;
+  --stop: #c3271f;
+  --on-stop: #ffffff;
   --border: #ccd7d0;
   --border-strong: #768a80;
   --scrim: rgb(12 28 23 / 0.5);
@@ -313,6 +332,19 @@ body:has([data-workspace]) {
       content: attr(data-label);
       @apply text-muted-foreground;
     }
+  }
+}
+
+/* How long an answer at the door still covers the camera. */
+@layer components {
+  .door-clock {
+    transform-origin: 0 50%;
+    animation: door-clock linear both;
+  }
+}
+@keyframes door-clock {
+  to {
+    transform: scaleX(0);
   }
 }
 

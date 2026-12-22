@@ -95,6 +95,11 @@ test("check-in decodes QR camera frames and keeps manual entry available (mocked
   await page.getByRole("button", { name: "Scan QR code" }).click();
   await expect(page.getByText("Entry accepted.")).toBeVisible();
   await expect(page.getByLabel("Ticket code")).toHaveValue(cameraCode);
+  // The camera stays on for the next ticket, and the one still in front of it
+  // is not asked about twice. Only stopping it lets the camera go.
+  await expect(page.getByText("Entry accepted.")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-camera-stopped");
+  await page.getByRole("button", { name: "Stop camera" }).click();
   await expect(page.locator("html")).toHaveAttribute(
     "data-camera-stopped",
     "true",
