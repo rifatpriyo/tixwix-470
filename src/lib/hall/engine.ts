@@ -304,8 +304,10 @@ export class Hall {
   fov() {
     return this.camera.fov;
   }
-  idOf(label: string) {
-    return this.seats.find((seat) => seat.label === label)?.id;
+  idOf(name: string) {
+    return this.seats.find(
+      ({ section, label }) => name === label || name === `${section} ${label}`,
+    )?.id;
   }
   stats() {
     return {
