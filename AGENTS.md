@@ -4,7 +4,9 @@
 
 This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) and Sprint 3 Division 1: accounts and host verification, event drafts and moderation, public discovery, numbered and general admission seating with timed reservations, promo codes, signed **demo** payments, QR tickets and check-in, refunds, reschedules, waitlists and an in-app inbox. The handoffs in `docs/` record what was verified and how.
 
-Still partial, so do not call them complete: F5 (price and availability filters, full sorting), F2 (one mapped category, at most 8 rows of 12 seats), and F9 (no real payment gateway).
+F5 (price and availability filters, full sorting) works only where the owner has applied `20261222140000_catalogue_filters.sql`. Elsewhere the site falls back to the older search and hides those controls; keep that fallback.
+
+Still partial, so do not call them complete: F2 (one mapped category, at most 8 rows of 12 seats), and F9 (no real payment gateway).
 
 The interface is being redesigned in parts. `docs/ui-overhaul/PLAN.md` is the owner's request for that work and describes the design direction. Do one part at a time, when asked.
 

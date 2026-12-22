@@ -8,4 +8,6 @@
 - Build with `src/components/ui`. `StubCard` is only for a real ticket or order summary.
 - Set `lang={textLang(text)}` on titles and descriptions people write, and add no negative letter spacing: both matter for Bangla.
 - Look at your work in `/lab` on the dev server. Add new screens and states to `src/app/lab/screens.tsx`, then run `npm run lab:shots`. Lab routes end in `.lab.tsx` so production leaves them out. Do not add a lab `layout` file.
+- `npm run test:lab` checks how those screens behave, and scans them for accessibility faults. Add a test when you add behaviour.
+- Never add a `loading.tsx` above a public page. Its placeholder is all a visitor without JavaScript sees, and an unknown event would answer 200. Private sections have their own.
 - The browser tests find controls by accessible name. Read `tests/e2e` and `tests/e2e-live` before renaming one.
