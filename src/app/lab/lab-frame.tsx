@@ -10,6 +10,36 @@ import {
 } from "./fixtures";
 import { saveSelection } from "@/lib/saved-selection";
 
+/** The lab's own screens for the places in the workspace menu. */
+const places: Record<string, string> = {
+  "/dashboard": "account",
+  "/dashboard/tickets": "my-tickets",
+  "/dashboard/waitlist": "waitlist",
+  "/dashboard/notifications": "inbox",
+  "/dashboard/host-application": "host-application",
+  "/host": "host",
+  "/host/events/new": "editor-new",
+  "/check-in": "check-in",
+  "/admin/events": "admin-events",
+  "/admin/host-applications": "admin-applications",
+  "/admin/payments": "admin-payments",
+  "/admin/post-purchase": "admin-refunds",
+};
+const lead = (path: string) =>
+  places[path]
+    ? `/lab/${places[path]}`
+    : path.match(/^\/host\/events\/1ab[^/]+$/)
+      ? "/lab/editor"
+      : path.match(/^\/host\/events\/1ab[^/]+\/operations$/)
+        ? "/lab/operations"
+        : path.match(/^\/manage\/events\/1ab[^/]+\/promos$/)
+          ? "/lab/promos"
+          : path.match(/^\/admin\/events\/1ab[^/]+$/)
+            ? "/lab/admin-event"
+            : path.match(/^\/admin\/host-applications\/1ab[^/]+$/)
+              ? "/lab/admin-application"
+              : null;
+
 const json = (data: unknown, status = 200) =>
   Promise.resolve(Response.json(data, { status }));
 
@@ -131,7 +161,7 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
             ? `/lab/explore${link.search}`
             : link?.pathname.startsWith("/api/")
               ? "stay"
-              : null;
+              : link && lead(link.pathname);
         if (!to) return;
         // Side posters on the stage turn the row instead of opening a page.
         if (link!.closest("[data-testid=stage]")) return;

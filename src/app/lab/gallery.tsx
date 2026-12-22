@@ -47,6 +47,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ToastProvider, useToast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
+import WorkspaceError from "@/components/workspace-error";
 import { categories } from "@/lib/events";
 import type { Role } from "@/lib/domain";
 
@@ -111,6 +112,9 @@ function Toasts() {
 
 export function ErrorState() {
   return <ErrorPage retry={() => {}} />;
+}
+export function WorkspaceErrorState() {
+  return <WorkspaceError retry={() => {}} />;
 }
 export function AccountMenuStates() {
   const states: [string, Role[]][] = [

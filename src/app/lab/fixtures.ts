@@ -13,9 +13,11 @@ import type {
   EventOperations,
   Notice,
   RefundPolicy,
+  ReviewQueues,
   WaitlistEntry,
 } from "@/lib/post-purchase";
-import type { PromoCampaign } from "@/lib/checkout";
+import type { PromoCampaign, ReconciliationEntry } from "@/lib/checkout";
+import type { HostGroup } from "@/services/host-home";
 import type { Inventory, Reservation, Seat } from "@/lib/reservations";
 
 /** Every fixture id starts with "1ab", so the poster rewrite in next.config.ts
@@ -758,39 +760,74 @@ export const labNotices = (): Notice[] => [
   },
 ];
 
-/** The same events as a host sees them, one in each status. */
-export function labManaged(): { event: EventDetail; reviews: EventReview[] }[] {
-  const statuses: EventStatus[] = [
-    "changes_requested",
-    "draft",
-    "pending_review",
-    "published",
-  ];
-  return statuses.map((status, index) => {
-    const event = { ...labEvents()[index], status };
-    if (status === "draft") {
-      event.title = "";
-      event.next_session = null;
-    }
-    return {
-      event,
-      reviews:
-        status === "changes_requested"
-          ? [
-              {
-                id: labId(12, index),
-                event_id: event.id,
-                actor_id: labId(9, 1),
-                previous_status: "pending_review",
-                new_status: "changes_requested",
-                feedback: "Please say which entrance guests should use.",
-                created_at: at(-1, 11),
-              },
-            ]
-          : [],
-    };
+const labFeedback = "Please say which entrance guests should use.";
+/** Nearly empty, as after a first save. */
+export const labDraft = (): EventDetail => ({
+  ...labEvents()[8],
+  title: "Paper Lantern Planet",
+  status: "draft",
+  description: "",
+  venue: { name: "Riverside Cinema", address: "", city: "" },
+  sessions: [{ ...labEvents()[8].sessions[0], starts_at: null, ends_at: null }],
+  poster: null,
+  next_session: null,
+});
+/** A host's events, by status. */
+export function labHostGroups(): HostGroup[] {
+  const [music, bangla, , comedy, sport, fair, , bass] = labEvents();
+  const group = (
+    status: EventStatus,
+    events: EventDetail[],
+    total = events.length,
+  ): HostGroup => ({
+    status,
+    events: events.map((event) => ({ ...event, status })),
+    total,
+    feedback:
+      status === "changes_requested" ? { [events[0].id]: labFeedback } : {},
   });
+  return [
+    group("changes_requested", [bass]),
+    group("draft", [labDraft(), { ...fair, poster: null }]),
+    group("pending_review", [bangla]),
+    group(
+      "published",
+      [music, { ...comedy, next_session: at(0, 20) }, labClosed(sport)],
+      24,
+    ),
+  ];
 }
+export const labHost = {
+  organizer_name: "Rooftop Sessions",
+  contact_email: "hello@example.com",
+  contact_phone: "+8801700000000",
+  description:
+    "We run small acoustic nights on rooftops and in borrowed halls, usually for under two hundred people.",
+  approved_at: "2026-11-02T08:00:00Z",
+};
+/** What happened to an event that was sent back once and then approved. */
+export const labHistory = (last: EventStatus): EventReview[] => {
+  const steps: [EventStatus, EventStatus | null, number][] = [
+    ["draft", null, -9],
+    ["pending_review", "draft", -7],
+    ["changes_requested", "pending_review", -6],
+    ["pending_review", "changes_requested", -5],
+    ["published", "pending_review", -4],
+  ];
+  const end = steps.findLastIndex(([status]) => status === last);
+  return steps
+    .slice(0, end + 1)
+    .map(([status, before, days], index) => ({
+      id: labId(12, index),
+      event_id: labEvents()[0].id,
+      actor_id: labId(9, index === 2 || index === 4 ? 1 : 0),
+      previous_status: before,
+      new_status: status,
+      feedback: status === "changes_requested" ? labFeedback : null,
+      created_at: at(days, 11),
+    }))
+    .reverse();
+};
 export const labOperations = (): EventOperations => ({
   title: labEvents()[0].title,
   policy,
@@ -820,6 +857,20 @@ export const labOperations = (): EventOperations => ({
   ],
 });
 export const labPromos = (): PromoCampaign[] => [
+  {
+    id: labId(14, 1),
+    event_id: labEvents()[0].id,
+    version: 1,
+    code: "EARLY-BIRD-2027",
+    kind: "percent",
+    value: 15,
+    starts_at: at(3, 0),
+    ends_at: at(9, 0),
+    minimum_subtotal_minor: 0,
+    usage_limit: null,
+    per_customer_limit: null,
+    enabled: true,
+  },
   {
     id: labId(14, 0),
     event_id: labEvents()[0].id,
@@ -861,3 +912,83 @@ export const labReviews: Review[] = [
     created_at: "2026-11-02T08:00:00Z",
   },
 ];
+/** Events waiting for a decision. The last one has little to go on. */
+export function labQueue() {
+  const [music, bangla, , , , fair, , bass] = labEvents();
+  const events: EventDetail[] = [
+    music,
+    bangla,
+    bass,
+    {
+      ...fair,
+      title: "Pop-up",
+      description: "A small fair.",
+      sessions: [
+        { ...fair.sessions[0], starts_at: at(1, 9), ends_at: at(2, 1) },
+      ],
+      next_session: at(1, 9),
+    },
+  ];
+  return {
+    events: events.map((event, index) => ({
+      ...event,
+      status: "pending_review" as const,
+      updated_at: at(index - 6, 10 + index),
+    })),
+    total: events.length,
+  };
+}
+export const labApplications = (): HostApplication[] =>
+  ["Rooftop Sessions", "মঞ্চকথা", "Northside League"].map(
+    (organizer_name, index) => ({
+      ...labApplication,
+      id: labId(15, index + 1),
+      previous_application_id: index ? null : labApplication.id,
+      organizer_name,
+      status: "pending",
+      reviewed_by: null,
+      reviewed_at: null,
+      feedback: null,
+      created_at: at(index - 4, 12),
+    }),
+  );
+export const labPayments = (): ReconciliationEntry[] =>
+  (["amount_mismatch", "hold_expired", "currency_mismatch"] as const).map(
+    (reason, index) => ({
+      reference: labId(17, index),
+      reason,
+      received_at: at(-index, 13),
+      booking_id: labId(6, index),
+      booking_state: (["pending", "expired", "confirmed"] as const)[index],
+      event_title: labEvents()[index].title,
+      attempt_id: labId(18, index),
+      outcome: "succeeded",
+      amount_minor: index ? 110_000 : 100_000,
+      currency: index === 2 ? "USD" : "BDT",
+      expected_amount_minor: 110_000,
+      expected_currency: "BDT",
+    }),
+  );
+export const labReviewQueues = (): ReviewQueues => ({
+  refunds: labCare("uncertain").refunds,
+  legacy_reviews: [
+    {
+      booking_id: labId(6, 1),
+      event_title: labEvents()[2].title,
+      requested_at: at(-2, 9),
+      confirmed_at: at(-30, 18),
+      confirmed_starts_at: at(3, 18),
+      amount_minor: 90_000,
+    },
+  ],
+  notification_failures: [
+    {
+      id: labId(19, 0),
+      kind: "reschedule",
+      channel: "in_app",
+      attempts: 5,
+      completed_at: at(-1, 4),
+      error_code: "23503",
+    },
+  ],
+});
