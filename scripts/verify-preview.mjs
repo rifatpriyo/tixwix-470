@@ -12,7 +12,7 @@ import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import Preview from './src/components/seat-preview';
 const seats=Array.from({length:24},(_,i)=>({id:String(i),category_id:'numbered',section:'Main',row_label:String.fromCharCode(65+Math.floor(i/6)),row_index:Math.floor(i/6),seat_number:i%6+1,columns:6,label:String.fromCharCode(65+Math.floor(i/6))+(i%6+1),available:true}));
-function App(){const [index,setIndex]=useState(0);return <main style={{maxWidth:900,margin:'auto',fontFamily:'sans-serif'}}><h1>Demo hall preview check</h1><button onClick={()=>setIndex(0)}>Front row</button><button onClick={()=>setIndex(18)}>Rear row</button><Preview seat={seats[index]} seats={seats}/></main>;}
+function App(){const [index,setIndex]=useState(0);const [list,setList]=useState(seats);return <main style={{maxWidth:900,margin:'auto',fontFamily:'sans-serif'}}><h1>Demo hall preview check</h1><button onClick={()=>setIndex(0)}>Front row</button><button onClick={()=>setIndex(18)}>Rear row</button><button onClick={()=>setList(seats.map(s=>({...s})))}>Refresh availability</button><Preview seat={list[index]} seats={list}/></main>;}
 createRoot(document.getElementById('root')).render(<App/>);
 `,
     resolveDir: process.cwd(),
@@ -44,6 +44,16 @@ try {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    const canvases = new Set();
+    window.webglContexts = () => canvases.size;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      const context = original.call(this, type, ...args);
+      if (type.includes("webgl") && context) canvases.add(this);
+      return context;
+    };
+  });
   await page.goto(url);
   await page.getByLabel("Approximate stage view from A1").waitFor();
   mkdirSync(".qa", { recursive: true });
@@ -62,6 +72,17 @@ try {
   console.log(
     "PASS actual WebGL rendering and distinct front/rear audience viewpoints",
   );
+  const before = await page.evaluate(() => window.webglContexts());
+  for (let refresh = 0; refresh < 5; refresh++)
+    await page.getByRole("button", { name: "Refresh availability" }).click();
+  await page.getByLabel("Approximate stage view from D1").waitFor();
+  assert.equal(before, 1, "Changing seats must reuse the WebGL context.");
+  assert.equal(
+    await page.evaluate(() => window.webglContexts()),
+    before,
+    "Refreshed availability must not rebuild the scene.",
+  );
+  console.log("PASS five availability refreshes reuse one WebGL context");
   const fallback = await browser.newPage();
   await fallback.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
