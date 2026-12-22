@@ -5,13 +5,17 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/field";
 import { mutate, type ApiResult } from "@/lib/client-api";
+import { withReturn } from "@/lib/return-path";
 
 export function AuthForm({
   mode,
   configured,
+  next = null,
 }: {
   mode: "register" | "login";
   configured: boolean;
+  /** A checked path on this site. The server checks it again. */
+  next?: string | null;
 }) {
   const [result, setResult] = useState<ApiResult>({});
   const [pending, setPending] = useState(false);
@@ -47,7 +51,7 @@ export function AuthForm({
           <h2 className="text-xl">Check your inbox</h2>
           <p>{result.message}</p>
         </Notice>
-        <Link href="/login" className="text-link">
+        <Link href={withReturn("/login", next)} className="text-link">
           Back to sign in
         </Link>
       </div>
@@ -59,6 +63,7 @@ export function AuthForm({
       aria-busy={pending}
       noValidate
     >
+      {next && <input type="hidden" name="next" value={next} />}
       {!configured && (
         <Notice role="status">
           Account services are awaiting setup. Registration and sign in will be
@@ -116,7 +121,10 @@ export function AuthForm({
       </Button>
       <p className="subtle text-center">
         {register ? "Already have an account? " : "New to TixWix? "}
-        <Link className="text-link" href={register ? "/login" : "/register"}>
+        <Link
+          className="text-link"
+          href={withReturn(register ? "/login" : "/register", next)}
+        >
           {register ? "Sign in" : "Create account"}
         </Link>
       </p>

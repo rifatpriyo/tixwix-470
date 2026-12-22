@@ -7,7 +7,10 @@ import { AppError } from "@/lib/errors";
 
 export class AuthService {
   constructor(private db: SupabaseClient<Database>) {}
-  async register(input: z.infer<typeof registerSchema>, origin: string) {
+  async register(
+    input: Omit<z.infer<typeof registerSchema>, "next">,
+    origin: string,
+  ) {
     const { data, error } = await this.db.auth.signUp({
       email: input.email,
       password: input.password,
@@ -40,7 +43,7 @@ export class AuthService {
             "Check your email for a confirmation link. If you already have an account, sign in instead.",
         };
   }
-  async login(input: z.infer<typeof loginSchema>) {
+  async login(input: Omit<z.infer<typeof loginSchema>, "next">) {
     const { error } = await this.db.auth.signInWithPassword(input);
     if (error?.status === 429)
       throw new AppError(
