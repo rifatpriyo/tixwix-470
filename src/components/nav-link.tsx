@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LinkPending } from "@/components/link-pending";
 import { cn } from "@/lib/utils";
 
 export function NavLink({
@@ -23,6 +24,7 @@ export function NavLink({
       )}
     >
       {children}
+      <LinkPending />
     </Link>
   );
 }

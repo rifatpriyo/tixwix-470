@@ -56,8 +56,10 @@
   --default-transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-/* Lights down: the default. */
-:root {
+/* Lights down: the default. A stage or poster header also sets
+   data-theme="dark" on itself, so it stays dark when the lights are up. */
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
   --background: #08120f;
   --surface: #101d19;
@@ -264,6 +266,153 @@
   }
 }
 
+/* The home page stage: posters stand in a curved row under one light.
+   src/components/hero.tsx places them; everything here is still. */
+@property --stage-light {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #35d0ac;
+}
+@layer components {
+  .stage {
+    /* Poster width. Limited by height too, so the card stays on screen. */
+    --poster: clamp(10rem, min(54vw, 33svh), 18.5rem);
+    --stage-light: var(--event-accent);
+    position: relative;
+    height: calc(var(--poster) * 1.25 + 8rem);
+    perspective: calc(var(--poster) * 4.4);
+    perspective-origin: 50% 34%;
+    transition: --stage-light 500ms var(--ease-out);
+  }
+  .stage-poster {
+    position: absolute;
+    top: 2.25rem;
+    left: calc(50% - var(--poster) / 2);
+    width: var(--poster);
+    aspect-ratio: 4 / 5;
+    will-change: transform;
+  }
+  /* A soft double on the floor. */
+  .stage-poster .reflection {
+    position: absolute;
+    inset: calc(100% + 3px) 0 auto;
+    height: 100%;
+    transform: scaleY(-1);
+    opacity: 0.32;
+    mask-image: linear-gradient(to top, #000, transparent 26%);
+    pointer-events: none;
+  }
+  .stage-beam,
+  .stage-pool {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    pointer-events: none;
+    animation: stage-on 700ms var(--ease-out) both;
+  }
+  /* The blur is on the parent: on one element it would run before the clip and
+     leave the edges sharp. */
+  .stage-beam {
+    top: -12rem;
+    width: calc(var(--poster) * 2.1);
+    height: calc(var(--poster) * 1.25 + 16rem);
+    opacity: 0.42;
+    filter: blur(14px);
+  }
+  .stage-beam::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--stage-light) 70%, white),
+      color-mix(in srgb, var(--stage-light) 38%, transparent) 40%,
+      color-mix(in srgb, var(--stage-light) 16%, transparent)
+    );
+    clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
+  }
+  .stage-pool {
+    top: calc(var(--poster) * 1.25 + 0.6rem);
+    width: calc(var(--poster) * 3.6);
+    height: 5.5rem;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--stage-light) 44%, transparent),
+      transparent
+    );
+  }
+}
+.link-pending {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 70;
+  height: 3px;
+  background: var(--primary);
+  transform-origin: left;
+  /* A quick page shows no bar at all. */
+  animation: link-pending 6s 150ms var(--ease-out) both;
+}
+@keyframes link-pending {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}
+@keyframes stage-on {
+  from {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  /* An event page header: the poster itself, out of focus and dimmed.
+     lib/accent.ts holds the lightest colour this can produce (posterGround).
+     Change one and the other has to follow. */
+  .poster-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+  }
+  .poster-backdrop img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    scale: 1.2;
+    filter: blur(28px) saturate(1.5) brightness(0.5);
+  }
+  .poster-backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--background) 62%, transparent),
+      color-mix(in srgb, var(--background) 72%, transparent) 55%,
+      var(--background)
+    );
+  }
+}
+
+/* Filters sit in the page. On a phone they move to a sheet, but only when
+   scripts can open it. */
+@media (scripting: none) {
+  .needs-script {
+    display: none !important;
+  }
+}
+
+/* The poster travels from its card to the event page. */
+::view-transition-group(.poster-move) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition {
+  pointer-events: none;
+}
+
 /* Nothing moves on its own when the visitor asks for less motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -273,5 +422,11 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

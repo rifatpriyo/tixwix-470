@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { contrast } from "@/lib/accent";
 import { parseTheme, themeColor } from "@/lib/theme";
 
 const css = readFileSync("src/app/globals.css", "utf8");
@@ -14,20 +15,9 @@ function tokens(selector: string) {
   );
 }
 const themes = {
-  dark: tokens(":root"),
+  dark: tokens(':root,\n[data-theme="dark"]'),
   light: tokens('[data-theme="light"]'),
 };
-function luminance(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((start) => {
-    const value = parseInt(hex.slice(start, start + 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-function contrast(a: string, b: string) {
-  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
-  return (high + 0.05) / (low + 0.05);
-}
 const grounds = ["background", "surface", "raised", "field", "muted", "hover"];
 const text = [
   "foreground",
