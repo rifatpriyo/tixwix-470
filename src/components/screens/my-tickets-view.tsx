@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
+import { Pages } from "@/components/pages";
 import { EventPoster } from "@/components/event-poster";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -39,14 +41,17 @@ function TicketsLink({
   );
 }
 
-function NextBooking({
+export function NextBooking({
   booking,
   event,
   now,
+  compact = false,
 }: {
   booking: MyBooking;
   event: EventLook | null;
   now: number;
+  /** For the account page, where it shares the width. */
+  compact?: boolean;
 }) {
   return (
     <StubCard
@@ -55,18 +60,21 @@ function NextBooking({
         <TicketsLink
           booking={booking}
           className={buttonVariants({
-            size: "lg",
+            size: compact ? "default" : "lg",
             className: "w-full sm:w-auto",
           })}
         />
       }
     >
-      <div className="flex gap-5 sm:gap-8">
+      <div className={cn("flex gap-5", !compact && "sm:gap-8")}>
         {event && (
           <EventPoster
             event={event}
             sizes="(max-width: 640px) 96px, 192px"
-            className="w-24 shrink-0 self-start sm:w-48"
+            className={cn(
+              "w-24 shrink-0 self-start",
+              compact ? "sm:w-32" : "sm:w-48",
+            )}
           />
         )}
         <div className="min-w-0 sm:self-center">
@@ -75,7 +83,10 @@ function NextBooking({
           </p>
           <h3
             lang={textLang(booking.event_title)}
-            className="mt-1 text-3xl break-words sm:text-5xl"
+            className={cn(
+              "mt-1 break-words",
+              compact ? "text-2xl sm:text-3xl" : "text-3xl sm:text-5xl",
+            )}
           >
             {booking.event_title}
           </h3>
@@ -161,14 +172,10 @@ export function MyTicketsView({
   const next = upcoming.find((booking) => !calledOff(booking));
   const later = upcoming.filter((booking) => booking !== next);
   return (
-    <div className="page">
-      <Link className="text-link" href="/dashboard">
-        My account
-      </Link>
-      <h1 className="page-title mt-4">My tickets</h1>
+    <>
+      <PageHeader title="My tickets" />
       {!upcoming.length && !past.length && page === 1 ? (
         <EmptyState
-          className="mt-8"
           title="No tickets yet"
           description="Tickets you buy are kept here, with the code for the door."
         >
@@ -178,8 +185,8 @@ export function MyTicketsView({
         </EmptyState>
       ) : (
         <>
-          <section aria-labelledby="upcoming" className="mt-8">
-            <h2 id="upcoming" className="mb-4 text-3xl">
+          <section aria-labelledby="upcoming">
+            <h2 id="upcoming" className="mb-4 text-2xl">
               Upcoming
             </h2>
             {next && <NextBooking booking={next} event={look} now={now} />}
@@ -201,7 +208,7 @@ export function MyTicketsView({
           </section>
           {(past.length > 0 || page > 1) && (
             <section aria-labelledby="past" className="mt-12">
-              <h2 id="past" className="text-3xl">
+              <h2 id="past" className="text-2xl">
                 Past
               </h2>
               <ul className="mt-2 divide-y">
@@ -213,26 +220,12 @@ export function MyTicketsView({
           )}
         </>
       )}
-      {(page > 1 || page < pages) && (
-        <nav className="mt-6 flex gap-6" aria-label="Past ticket pages">
-          {page > 1 && (
-            <Link
-              className="text-link inline-flex min-h-11 items-center"
-              href={`?page=${page - 1}#past`}
-            >
-              Previous page
-            </Link>
-          )}
-          {page < pages && (
-            <Link
-              className="text-link inline-flex min-h-11 items-center"
-              href={`?page=${page + 1}#past`}
-            >
-              Next page
-            </Link>
-          )}
-        </nav>
-      )}
-    </div>
+      <Pages
+        label="Past ticket pages"
+        page={page}
+        more={page < pages}
+        href={(to) => `?page=${to}#past`}
+      />
+    </>
   );
 }

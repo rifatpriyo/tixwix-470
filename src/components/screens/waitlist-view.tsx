@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
+import { Pages } from "@/components/pages";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { WaitlistCard } from "@/components/waitlist";
@@ -16,25 +18,24 @@ export function WaitlistView({
   page?: number;
   more?: boolean;
 }) {
-  const link = "text-link inline-flex min-h-11 items-center";
   return (
-    <div className="page max-w-4xl">
-      <Link
-        className="text-link"
-        href={single ? "/dashboard/waitlist" : "/dashboard"}
-      >
-        {single ? "All waitlist entries" : "My account"}
-      </Link>
-      <h1 className="page-title mt-4">My waitlist</h1>
+    <div className="max-w-4xl">
+      <PageHeader
+        title="My waitlist"
+        back={
+          single
+            ? { href: "/dashboard/waitlist", label: "All waitlist entries" }
+            : undefined
+        }
+      />
       {entries.length ? (
-        <div className="mt-8 grid gap-5">
+        <div className="grid gap-4">
           {entries.map((entry) => (
             <WaitlistCard key={entry.id} entry={entry} />
           ))}
         </div>
       ) : (
         <EmptyState
-          className="mt-8"
           title={
             single
               ? "This waitlist entry is unavailable"
@@ -53,19 +54,13 @@ export function WaitlistView({
           </Link>
         </EmptyState>
       )}
-      {(page > 1 || more) && !single && (
-        <nav className="mt-6 flex gap-6" aria-label="Waitlist pages">
-          {page > 1 && (
-            <Link className={link} href={`?page=${page - 1}`}>
-              Previous page
-            </Link>
-          )}
-          {more && (
-            <Link className={link} href={`?page=${page + 1}`}>
-              Next page
-            </Link>
-          )}
-        </nav>
+      {!single && (
+        <Pages
+          label="Waitlist pages"
+          page={page}
+          more={more}
+          href={(to) => `?page=${to}`}
+        />
       )}
     </div>
   );
