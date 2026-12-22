@@ -32,6 +32,8 @@ for (const file of readdirSync(
 const users = new Map();
 const sessions = new Map();
 const calls = [];
+/** Uploaded files by path. Who may see them is up to the rules in the database. */
+const files = new Map();
 
 /** Runs a query as one database role and, inside it, one signed-in person. */
 const as = (role, person, sql, values = []) =>
@@ -47,30 +49,35 @@ const name = (value) => {
   return `"${value}"`;
 };
 
-async function addUser(role) {
+async function register(email, password, metadata) {
   const user = {
     id: randomUUID(),
     aud: "authenticated",
     role: "authenticated",
-    email: `${role}-${randomUUID().slice(0, 8)}@example.test`,
+    email,
     app_metadata: {},
-    user_metadata: { display_name: role },
+    user_metadata: metadata,
     created_at: new Date().toISOString(),
   };
-  const password = `${randomUUID()}Aa1!`;
   await db.query(
     "insert into auth.users(id, raw_user_meta_data, email_confirmed_at) values ($1, $2, now())",
     [user.id, user.user_metadata],
   );
   users.set(user.email, { user, password });
-  return { role, id: user.id, email: user.email, password };
+  return user;
+}
+async function addUser(role) {
+  const email = `${role}-${randomUUID().slice(0, 8)}@example.test`;
+  const password = `${randomUUID()}Aa1!`;
+  const { id } = await register(email, password, { display_name: role });
+  return { role, id, email, password };
 }
 
-/** A published event of its own with four people around it, so that tests can
+/** A published event of its own with five people around it, so that tests can
     run side by side: 4 x 6 seats at BDT 500 and 5 standing tickets at BDT 250. */
 async function seed() {
   const people = [];
-  for (const role of ["admin", "host", "customer", "customer_b"])
+  for (const role of ["admin", "host", "customer", "customer_b", "other"])
     people.push(await addUser(role));
   const [admin, host] = people;
   await db.query(
@@ -192,7 +199,9 @@ async function callFunction(role, person, fn, args) {
 }
 
 /** Reads and simple inserts, with the filters the site uses. */
-async function useTable(role, person, method, table, query, body, single) {
+async function useTable(role, person, request, table, query, body) {
+  const { method } = request;
+  const single = request.headers.accept?.includes("vnd.pgrst.object");
   const values = [];
   if (method === "POST") {
     for (const row of [body].flat()) {
@@ -233,19 +242,65 @@ async function useTable(role, person, method, table, query, body, single) {
       const [column, direction] = part.split(".");
       return `${name(column)} ${direction === "desc" ? "desc" : "asc"}`;
     });
+  const from = `from public.${name(table)}
+      ${filters.length ? `where ${filters.join(" and ")}` : ""}`;
+  const headers = {};
+  if (request.headers.prefer?.includes("count=exact")) {
+    const [{ n }] = await as(
+      role,
+      person,
+      `select count(*)::int n ${from}`,
+      values,
+    );
+    headers["Content-Range"] = `*/${n}`;
+  }
   const rows = await as(
     role,
     person,
-    `select to_jsonb(q) v from (select ${columns} from public.${name(table)}
-      ${filters.length ? `where ${filters.join(" and ")}` : ""}
+    `select to_jsonb(q) v from (select ${columns} ${from}
       ${order ? `order by ${order}` : ""}
       limit ${Number(query.get("limit") ?? 1000)} offset ${Number(query.get("offset") ?? 0)}) q`,
     values,
   );
-  if (!single) return [200, rows.map(({ v }) => v)];
+  if (!single) return [200, rows.map(({ v }) => v), headers];
   return rows.length === 1
     ? [200, rows[0].v]
     : [406, { code: "PGRST116", message: `${rows.length} rows` }];
+}
+
+/** The poster bucket: one file at a time, never replaced. */
+async function useStorage(role, person, request, path, body) {
+  const known = "bucket_id = 'event-posters' and name = $1";
+  if (request.method === "POST") {
+    await as(
+      role,
+      person,
+      "insert into storage.objects(bucket_id, name) values ('event-posters', $1)",
+      [path],
+    );
+    files.set(path, { body, type: request.headers["content-type"] });
+    return [200, { Key: `event-posters/${path}`, Id: randomUUID() }];
+  }
+  const seen = await as(
+    role,
+    person,
+    `select 1 from storage.objects where ${known}`,
+    [path],
+  );
+  const file = seen.length && files.get(path);
+  return file
+    ? [200, file.body, { "Content-Type": file.type }]
+    : [400, { statusCode: "404", message: "Object not found" }];
+}
+/** Making and removing accounts with the secret key, as test set-up does. */
+async function manageUsers(request, id, body) {
+  if (request.method === "GET")
+    return [200, { users: [...users.values()].map(({ user }) => user) }];
+  if (request.method === "POST")
+    return [200, await register(body.email, body.password, body.user_metadata)];
+  const [email] = [...users].find(([, { user }]) => user.id === id) ?? [];
+  users.delete(email);
+  return [200, {}];
 }
 
 async function answer(request, url, body) {
@@ -268,6 +323,18 @@ async function answer(request, url, body) {
           { code: "invalid_credentials", message: "Invalid login credentials" },
         ];
   }
+  if (pathname === "/auth/v1/signup") {
+    if (users.has(body.email))
+      return [422, { code: "user_already_exists", message: "Registered" }];
+    await register(body.email, body.password, body.data ?? {});
+    return [200, signIn(body)];
+  }
+  const [admin, , id] =
+    pathname.match(/^\/auth\/v1\/admin\/users(\/([0-9a-f-]+))?$/) ?? [];
+  if (admin)
+    return role === "service_role"
+      ? manageUsers(request, id, body)
+      : [403, { code: "not_admin", message: "User not allowed" }];
   if (pathname === "/auth/v1/user")
     return person ? [200, person] : [401, { message: "No session" }];
   if (pathname === "/auth/v1/logout") {
@@ -275,18 +342,19 @@ async function answer(request, url, body) {
     return [204];
   }
   const [, fn] = pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/) ?? [];
-  if (fn) return callFunction(role, person?.id, fn, body ?? {});
-  const [, table] = pathname.match(/^\/rest\/v1\/(\w+)$/) ?? [];
-  if (table)
-    return useTable(
+  if (fn)
+    return callFunction(
       role,
       person?.id,
-      request.method,
-      table,
-      searchParams,
-      body,
-      request.headers.accept?.includes("vnd.pgrst.object"),
+      fn,
+      Buffer.isBuffer(body) ? {} : body,
     );
+  const [, table] = pathname.match(/^\/rest\/v1\/(\w+)$/) ?? [];
+  if (table)
+    return useTable(role, person?.id, request, table, searchParams, body);
+  const [, path] =
+    pathname.match(/^\/storage\/v1\/object\/event-posters\/(.+)$/) ?? [];
+  if (path) return useStorage(role, person?.id, request, path, body);
   return [404, { message: `${pathname} is not covered.` }];
 }
 
@@ -294,12 +362,14 @@ http
   .createServer(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
-    let status, result;
+    const sent = Buffer.concat(chunks);
+    const text = request.headers["content-type"]?.includes("json");
+    let status, result, headers;
     try {
-      [status, result] = await answer(
+      [status, result, headers] = await answer(
         request,
         new URL(request.url, "http://stand-in"),
-        chunks.length ? JSON.parse(Buffer.concat(chunks)) : null,
+        text && sent.length ? JSON.parse(sent) : sent,
       );
     } catch (error) {
       // PostgREST turns "PT409" into 409; the site itself reads the code.
@@ -307,7 +377,14 @@ http
       if (!error.code) console.error(error);
       result = { code: error.code, message: error.message };
     }
-    response.writeHead(status, { "Content-Type": "application/json" });
-    response.end(result === undefined ? undefined : JSON.stringify(result));
+    response.writeHead(status, {
+      "Content-Type": "application/json",
+      ...headers,
+    });
+    response.end(
+      result === undefined || Buffer.isBuffer(result)
+        ? result
+        : JSON.stringify(result),
+    );
   })
   .listen(port, "127.0.0.1", () => console.log(`Stand-in on ${port}`));

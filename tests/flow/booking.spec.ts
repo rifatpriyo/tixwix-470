@@ -1,37 +1,20 @@
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Browser,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import jsqr from "jsqr";
 import sharp from "sharp";
-import type { TestUser } from "../support/event-users";
+import {
+  another,
+  button,
+  fits,
+  onlyTheStandIn,
+  person,
+  seat,
+  seed,
+  signIn,
+} from "./support";
 
-const standIn = "http://127.0.0.1:54390";
-type Seed = { event_id: string; slug: string; users: TestUser[] };
-/** An event of its own for each test, with people nobody else signs in as. */
-const seed = async (request: APIRequestContext): Promise<Seed> =>
-  (await request.post(`${standIn}/stand-in/seed`)).json();
-const person = ({ users }: Seed, role: string) =>
-  users.find((user) => user.role === role)!;
-
-const seat = (page: Page, name: string, state = "available") =>
-  page.getByRole("button", { name: `${name}, ${state}`, exact: true });
-const button = (page: Page, name: string) =>
-  page.getByRole("button", { name, exact: true });
 const pay = (page: Page) =>
   page.getByRole("checkbox", { name: /I accept the refund policy/ });
 
-async function signIn(page: Page, { email, password }: TestUser) {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await button(page, "Sign in").click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
 async function scan(target: Locator) {
   const { data, info } = await sharp(await target.screenshot())
     .ensureAlpha()
@@ -39,12 +22,6 @@ async function scan(target: Locator) {
     .toBuffer({ resolveWithObject: true });
   return jsqr(new Uint8ClampedArray(data), info.width, info.height)?.data;
 }
-const fits = async (page: Page) =>
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
 /** Presses Tab until the control has the focus, as a person would. */
 async function reach(page: Page, target: Locator) {
   await expect(target).toBeEnabled();
@@ -60,17 +37,7 @@ async function use(page: Page, target: Locator, key = "Enter") {
   await page.keyboard.press(key);
 }
 
-test.beforeAll(async ({ request }) => {
-  // Never let these tests near a real project.
-  const before: string[] = await (
-    await request.get(`${standIn}/stand-in/calls`)
-  ).json();
-  await request.get("/events");
-  const after: string[] = await (
-    await request.get(`${standIn}/stand-in/calls`)
-  ).json();
-  expect(after.length).toBeGreaterThan(before.length);
-});
+test.beforeAll(({ request }) => onlyTheStandIn(request));
 
 test("books, pays, shows a ticket and refunds it with the keyboard alone", async ({
   page,
@@ -238,17 +205,17 @@ test("says which seat somebody else took and suggests the next one", async ({
   request,
 }) => {
   const event = await seed(request);
-  const enter = async (browser: Browser, role: string) => {
-    const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
-    await signIn(page, person(event, role));
+  const enter = async (role: string) => {
+    const page = await another(browser, person(event, role), {
+      reducedMotion: "reduce",
+    });
     await page.goto(`/events/${event.slug}`);
     await expect(page.getByRole("grid")).toBeVisible();
     return page;
   };
   const [slow, fast] = await Promise.all([
-    enter(browser, "customer"),
-    enter(browser, "customer_b"),
+    enter("customer"),
+    enter("customer_b"),
   ]);
   for (const name of ["B3", "B4"]) await seat(slow, name).click();
   await seat(fast, "B4").click();
