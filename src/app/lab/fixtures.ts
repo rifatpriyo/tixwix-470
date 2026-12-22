@@ -16,7 +16,11 @@ import type {
   ReviewQueues,
   WaitlistEntry,
 } from "@/lib/post-purchase";
-import type { PromoCampaign, ReconciliationEntry } from "@/lib/checkout";
+import type {
+  AdmissionEvent,
+  PromoCampaign,
+  ReconciliationEntry,
+} from "@/lib/checkout";
 import type { HostGroup } from "@/services/host-home";
 import type { Inventory, Reservation, Seat } from "@/lib/reservations";
 
@@ -856,6 +860,26 @@ export const labOperations = (): EventOperations => ({
     },
   ],
 });
+/** A host's events at the door: one tonight, others later, one without a date. */
+export const labDoor = (): AdmissionEvent[] => {
+  const [tonight, ...others] = labEvents();
+  return [
+    {
+      id: tonight.id,
+      title: tonight.title,
+      sessions: [15, 19].map((hours, index) => ({
+        id: tonight.sessions[index].id,
+        starts_at: at(0, hours),
+      })),
+    },
+    ...others.slice(0, 3).map(({ id, title, sessions }) => ({
+      id,
+      title,
+      sessions: sessions.map((s) => ({ id: s.id, starts_at: s.starts_at! })),
+    })),
+    { id: labDraft().id, title: "", sessions: [] },
+  ];
+};
 export const labPromos = (): PromoCampaign[] => [
   {
     id: labId(14, 1),

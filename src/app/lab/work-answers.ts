@@ -1,0 +1,85 @@
+import { eventInput, submissionSchema, type EventInput } from "@/lib/events";
+import type { CheckInResult } from "@/lib/checkout";
+import { labDraft, labEvents } from "./fixtures";
+
+const json = (data: unknown, status = 200) =>
+  Promise.resolve(Response.json(data, { status }));
+
+/** What the editor saved last on this screen. */
+let draft: EventInput | null = null;
+/** Tickets that the lab's door has let in, and when. */
+let inside = new Map<string, string>();
+export function resetWork() {
+  draft = null;
+  inside = new Map();
+}
+
+/** The lab's door goes by the first letter of a code:
+    A lets one person in, S is for another session, X is not valid, N gets no
+    answer and then turns out to have been let in, E is an error. */
+function door(code: string) {
+  const known = code.trim().toUpperCase();
+  const answer = (result: CheckInResult) => json({ result });
+  const at = inside.get(known);
+  if (at) return answer({ status: "already_checked_in", checked_in_at: at });
+  if (known.startsWith("S")) return answer({ status: "wrong_session" });
+  if (known.startsWith("E"))
+    return json({ error: "Session unavailable." }, 404);
+  if (!/^[AN]/.test(known)) return answer({ status: "invalid" });
+  const now = new Date().toISOString();
+  inside.set(known, now);
+  return known.startsWith("N")
+    ? Promise.reject(new TypeError("Failed to fetch"))
+    : answer({ status: "accepted", checked_in_at: now });
+}
+
+/** Answers the working pages: the editor, operations, promos, reviews and the
+    door. The fixtures behind the page do not change. `?answer=409` or
+    `?answer=offline` sets how every change ends. */
+export function work(
+  path: string,
+  init?: RequestInit,
+): Promise<Response> | null {
+  const page = window.location;
+  const asked = new URLSearchParams(page.search).get("answer");
+  const sent = () => JSON.parse(String(init?.body));
+  const area = path.match(
+    /^\/api\/(host\/events|manage\/events|admin|admission|notifications)(\/|$)/,
+  );
+  if (!area) return null;
+  if (asked === "offline") return Promise.reject(new TypeError("No network"));
+  if (asked === "409")
+    return json(
+      { error: "Somebody else changed this first. Reload to see it." },
+      409,
+    );
+  if (path === "/api/admission/check-in") return door(sent().code);
+  // Creating leads to the event's own page, which the lab does not have.
+  if (path === "/api/host/events") return null;
+  const event = path.match(/^\/api\/host\/events\/([^/]+)(\/\w+)?$/);
+  if (!event) return json({ ok: true });
+  const [, id, step] = event;
+  const saved = (version: number, status = "draft") =>
+    json({ event: { id, version: version + 1, status } });
+  if (step === "/poster") return json({ path: `lab/${id}/poster.webp` });
+  if (step === "/submit") {
+    const input =
+      draft ??
+      eventInput(
+        page.pathname.endsWith("/editor-draft") ? labDraft() : labEvents()[0],
+      );
+    const checked = submissionSchema.safeParse(input);
+    return checked.success
+      ? saved(sent().version, "pending_review")
+      : json(
+          {
+            error: "Check the highlighted fields.",
+            fields: checked.error.flatten().fieldErrors,
+          },
+          422,
+        );
+  }
+  if (step) return json({ ok: true });
+  draft = sent().data;
+  return saved(sent().version);
+}

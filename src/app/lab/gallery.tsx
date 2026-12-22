@@ -8,6 +8,7 @@ import {
 } from "@radix-ui/react-icons";
 import ErrorPage from "@/app/error";
 import { AccountMenu, MobileMenu } from "@/components/account-menu";
+import { DoorResult } from "@/components/door-result";
 import { Field } from "@/components/field";
 import { HouseLights } from "@/components/house-lights";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
 import { Select } from "@/components/ui/select";
+import type { Outcome } from "@/lib/check-in";
 import {
   Sheet,
   SheetContent,
@@ -112,6 +114,42 @@ function Toasts() {
 
 export function ErrorState() {
   return <ErrorPage retry={() => {}} />;
+}
+/** Every answer at the door, each the size of a phone. */
+export function DoorResultStates() {
+  const states: [Outcome, string][] = [
+    ["accepted", "12 let in on this device"],
+    ["already_checked_in", "Let in: 18:52, 9 minutes ago."],
+    ["wrong_session", "You are checking Fri 25 Dec, 19:00."],
+    [
+      "invalid",
+      "It may be for another event, paid back, or waiting for its owner to accept a new date.",
+    ],
+    [
+      "unchecked",
+      "No answer came back. Check the connection, then try again before you let anyone in.",
+    ],
+  ];
+  return (
+    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {states.map(([outcome, detail]) => (
+        <li
+          key={outcome}
+          data-theme="dark"
+          className="relative h-[40rem] overflow-hidden rounded-xl border border-input [container-type:size]"
+        >
+          <DoorResult
+            still
+            outcome={outcome}
+            detail={<p>{detail}</p>}
+            next={outcome === "unchecked" ? "Skip this ticket" : "Next ticket"}
+            onContinue={() => {}}
+            onRetry={outcome === "unchecked" ? () => {} : undefined}
+          />
+        </li>
+      ))}
+    </ul>
+  );
 }
 export function WorkspaceErrorState() {
   return <WorkspaceError retry={() => {}} />;

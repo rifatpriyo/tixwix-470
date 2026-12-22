@@ -35,6 +35,39 @@ const screens = [
   "waitlist",
   "hall-concert",
   "hall-concert?view=seat",
+  "account",
+  "account-new",
+  "account-partly",
+  "inbox",
+  "host-application",
+  "host-application-pending",
+  "host-application-rejected",
+  "host-application-approved",
+  "host",
+  "host-empty",
+  "editor-new",
+  "editor-draft",
+  "editor-changes",
+  "editor-locked",
+  "operations",
+  "operations-over",
+  "promos",
+  "promos-empty",
+  "admin-events",
+  "admin-events-empty",
+  "admin-event",
+  "admin-event-thin",
+  "admin-applications",
+  "admin-application",
+  "admin-payments",
+  "admin-refunds",
+  "check-in",
+  "check-in-other-day",
+  "check-in-empty",
+  "check-in-results",
+  "work-loading",
+  "work-error",
+  "work-missing",
 ];
 for (const theme of ["dark", "light"])
   for (const screen of screens)
@@ -51,6 +84,8 @@ for (const theme of ["dark", "light"])
       await page.waitForLoadState("networkidle");
       const { violations } = await new AxeBuilder({ page })
         .exclude("nextjs-portal")
+        // The placeholder makes room for a page, which brings its own heading.
+        .disableRules(screen === "work-loading" ? ["page-has-heading-one"] : [])
         .analyze();
       expect(
         violations.flatMap(({ id, nodes }) =>

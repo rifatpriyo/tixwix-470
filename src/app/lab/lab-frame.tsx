@@ -8,6 +8,7 @@ import {
   labSelection,
   type LabCheckout,
 } from "./fixtures";
+import { resetWork, work } from "./work-answers";
 import { saveSelection } from "@/lib/saved-selection";
 
 /** The lab's own screens for the places in the workspace menu. */
@@ -48,6 +49,7 @@ let gone: string[] = [];
 /** Sets up what a screen needs before it appears. */
 function prepare() {
   gone = [];
+  resetWork();
   if (!window.location.pathname.endsWith("/event-seat-lost")) return;
   const { event, selection } = labSelection("D9", "D10");
   saveSelection(event, selection);
@@ -118,7 +120,7 @@ function answer(url: URL, init?: RequestInit) {
   if (url.pathname === "/api/reservations") return reserve(init?.body);
   const step = url.pathname.match(/^\/api\/reservations\/[^/]+\/(.+)$/);
   if (step && step[1] !== "care") return checkout(step[1], init?.body);
-  return refuse();
+  return work(url.pathname, init) ?? refuse();
 }
 
 export function LabFrame({ children }: { children: React.ReactNode }) {

@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { AccountMenuStates, ErrorState, WorkspaceErrorState } from "./gallery";
+import {
+  AccountMenuStates,
+  DoorResultStates,
+  ErrorState,
+  WorkspaceErrorState,
+} from "./gallery";
 import { HallStand } from "./hall-stand";
 import { LabCheckout } from "./lab-checkout";
 import {
@@ -11,6 +16,7 @@ import {
   labCheckouts,
   labClosed,
   labEvent,
+  labDoor,
   labDraft,
   labEvents,
   labHall,
@@ -38,10 +44,10 @@ import {
 import NotFound from "@/app/not-found";
 import UnavailableEvent from "@/app/events/[slug]/not-found";
 import { AuthForm } from "@/components/auth-form";
-import { CheckInPanel } from "@/components/check-in-panel";
 import { EventEditor } from "@/components/event-editor";
 import { EventFrame } from "@/components/event-frame";
 import { EventHistory } from "@/components/event-history";
+import { CheckInView } from "@/components/screens/check-in-view";
 import { AdminApplicationView } from "@/components/screens/admin-application-view";
 import { AdminApplicationsView } from "@/components/screens/admin-applications-view";
 import { AdminEventView } from "@/components/screens/admin-event-view";
@@ -787,20 +793,34 @@ export const screens: Record<string, Screen> = {
   },
   "check-in": {
     title: "Ticket check-in",
+    render: () =>
+      work(
+        "/check-in",
+        <CheckInView events={labDoor()} now={Date.now()} host />,
+      ),
+  },
+  "check-in-other-day": {
+    title: "Ticket check-in, not today",
+    render: () =>
+      work(
+        "/check-in",
+        <CheckInView
+          events={labDoor()}
+          asked={labEvents()[1].id}
+          now={Date.now()}
+          host
+        />,
+      ),
+  },
+  "check-in-empty": {
+    title: "Ticket check-in, no events",
+    render: () => work("/check-in", <CheckInView events={[]} now={0} host />),
+  },
+  "check-in-results": {
+    title: "What the door shows",
     render: () => (
-      <Page title="Ticket check-in">
-        <CheckInPanel
-          events={labEvents()
-            .slice(0, 3)
-            .map(({ id, title, sessions }) => ({
-              id,
-              title,
-              sessions: sessions.map((s) => ({
-                id: s.id,
-                starts_at: s.starts_at!,
-              })),
-            }))}
-        />
+      <Page title="What the door shows">
+        <DoorResultStates />
       </Page>
     ),
   },
