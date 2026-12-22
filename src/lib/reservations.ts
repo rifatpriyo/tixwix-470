@@ -59,13 +59,34 @@ export type Seat = {
   columns: number;
   label: string;
   available: boolean;
+  /** Left out for a seat on the floor. */
+  level?: Level;
+  /** The organizer says a wheelchair user can reach and use this place. */
+  accessible?: boolean;
+  /** Never for sale, for example behind the sound desk. */
+  blocked?: boolean;
+};
+export type Level = "floor" | "balcony";
+/** What the seats of one section share, in the order they stand in: the floor
+    from front to back, then the balcony. */
+export type Section = {
+  name: string;
+  level: Level;
+  /** Stands next to the section before it, not behind it. */
+  beside: boolean;
+  /** Seat numbers that an aisle follows. Null for layouts from before sections:
+      those have one in the middle of rows of ten or more. */
+  aisles: number[] | null;
 };
 export type Inventory = {
   session_id: string;
   server_now: string;
   eligible: boolean;
   canceled?: boolean;
+  /** The kind of room. "concert-hall-v1" from a database without sections. */
   preview: string | null;
+  /** Missing from a database without sections. */
+  sections?: Section[];
   seats: Seat[];
   categories: {
     id: string;
