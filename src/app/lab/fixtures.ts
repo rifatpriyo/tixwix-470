@@ -347,6 +347,29 @@ export const labClosed = (event: EventDetail): EventDetail => ({
     canceled_at: n === 1 ? at(-4, 12) : null,
   })),
 });
+/** A hall of any size for the 3D lab. The back half costs less, so that two seat
+    colours show. Real events have one numbered category until Part 6. */
+export function labHall(rows: number, columns: number) {
+  const front = labId(3, 900);
+  const rear = labId(3, 901);
+  return {
+    seats: seats([rows, columns, "some"], front).map((seat) =>
+      rows > 6 && seat.row_index >= rows / 2
+        ? { ...seat, category_id: rear }
+        : seat,
+    ),
+    categories: [
+      { id: front, name: "Front", price_minor: 120000 },
+      { id: rear, name: "Rear", price_minor: 80000 },
+    ]
+      .slice(0, rows > 6 ? 2 : 1)
+      .map((category) => ({
+        ...category,
+        kind: "numbered" as const,
+        remaining: null,
+      })),
+  };
+}
 /** The poster route draws this one plain white. */
 export const labWhitePoster = labId(1, 99);
 export const labSeated = (events = labEvents()) =>

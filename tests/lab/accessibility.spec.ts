@@ -16,6 +16,8 @@ const screens = [
   "event-white-poster",
   "event-sessions",
   "event-closed",
+  "hall-concert",
+  "hall-concert?view=seat",
 ];
 for (const theme of ["dark", "light"])
   for (const screen of screens)

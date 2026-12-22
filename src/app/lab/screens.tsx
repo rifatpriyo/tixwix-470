@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { AccountMenuStates, ErrorState } from "./gallery";
+import { HallStand } from "./hall-stand";
 import {
   labApplication,
   labBooking,
@@ -7,6 +9,7 @@ import {
   labClosed,
   labEvent,
   labEvents,
+  labHall,
   labManaged,
   labManySessions,
   labNotices,
@@ -46,7 +49,8 @@ import { ExploreView } from "@/components/screens/explore-view";
 import { HomeView } from "@/components/screens/home-view";
 import { SeatingEditor } from "@/components/seating-editor";
 import { WaitlistCard } from "@/components/waitlist";
-import { catalogueSchema, type EventDetail } from "@/lib/events";
+import { catalogueSchema, posterUrl, type EventDetail } from "@/lib/events";
+import type { RoomKind } from "@/lib/hall/layout";
 import { ticketQr } from "@/lib/ticket-document";
 
 type Params = Record<string, string | undefined>;
@@ -103,6 +107,44 @@ const explore = (params: Params, full = true) => {
     />
   );
 };
+const hallSizes = { small: [4, 6], medium: [8, 12], large: [20, 24] } as const;
+/** `?size=small|medium|large` and `?view=overview|stage|top|seat`. */
+const hall =
+  (room: RoomKind, title: string, event: number) =>
+  ({ size = "medium", view = "overview" }: Params) => {
+    const [rows, columns] =
+      hallSizes[size as keyof typeof hallSizes] ?? hallSizes.medium;
+    const { seats, categories } = labHall(rows, columns);
+    const id = seats[Math.floor(seats.length * 0.6)].id;
+    return (
+      <Page title={title}>
+        <nav aria-label="Hall size" className="mb-4 flex gap-5">
+          {Object.entries(hallSizes).map(([name, [r, c]]) => (
+            <Link
+              key={name}
+              href={`/lab/hall-${room}?size=${name}&view=${view}`}
+              aria-current={r === rows ? "true" : undefined}
+              className="text-link inline-flex min-h-11 items-center aria-[current]:font-semibold"
+            >
+              {r}×{c}
+            </Link>
+          ))}
+        </nav>
+        <HallStand
+          key={`${size} ${view}`}
+          room={room}
+          seats={seats}
+          categories={categories}
+          poster={posterUrl(labEvents()[event], 960)}
+          start={
+            view === "seat"
+              ? { kind: "seat", id }
+              : { kind: view as "overview" | "stage" | "top" }
+          }
+        />
+      </Page>
+    );
+  };
 async function Tickets() {
   const cards = await Promise.all(
     labTickets().map(async (ticket) => ({
@@ -216,6 +258,23 @@ export const screens: Record<string, Screen> = {
     title: "Event, every session over or canceled",
     render: () => event(labSlug.large, undefined, labClosed),
   },
+  ...Object.fromEntries(
+    (
+      [
+        ["concert", "Concert hall", 0],
+        ["cinema", "Cinema", 2],
+        ["comedy", "Comedy club", 3],
+        ["sports", "Sports stand", 4],
+        ["auditorium", "Auditorium", 7],
+      ] as const
+    ).map(([room, title, event]): [string, Screen] => [
+      `hall-${room}`,
+      {
+        title: `3D hall, ${title.toLowerCase()}`,
+        render: hall(room, title, event),
+      },
+    ]),
+  ),
   ...Object.fromEntries(
     (["pending", "failed", "expired", "review", "confirmed"] as const).map(
       (state): [string, Screen] => [
