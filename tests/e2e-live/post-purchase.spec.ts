@@ -86,7 +86,7 @@ test("partial refund releases precisely one admission, waitlist converts, and ho
     await buyer.getByRole("button", { name: "Confirm cancellation" }).click();
     await buyer.getByRole("button", { name: "Simulate success" }).click();
     await expect(
-      buyer.getByText("succeeded · BDT 250 · 1 admissions", { exact: true }),
+      buyer.getByText("succeeded · BDT 250 · 1 admission", { exact: true }),
     ).toBeVisible();
     await expect(
       buyer.getByRole("link", { name: /Download ticket/ }),

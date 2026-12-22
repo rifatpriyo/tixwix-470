@@ -90,7 +90,7 @@ export function TicketCards({
             <li key={ticket.id} className="min-w-0">
               <StubCard
                 data-category={category}
-                className="flex h-full flex-col [&>.stub-body]:flex-1"
+                className="flex h-full flex-col [&>.stub-tail]:flex-1"
                 tail={
                   qr ? (
                     <div className="flex flex-col items-center gap-3">

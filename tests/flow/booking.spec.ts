@@ -159,7 +159,7 @@ test("books, pays, shows a ticket and refunds it with the keyboard alone", async
   await expect(page.getByText("Refund in progress")).toBeVisible();
   await use(page, button(page, "Simulate success"));
   await expect(
-    page.getByText("succeeded · BDT 500 · 1 admissions", { exact: true }),
+    page.getByText("succeeded · BDT 500 · 1 admission", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("img", { name: /^Admission QR/ })).toHaveCount(1);
 });

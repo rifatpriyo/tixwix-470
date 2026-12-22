@@ -89,7 +89,7 @@ test("gives no code for a ticket that is being refunded or canceled", async ({
   await expect(page.getByText("Refund in progress")).toBeVisible();
   await expect(page.getByText("Canceled", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("processing · BDT 880 · 1 admissions", { exact: true }),
+    page.getByText("processing · BDT 880 · 1 admission", { exact: true }),
   ).toBeVisible();
   await fits(page);
 });

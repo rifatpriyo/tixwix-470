@@ -73,6 +73,8 @@ export function WaitlistJoin({ inventory }: { inventory: Inventory }) {
         <div className="grid gap-2">
           <Label aria-hidden>Tickets</Label>
           <Quantity
+            // Its border adds two pixels, which would lift the label above.
+            className="-my-px"
             label="Waitlist quantity"
             item="ticket"
             min={1}

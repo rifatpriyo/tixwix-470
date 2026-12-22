@@ -361,9 +361,10 @@ export function BookingCare({
             return (
               <article key={refund.id} className="space-y-2">
                 <Badge variant={tone} className="text-sm whitespace-normal">
-                  <p className="capitalize">
+                  <p className="first-letter:uppercase">
                     {refund.state} · {bdt(refund.amount_minor)} ·{" "}
-                    {refund.items.length} admissions
+                    {refund.items.length}{" "}
+                    {refund.items.length === 1 ? "admission" : "admissions"}
                   </p>
                 </Badge>
                 <p>
