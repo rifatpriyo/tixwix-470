@@ -2,7 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/domain";
 import type { CatalogueFilters, EventInput, EventStatus } from "@/lib/events";
+import { dateRange } from "@/lib/catalogue";
 import { AppError, databaseError } from "@/lib/errors";
+
+/** PostgREST answers PGRST202 for a function the database does not have. Ask
+    again after a minute, so applying the migration needs no restart. */
+let browseRetryAt = 0;
 
 function check(error: { code?: string } | null) {
   if (error?.code === "PT409" || error?.code === "40001")
@@ -90,15 +95,50 @@ export class EventRepository {
     check(error);
     return data!;
   }
+  /** `full_filters` is false while the database has only search_events. Price,
+      availability, sorting and date ranges are then ignored, not guessed. */
   async catalogue(filters: CatalogueFilters) {
+    const range = dateRange(filters);
+    const { q, category, location, min, max, available, sort, page } = filters;
+    const common = { p_query: q, p_category: category, p_location: location };
+    if (Date.now() >= browseRetryAt) {
+      const { data, error } = await this.db.rpc("browse_events", {
+        ...common,
+        p_from: range?.from ?? null,
+        p_to: range?.to ?? null,
+        p_min: min === null ? null : Math.round(min * 100),
+        p_max: max === null ? null : Math.round(max * 100),
+        p_available: available,
+        p_sort: sort,
+        p_page: page,
+      });
+      if (error?.code !== "PGRST202") {
+        check(error);
+        return { ...data!, full_filters: true };
+      }
+      browseRetryAt = Date.now() + 60_000;
+    }
     const { data, error } = await this.db.rpc("search_events", {
-      p_query: filters.q,
-      p_category: filters.category,
-      p_location: filters.location,
-      p_date: filters.date || null,
-      p_page: filters.page,
+      ...common,
+      p_date: range && range.from === range.to ? range.from : null,
+      p_page: page,
     });
     check(error);
-    return data!;
+    return { ...data!, full_filters: false };
+  }
+  /** Which of these events have numbered seats, and so a seat map. It only
+      decides wording and one home page strip, so a failure means "none". */
+  async seated(ids: string[]) {
+    if (!ids.length) return new Set<string>();
+    const { data } = await this.db
+      .from("event_ticket_categories")
+      .select("event_id")
+      .in("event_id", ids)
+      .eq("inventory_kind", "numbered");
+    return new Set((data ?? []).map((row) => row.event_id));
+  }
+  async posterFile(path: string) {
+    const { data } = await this.db.storage.from("event-posters").download(path);
+    return data;
   }
 }
