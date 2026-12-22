@@ -322,6 +322,24 @@ $$;
 create trigger refuse_blocked_seat before insert or update of seat_id on public.booking_items
 for each row when (new.seat_id is not null) execute function private.refuse_blocked_seat();
 
+create function private.taken_seats(p_session uuid, p_now timestamptz) returns setof uuid
+language sql stable set search_path = '' as $$
+  select distinct i.seat_id from public.bookings b join public.booking_items i on i.booking_id = b.id
+  where b.session_id = p_session and b.state in ('pending', 'confirmed') and i.seat_id is not null
+    and private.item_allocation(i, b, p_now) > 0
+$$;
+
+-- The most seats of one price that somebody could still get in one section.
+create function private.most_free_seats(p_session uuid, p_category uuid, p_now timestamptz) returns integer
+language sql stable set search_path = '' as $$
+  select coalesce(max(section.free), 0)::integer from (
+    select count(*) as free from public.event_seats st
+    where st.category_id = p_category and not st.blocked
+      and st.id not in (select t from private.taken_seats(p_session, p_now) t)
+    group by st.section_index
+  ) section
+$$;
+
 -- Seats for one waitlist entry: all in one section, or not enough. Accessible
 -- seats go last, so they stay free for people who need them.
 create or replace function private.free_seats(p_session uuid, p_category uuid, p_now timestamptz, p_limit integer)
@@ -332,15 +350,65 @@ returns uuid[] language sql stable set search_path = '' as $$
       row_number() over (partition by st.section_index
         order by st.accessible, st.row_index, st.seat_number, st.id) as place
     from public.event_seats st where st.category_id = p_category and not st.blocked
-      and not exists (
-        select 1 from public.booking_items i join public.bookings b on b.id = i.booking_id
-        where i.seat_id = st.id and b.session_id = p_session and private.item_allocation(i, b, p_now) > 0
-      )
+      and st.id not in (select t from private.taken_seats(p_session, p_now) t)
   )
   select coalesce(array_agg(free.id order by free.row_index, free.seat_number, free.id), '{}'::uuid[])
   from free where free.place <= p_limit and free.section_index = (
     select f.section_index from free f order by f.found >= p_limit desc, f.section_index limit 1
   )
+$$;
+
+-- The same queue as before. What is free is counted once for each price and
+-- again after an offer, not once for each person who waits: this runs whenever
+-- somebody looks at the seats.
+create or replace function private.allocate_waitlist(p_session uuid, p_stamp timestamptz) returns void
+language plpgsql set search_path = '' as $$
+declare
+  s public.event_sessions;
+  entry record;
+  offer_deadline timestamptz;
+  offer_duration interval;
+  free jsonb := '{}'::jsonb;
+  seats uuid[];
+  ga jsonb;
+  booking uuid;
+begin
+  select * into s from public.event_sessions where id = p_session;
+  if s.canceled_at is not null or s.starts_at is null or s.starts_at <= p_stamp
+    or not exists (select 1 from public.events where id = s.event_id and status = 'published') then
+    return;
+  end if;
+  select make_interval(mins => offer_minutes) into offer_duration from private.post_purchase_settings;
+  for entry in
+    select w.*, c.inventory_kind from private.waitlist_entries w
+    join public.event_ticket_categories c on c.id = w.category_id
+    where w.session_id = p_session and w.state = 'queued' and c.price_minor is not null
+    order by w.created_at, w.id
+  loop
+    if not free ? entry.category_id::text then
+      free := free || jsonb_build_object(entry.category_id, case when entry.inventory_kind = 'numbered'
+        then private.most_free_seats(s.id, entry.category_id, p_stamp)
+        else private.ga_remaining(s.id, entry.category_id, p_stamp) end);
+    end if;
+    if (free->>entry.category_id::text)::integer < entry.quantity then continue; end if;
+    seats := '{}'::uuid[];
+    ga := '[]'::jsonb;
+    if entry.inventory_kind = 'numbered' then
+      seats := private.free_seats(s.id, entry.category_id, p_stamp, entry.quantity);
+    else
+      ga := jsonb_build_array(jsonb_build_object('category_id', entry.category_id, 'quantity', entry.quantity));
+    end if;
+    offer_deadline := least(s.starts_at, p_stamp + offer_duration);
+    booking := private.insert_hold(entry.customer_id, s.event_id, s.id, gen_random_uuid(),
+      jsonb_build_object('waitlist_id', entry.id), seats, ga, offer_deadline);
+    free := free - entry.category_id::text;
+    update private.waitlist_entries set state = 'offered', booking_id = booking, deadline = offer_deadline
+    where id = entry.id;
+    perform private.enqueue_notice(entry.customer_id, s.event_id, s.id, booking::text, 'offer',
+      null, entry.id, s.operational_revision, 'Waitlist offer available',
+      'Your requested tickets are held. Open your waitlist to see the deadline and respond.');
+  end loop;
+end;
 $$;
 
 create function private.layout_capacity(p_category uuid) returns integer
@@ -379,17 +447,13 @@ begin
         jsonb_build_object('id', st.id, 'category_id', st.category_id, 'section', st.section,
           'row_label', st.row_label, 'row_index', st.row_index, 'seat_number', st.seat_number,
           'columns', st.columns, 'label', st.label,
-          'available', s.canceled_at is null and not st.blocked and taken.seat_id is null)
+          'available', s.canceled_at is null and not st.blocked and taken.id is null)
         -- Left out when they say nothing, because every visitor asks for this often.
         || case when st.level = 'balcony' then '{"level":"balcony"}'::jsonb else '{}'::jsonb end
         || case when st.accessible then '{"accessible":true}'::jsonb else '{}'::jsonb end
         || case when st.blocked then '{"blocked":true}'::jsonb else '{}'::jsonb end
         order by st.section_index, st.row_index, st.seat_number)
-      from public.event_seats st left join (
-        select distinct i.seat_id from public.bookings b join public.booking_items i on i.booking_id = b.id
-        where b.event_id = e.id and b.session_id = s.id and b.state in ('pending', 'confirmed')
-          and i.seat_id is not null and private.item_allocation(i, b, stamp) > 0
-      ) taken on taken.seat_id = st.id
+      from public.event_seats st left join private.taken_seats(s.id, stamp) taken(id) on taken.id = st.id
       where st.event_id = e.id
     ), '[]'::jsonb),
     'categories', coalesce((
@@ -648,6 +712,8 @@ revoke all on function
   private.room_of(public.events),
   private.layout_number(jsonb, integer, integer, text),
   private.layout_labels(jsonb, integer, integer),
+  private.taken_seats(uuid, timestamptz),
+  private.most_free_seats(uuid, uuid, timestamptz),
   private.layout_capacity(uuid),
   private.seating_document(uuid),
   private.refuse_blocked_seat(),

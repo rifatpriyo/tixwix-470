@@ -879,9 +879,9 @@ describe("halls with sections on embedded PostgreSQL", () => {
         has_function_privilege('service_role', p.oid, 'execute') as service
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where p.proname in ('room_of','layout_number','layout_labels','layout_capacity','seating_document',
-        'refuse_blocked_seat','seating_layout','save_seating') order by name`,
+        'refuse_blocked_seat','taken_seats','most_free_seats','seating_layout','save_seating') order by name`,
     );
-    expect(functions).toHaveLength(10);
+    expect(functions).toHaveLength(12);
     for (const {
       name,
       config,

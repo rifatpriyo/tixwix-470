@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { verifyCheckout } from "./checkout.mjs";
 import { verifyPostPurchase } from "./post-purchase.mjs";
+import { verifySeating, verifySeatingUpgrade } from "./seating.mjs";
 const directory = resolve(".qa", `postgres-${randomUUID()}`);
 mkdirSync(directory, { recursive: true });
 const port = Number(process.env.TIXWIX_TEST_PG_PORT ?? 55439);
@@ -59,13 +60,14 @@ const ids = {
   admin: randomUUID(),
   other: randomUUID(),
 };
-async function as(
+async function asIn(
+  database,
   user,
   sql,
   args = [],
   role = user ? "authenticated" : "anon",
 ) {
-  const c = new Client(config);
+  const c = new Client({ ...config, database });
   await c.connect();
   try {
     await c.query("begin");
@@ -83,16 +85,40 @@ async function as(
     await c.end();
   }
 }
-const rpc = async (user, name, args) =>
-  (
-    await as(
-      user,
-      `select public.${name}(${args.map((_, i) => "$" + (i + 1)).join(",")}) result`,
-      args,
-    )
-  )[0].result;
-const hold = (user, session, seats = [], ga = [], key = randomUUID()) =>
-  rpc(user, "create_reservation", [session, key, seats, JSON.stringify(ga)]);
+/** What a signed-in person can do in one database. */
+function access(database) {
+  const as = (...given) => asIn(database, ...given);
+  const rpc = async (user, name, args, role) =>
+    (
+      await as(
+        user,
+        `select public.${name}(${args.map((_, i) => "$" + (i + 1)).join(",")}) result`,
+        args,
+        role,
+      )
+    )[0].result;
+  const hold = (user, session, seats = [], ga = [], key = randomUUID()) =>
+    rpc(user, "create_reservation", [session, key, seats, JSON.stringify(ga)]);
+  return { as, rpc, hold };
+}
+const { as, rpc, hold } = access(config.database);
+/** A database with the scaffold and the migrations up to one of them. */
+async function prepare(client, upTo = "9") {
+  const scaffold = readFileSync(
+    "tests/support/reservation-fixture.sql",
+    "utf8",
+  );
+  // Roles belong to the whole server, so a second database has them already.
+  const { rowCount } = await client.query(
+    "select 1 from pg_roles where rolname='anon'",
+  );
+  await client.query(
+    rowCount ? scaffold.replace(/create role [^;]+;/g, "") : scaffold,
+  );
+  for (const file of readdirSync("supabase/migrations").sort())
+    if (file.endsWith(".sql") && file <= upTo)
+      await client.query(readFileSync(`supabase/migrations/${file}`, "utf8"));
+}
 let count = 0;
 async function check(name, fn) {
   await fn();
@@ -104,13 +130,7 @@ try {
   await server.start();
   owner = new Client(config);
   await owner.connect();
-  await owner.query(
-    readFileSync("tests/support/reservation-fixture.sql", "utf8"),
-  );
-  for (const file of readdirSync("supabase/migrations")
-    .filter((f) => f.endsWith(".sql"))
-    .sort())
-    await owner.query(readFileSync(`supabase/migrations/${file}`, "utf8"));
+  await prepare(owner);
   for (const id of Object.values(ids))
     await owner.query(
       "insert into auth.users(id,email_confirmed_at) values($1,now())",
@@ -421,6 +441,21 @@ try {
     input,
   });
   await verifyPostPurchase({ owner, rpc, as, ids, hold, check });
+  await verifySeating({ owner, rpc, as, ids, check, hold });
+  await owner.query("create database upgrade");
+  const old = new Client({ ...config, database: "upgrade" });
+  await old.connect();
+  try {
+    await verifySeatingUpgrade({
+      owner: old,
+      ...access("upgrade"),
+      ids,
+      check,
+      prepare,
+    });
+  } finally {
+    await old.end();
+  }
   console.log(
     `${count} native PostgreSQL checks passed. Auth/Storage scaffolded; no Supabase service integration claimed.`,
   );
