@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { bestSeats, listed, type BestSeats } from "@/lib/best-seats";
 import { bdt, textLang } from "@/lib/events";
 import { ticketLimit, type Inventory, type Seat } from "@/lib/reservations";
+import { seatName } from "@/lib/seat-map";
 import { cn } from "@/lib/utils";
 
 type Category = Inventory["categories"][number];
@@ -109,11 +110,17 @@ export function BestSeatsFinder({
   inventory,
   disabled,
   max,
+  accessible = false,
+  onPrice,
   onFound,
 }: {
   inventory: Inventory;
   disabled: boolean;
   max: number;
+  /** The visitor looks for accessible seats. */
+  accessible?: boolean;
+  /** A price was chosen, so the hall can show where it is. */
+  onPrice?: (category: string) => void;
   onFound: (seats: Seat[]) => void;
 }) {
   const [count, setCount] = useState(2);
@@ -124,11 +131,17 @@ export function BestSeatsFinder({
   const numbered = inventory.categories.filter((c) => c.kind === "numbered");
   function find(size = count) {
     const limit = Number.parseFloat(budget);
-    const found = bestSeats(inventory.seats, numbered, {
-      count: size,
-      category: category || null,
-      budget: limit > 0 ? Math.round(limit * 100) : null,
-    });
+    const found = bestSeats(
+      inventory.seats,
+      numbered,
+      {
+        count: size,
+        category: category || null,
+        budget: limit > 0 ? Math.round(limit * 100) : null,
+        accessible,
+      },
+      inventory.sections,
+    );
     setCount(size);
     setResult(found);
     if (found.seats) onFound(found.seats);
@@ -178,7 +191,10 @@ export function BestSeatsFinder({
                 Price
                 <Select
                   value={category}
-                  onChange={(event) => setCategory(event.target.value)}
+                  onChange={(event) => {
+                    setCategory(event.target.value);
+                    if (event.target.value) onPrice?.(event.target.value);
+                  }}
                 >
                   <option value="">Any price</option>
                   {numbered.map((item) => (
@@ -201,11 +217,18 @@ export function BestSeatsFinder({
             </label>
           </div>
         </details>
+        {accessible && (
+          <p className="text-sm text-muted-foreground">
+            With at least one accessible seat.
+          </p>
+        )}
       </fieldset>
       <div role="status" className="text-sm empty:hidden [&>*]:mt-3">
         {result?.seats && (
           <p>
-            {listed(result.seats.map(({ label }) => label))}{" "}
+            {listed(
+              result.seats.map((seat) => seatName(seat, inventory.sections)),
+            )}{" "}
             {result.seats.length === 1 ? "is" : "are"} the best free{" "}
             {result.seats.length === 1 ? "seat" : "seats together"}. We chose{" "}
             {result.seats.length === 1 ? "it" : "them"} for you.
@@ -270,33 +293,35 @@ export function Chosen({
     <div className="space-y-4">
       {seats.length > 0 && (
         <ul aria-label="Chosen seats" className="flex flex-wrap gap-2">
-          {seats.map((seat) => (
-            <li
-              key={seat.id}
-              className="flex items-center overflow-hidden rounded-md border border-input bg-field pl-3 font-semibold"
-            >
-              <span className="pr-1.5">{seat.label}</span>
-              {onView && (
+          {seats
+            .map((seat) => ({ seat, name: seatName(seat, inventory.sections) }))
+            .map(({ seat, name }) => (
+              <li
+                key={seat.id}
+                className="flex items-center overflow-hidden rounded-md border border-input bg-field pl-3 font-semibold"
+              >
+                <span className="pr-1.5">{name}</span>
+                {onView && (
+                  <button
+                    type="button"
+                    aria-label={`See the view from ${name}`}
+                    onClick={() => onView(seat)}
+                    className={chip}
+                  >
+                    <EyeOpenIcon />
+                  </button>
+                )}
                 <button
                   type="button"
-                  aria-label={`See the view from ${seat.label}`}
-                  onClick={() => onView(seat)}
+                  aria-label={`Remove ${name}`}
+                  disabled={disabled}
+                  onClick={() => onRemove(seat)}
                   className={chip}
                 >
-                  <EyeOpenIcon />
+                  <Cross2Icon />
                 </button>
-              )}
-              <button
-                type="button"
-                aria-label={`Remove ${seat.label}`}
-                disabled={disabled}
-                onClick={() => onRemove(seat)}
-                className={chip}
-              >
-                <Cross2Icon />
-              </button>
-            </li>
-          ))}
+              </li>
+            ))}
         </ul>
       )}
       <ul className="space-y-1.5 text-sm tabular-nums">

@@ -53,7 +53,7 @@ function prepare() {
   if (!window.location.pathname.endsWith("/event-seat-lost")) return;
   const { event, selection } = labSelection("D9", "D10");
   saveSelection(event, selection);
-  gone = ["D10"];
+  gone = [selection.seat_ids[1]];
 }
 /** What asking for the seats leads to: `?reserve=401`, `409` or `offline`. */
 function reserve(body: unknown) {
@@ -61,10 +61,8 @@ function reserve(body: unknown) {
     case "401":
       return json({ error: "Please sign in to continue." }, 401);
     case "409": {
-      const { session_id, seat_ids } = JSON.parse(String(body));
-      gone = labInventory(session_id)!
-        .seats.filter((seat) => seat.id === seat_ids[0])
-        .map((seat) => seat.label);
+      const { seat_ids } = JSON.parse(String(body));
+      gone = seat_ids.slice(0, 1);
       return json({ error: "Inventory changed. Try again." }, 409);
     }
     case "offline":

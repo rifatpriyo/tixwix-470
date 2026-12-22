@@ -19,7 +19,9 @@ import {
   labDoor,
   labDraft,
   labEvents,
+  labGrand,
   labHall,
+  labSections,
   labHistory,
   labHost,
   labHostGroups,
@@ -201,6 +203,10 @@ const event = (
     />
   );
 };
+/** The same page for a hall with sections and a balcony. */
+const grand = (kind: Parameters<typeof labGrand>[0]) => (
+  <EventView event={labGrand(kind)} seated now={Date.now()} />
+);
 const home = (events: EventDetail[], failed = false) => (
   <HomeView events={events} seated={labSeated()} fullSearch failed={failed} />
 );
@@ -222,26 +228,33 @@ const explore = (params: Params, full = true) => {
     />
   );
 };
-const hallSizes = { small: [4, 6], medium: [8, 12], large: [20, 24] } as const;
-/** `?size=small|medium|large` and `?view=overview|stage|top|seat`. */
+const hallSizes = {
+  small: () => ({ ...labHall(4, 6), sections: undefined }),
+  medium: () => ({ ...labHall(8, 12), sections: undefined }),
+  large: () => ({ ...labHall(20, 24), sections: undefined }),
+  theatre: () => labSections("theatre"),
+  full: () => labSections("full"),
+};
+/** `?size=small|medium|large|theatre|full` and `?view=overview|stage|top|seat`,
+    or the name of a section. */
 const hall =
   (room: RoomKind, title: string, event: number) =>
   ({ size = "medium", view = "overview" }: Params) => {
-    const [rows, columns] =
-      hallSizes[size as keyof typeof hallSizes] ?? hallSizes.medium;
-    const { seats, categories } = labHall(rows, columns);
+    const { seats, sections, categories } = (
+      hallSizes[size as keyof typeof hallSizes] ?? hallSizes.medium
+    )();
     const id = seats[Math.floor(seats.length * 0.6)].id;
     return (
       <Page title={title}>
         <nav aria-label="Hall size" className="mb-4 flex gap-5">
-          {Object.entries(hallSizes).map(([name, [r, c]]) => (
+          {Object.keys(hallSizes).map((name) => (
             <Link
               key={name}
               href={`/lab/hall-${room}?size=${name}&view=${view}`}
-              aria-current={r === rows ? "true" : undefined}
+              aria-current={name === size ? "true" : undefined}
               className="text-link inline-flex min-h-11 items-center aria-[current]:font-semibold"
             >
-              {r}×{c}
+              {name[0].toUpperCase() + name.slice(1)}
             </Link>
           ))}
         </nav>
@@ -249,12 +262,15 @@ const hall =
           key={`${size} ${view}`}
           room={room}
           seats={seats}
+          sections={sections}
           categories={categories}
           poster={posterUrl(labEvents()[event], 960)}
           start={
             view === "seat"
               ? { kind: "seat", id }
-              : { kind: view as "overview" | "stage" | "top" }
+              : sections?.some(({ name }) => name === view)
+                ? { kind: "section", name: view }
+                : { kind: view as "overview" | "stage" | "top" }
           }
         />
       </Page>
@@ -333,6 +349,14 @@ export const screens: Record<string, Screen> = {
   event: {
     title: "Event, 8×12 seats",
     render: ({ slug }) => event(labSlug.large, slug),
+  },
+  "event-theatre": {
+    title: "Event, 400 seats, stalls and a balcony",
+    render: () => grand("theatre"),
+  },
+  "event-full": {
+    title: "Event, 600 seats in four sections",
+    render: () => grand("full"),
   },
   "event-small": {
     title: "Event, 4×6 seats, Bangla",

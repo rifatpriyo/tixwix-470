@@ -1,8 +1,11 @@
 "use client";
 
 import {
+  memo,
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -10,10 +13,12 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Cross1Icon } from "@radix-ui/react-icons";
+import { AccessIcon } from "@/components/access-icon";
 import { Button } from "@/components/ui/button";
+import { textLang } from "@/lib/events";
 import type { RoomKind } from "@/lib/hall/layout";
-import type { Seat } from "@/lib/reservations";
-import { seatAfterKey, seatPlan } from "@/lib/seat-map";
+import type { Seat, Section } from "@/lib/reservations";
+import { seatAfterKey, seatName, seatPlan, type MapRow } from "@/lib/seat-map";
 import { cn } from "@/lib/utils";
 
 const fronts: Record<RoomKind, string> = {
@@ -23,11 +28,140 @@ const fronts: Record<RoomKind, string> = {
   sports: "Pitch",
   auditorium: "Stage",
 };
+type Use = (seat: Seat) => void;
+
+/** One row. A large hall has 600 seats, so a row draws again only when
+    something in it has changed. */
+const SeatRow = memo(function SeatRow({
+  row,
+  far,
+  chosen,
+  stop,
+  busy,
+  mixed,
+  marked,
+  colors,
+  called,
+  onFocus,
+  onPick,
+}: {
+  row: MapRow;
+  /** This row starts so far in that its letter should stand beside it too. */
+  far: boolean;
+  chosen: string[];
+  /** The seat of this row that Tab stops at, if it is here. */
+  stop: string | null;
+  busy: boolean;
+  mixed: boolean;
+  /** Only accessible seats stand out. */
+  marked: boolean;
+  colors: Map<string, string>;
+  called: (seat: Seat) => string;
+  onFocus: Use;
+  onPick: Use;
+}) {
+  const [first] = row.seats;
+  return (
+    <div
+      role="row"
+      className="seat-row"
+      // The letters stand beside the raised ends of the row.
+      style={{ "--up": first.rise } as CSSProperties}
+    >
+      <span role="rowheader" className="seat-letter">
+        <span className="sr-only">Row </span>
+        {row.label}
+      </span>
+      {far && (
+        <span
+          aria-hidden
+          className="seat-letter-in"
+          style={{ "--x": first.x - 1 } as CSSProperties}
+        >
+          {row.label}
+        </span>
+      )}
+      {row.seats.map(({ seat, x, rise, turn }) => {
+        const mine = chosen.includes(seat.id);
+        const access = seat.accessible && !seat.blocked;
+        const free = seat.available && !mine;
+        const state = seat.available
+          ? "available"
+          : seat.blocked
+            ? "not for sale"
+            : "unavailable";
+        return (
+          <span
+            key={seat.id}
+            role="gridcell"
+            className="seat-cell"
+            data-dim={(marked && !access) || undefined}
+            style={
+              {
+                "--x": x,
+                "--up": rise,
+                "--turn": `${-turn}rad`,
+              } as CSSProperties
+            }
+          >
+            <button
+              type="button"
+              data-seat={seat.id}
+              tabIndex={seat.id === stop ? 0 : -1}
+              aria-pressed={mine}
+              aria-label={`${called(seat)}, ${access ? "accessible, " : ""}${state}`}
+              aria-disabled={!seat.available || busy}
+              onFocus={() => onFocus(seat)}
+              onClick={() => onPick(seat)}
+            >
+              {/* CSS draws the number: the row letter stands beside the row,
+                  and the button is already called "D6". */}
+              <span
+                data-number={
+                  (seat.available || mine) && !access
+                    ? seat.seat_number
+                    : undefined
+                }
+                className={cn(
+                  "seat",
+                  mine
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : seat.available
+                      ? "border-input bg-field"
+                      : seat.blocked
+                        ? "border-dashed border-border"
+                        : "border-transparent bg-muted text-muted-foreground",
+                )}
+              >
+                {!seat.available && !mine && !seat.blocked && (
+                  <Cross1Icon className="size-[0.7em]" />
+                )}
+                {(free || mine) && access && (
+                  <AccessIcon className="size-[1.5em]" />
+                )}
+                {mixed && free && (
+                  <span
+                    className="absolute inset-x-1 bottom-0.5 h-1 rounded-full"
+                    style={{ background: colors.get(seat.category_id) }}
+                  />
+                )}
+              </span>
+            </button>
+          </span>
+        );
+      })}
+      <span aria-hidden className="seat-letter seat-letter-end">
+        {row.label}
+      </span>
+    </div>
+  );
+});
 
 /** The flat map: the same seats as the 3D hall, seen from above, as real
     buttons. One Tab stop; the arrow keys move between seats. */
 export function SeatMap({
   seats,
+  sections,
   room,
   colors,
   chosen,
@@ -35,10 +169,14 @@ export function SeatMap({
   busy = false,
   compact = false,
   plan: hintText,
+  marked = false,
+  onMarked,
   onFocus,
   onPick,
 }: {
   seats: Seat[];
+  /** How the sections stand to each other. Not needed for one section. */
+  sections?: Section[];
   room: RoomKind;
   /** Seat cloth by category. Shown only when there is more than one. */
   colors: Map<string, string>;
@@ -51,24 +189,63 @@ export function SeatMap({
   /** Says what choosing a seat does on a map of a hall that is not on sale yet.
       It then needs no key to what is free. */
   plan?: string;
-  onFocus: (seat: Seat) => void;
-  onPick: (seat: Seat) => void;
+  /** Whether only accessible seats stand out. */
+  marked?: boolean;
+  /** Without it there is no such choice. */
+  onMarked?: (marked: boolean) => void;
+  onFocus: Use;
+  onPick: Use;
 }) {
-  const plan = useMemo(() => seatPlan(seats), [seats]);
+  const plan = useMemo(() => seatPlan(seats, sections), [seats, sections]);
   const [large, setLarge] = useState(false);
+  /** The map is wider than the page and scrolls sideways. */
+  const [scrolls, setScrolls] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const hint = useId();
+  const about = useId();
   const stop =
     [focus, ...chosen].find((id) => seats.some((seat) => seat.id === id)) ??
     (seats.find((seat) => seat.available) ?? seats[0])?.id;
-  const mixed = new Set(seats.map((seat) => seat.category_id)).size > 1;
-
-  // Larger seats do not all fit on a phone, so begin at the middle of the hall.
+  const mixed = useMemo(
+    () => new Set(seats.map((seat) => seat.category_id)).size > 1,
+    [seats],
+  );
+  const parts = plan.bands.flatMap((band) => band.sections);
+  const many = parts.length > 1;
+  const called = useCallback(
+    (seat: Seat) => seatName(seat, sections),
+    [sections],
+  );
+  const access = seats.filter((seat) => seat.accessible && !seat.blocked);
+  const freeAccess = access.filter((seat) => seat.available);
+  const showing = marked && access.length > 0;
+  const edge = Math.min(
+    0,
+    ...plan.rows.map((row) => row.seats[0].x - row.seats[0].rise / 4),
+  );
+  const latest = useRef({ onFocus, onPick });
   useEffect(() => {
-    const box = frame.current;
-    if (large && box) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
-  }, [large]);
+    latest.current = { onFocus, onPick };
+  });
+  const focused = useCallback((seat: Seat) => latest.current.onFocus(seat), []);
+  const picked = useCallback((seat: Seat) => latest.current.onPick(seat), []);
 
+  useLayoutEffect(() => {
+    const box = frame.current!;
+    const measure = () => setScrolls(box.scrollWidth > box.clientWidth + 2);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [large, plan.width]);
+  // A wide hall does not fit on a phone, so begin at its middle.
+  useEffect(() => {
+    const box = frame.current!;
+    box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+  }, [large, plan.width]);
+
+  const button = (id: string) =>
+    frame.current?.querySelector<HTMLElement>(`[data-seat="${id}"]`);
   function move(event: KeyboardEvent<HTMLDivElement>) {
     const from = (event.target as Element).closest<HTMLElement>("[data-seat]");
     const to =
@@ -81,103 +258,120 @@ export function SeatMap({
       );
     if (!to) return;
     event.preventDefault();
-    frame.current?.querySelector<HTMLElement>(`[data-seat="${to}"]`)?.focus();
+    button(to)?.focus();
+  }
+  /** To the middle of a section: its first free seat may be in a corner. */
+  function go(name: string) {
+    const own = seats.filter((seat) => seat.section === name);
+    const free = own.filter((seat) => seat.available);
+    const [row] = free.length ? free : own;
+    const line = (free.length ? free : own).filter(
+      (seat) => seat.row_index === row.row_index,
+    );
+    const target = button(line[Math.floor((line.length - 1) / 2)].id);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center", inline: "center" });
   }
 
   return (
     <div className="@container">
+      {many && (
+        <div
+          role="group"
+          aria-label="Go to a section"
+          className="mb-4 flex flex-wrap gap-2"
+        >
+          {parts.map(({ name }) => {
+            const free = seats.filter(
+              (seat) => seat.section === name && seat.available,
+            ).length;
+            return (
+              <Button
+                key={name}
+                size="sm"
+                variant="outline"
+                className="min-h-11 gap-1.5 sm:min-h-9"
+                onClick={() => go(name)}
+              >
+                <span lang={textLang(name)}>{name}</span>
+                {!hintText && (
+                  <span className="font-normal text-muted-foreground tabular-nums">
+                    {free} free
+                  </span>
+                )}
+              </Button>
+            );
+          })}
+        </div>
+      )}
       <div
         ref={frame}
-        className={cn("seat-frame", large && "overflow-x-auto pb-2")}
+        className="seat-frame"
         data-size={large ? "large" : compact ? "compact" : undefined}
-        style={
-          { "--columns": plan.width, "--rise": plan.rise } as CSSProperties
-        }
+        data-dense={plan.rows.length > 12 || undefined}
+        data-straight={scrolls || undefined}
+        style={{ "--columns": plan.width } as CSSProperties}
       >
         <div className="seat-plan">
           <p aria-hidden className="seat-front">
-            {fronts[room]}
+            <span>{fronts[room]}</span>
           </p>
           <div
             role="grid"
             aria-label="Seat map"
             aria-describedby={hint}
-            className="seat-rows"
             onKeyDown={move}
           >
-            {plan.rows.map((row) => (
+            {plan.bands.map((band, index) => (
               <div
-                key={row.key}
-                role="row"
-                className="seat-row"
-                // The letters stand beside the raised ends of the row.
-                style={{ "--up": row.seats[0].rise } as CSSProperties}
+                key={band.key}
+                role="rowgroup"
+                aria-label={
+                  many
+                    ? band.sections.map(({ name }) => name).join(", ")
+                    : undefined
+                }
+                className="seat-band"
+                data-level={band.level}
+                // The balcony has a front of its own.
+                data-first={
+                  plan.bands[index - 1]?.level !== band.level || undefined
+                }
+                style={{ "--rise": band.rise } as CSSProperties}
               >
-                <span role="rowheader" className="seat-letter">
-                  <span className="sr-only">Row </span>
-                  {row.label}
-                </span>
-                {row.seats.map(({ seat, x, rise, turn }) => {
-                  const mine = chosen.includes(seat.id);
-                  return (
-                    <span
-                      key={seat.id}
-                      role="gridcell"
-                      className="seat-cell"
-                      style={
-                        {
-                          "--x": x,
-                          "--up": rise,
-                          "--turn": `${-turn}rad`,
-                        } as CSSProperties
-                      }
-                    >
-                      <button
-                        type="button"
-                        data-seat={seat.id}
-                        tabIndex={seat.id === stop ? 0 : -1}
-                        aria-pressed={mine}
-                        aria-label={`${seat.label}, ${seat.available ? "available" : "unavailable"}`}
-                        aria-disabled={!seat.available || busy}
-                        onFocus={() => onFocus(seat)}
-                        onClick={() => onPick(seat)}
+                {many && (
+                  <div aria-hidden className="seat-names">
+                    {band.sections.map(({ name, x, rise }) => (
+                      <span
+                        key={name}
+                        lang={textLang(name)}
+                        style={{ "--x": x, "--up": rise } as CSSProperties}
                       >
-                        {/* CSS draws the number: the row letter stands beside
-                            the row, and the button is already called "D6". */}
-                        <span
-                          data-number={
-                            seat.available || mine
-                              ? seat.seat_number
-                              : undefined
-                          }
-                          className={cn(
-                            "seat",
-                            mine
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : seat.available
-                                ? "border-input bg-field"
-                                : "border-transparent bg-muted text-muted-foreground",
-                          )}
-                        >
-                          {!seat.available && !mine && (
-                            <Cross1Icon className="size-[0.7em]" />
-                          )}
-                          {mixed && seat.available && !mine && (
-                            <span
-                              className="absolute inset-x-1 bottom-0.5 h-1 rounded-full"
-                              style={{
-                                background: colors.get(seat.category_id),
-                              }}
-                            />
-                          )}
-                        </span>
-                      </button>
-                    </span>
-                  );
-                })}
-                <span aria-hidden className="seat-letter seat-letter-end">
-                  {row.label}
-                </span>
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {band.rows.map((row) => (
+                  <SeatRow
+                    key={row.key}
+                    row={row}
+                    far={row.seats[0].x - edge > 2}
+                    chosen={chosen}
+                    stop={
+                      row.seats.some(({ seat }) => seat.id === stop)
+                        ? stop!
+                        : null
+                    }
+                    busy={busy}
+                    mixed={mixed}
+                    marked={showing}
+                    colors={colors}
+                    called={called}
+                    onFocus={focused}
+                    onPick={picked}
+                  />
+                ))}
               </div>
             ))}
           </div>
@@ -193,6 +387,10 @@ export function SeatMap({
             ["Free", "border-input bg-field"],
             ["Chosen", "border-primary bg-primary"],
             ["Taken", "border-transparent bg-muted text-muted-foreground"],
+            ...(access.length ? [["Accessible", "border-input bg-field"]] : []),
+            ...(seats.some((seat) => seat.blocked)
+              ? [["Not for sale", "border-dashed border-border"]]
+              : []),
           ].map(([name, look]) => (
             <li key={name} className="flex items-center gap-2">
               <span
@@ -203,30 +401,86 @@ export function SeatMap({
                 )}
               >
                 {name === "Taken" && <Cross1Icon className="size-2" />}
+                {name === "Accessible" && <AccessIcon className="size-3" />}
               </span>
               {name}
             </li>
           ))}
         </ul>
-        {plan.width > 8 && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="min-h-11 @[34rem]:hidden"
-            aria-pressed={large}
-            onClick={() => setLarge(!large)}
-          >
-            Larger seats
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {onMarked && access.length > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              variant={showing ? "secondary" : "outline"}
+              className="min-h-11 sm:min-h-9"
+              aria-pressed={showing}
+              aria-controls={about}
+              onClick={() => onMarked(!marked)}
+            >
+              <AccessIcon />
+              Accessible seats
+            </Button>
+          )}
+          {plan.width > 8 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-11 @[34rem]:hidden"
+              aria-pressed={large}
+              onClick={() => setLarge(!large)}
+            >
+              Larger seats
+            </Button>
+          )}
+        </div>
       </div>
+      {onMarked && (
+        <div id={about} role="status">
+          {showing && (
+            <div className="mt-3 rounded-lg border p-4 text-sm">
+              <p className="max-w-prose">
+                The organizer marked these places as accessible: people reach
+                them without steps, and there is room for a wheelchair. For
+                other needs, ask the organizer before you book.
+              </p>
+              {freeAccess.length ? (
+                <ul
+                  aria-label="Free accessible seats"
+                  className="mt-2 flex flex-wrap gap-x-4"
+                >
+                  {freeAccess.slice(0, 24).map((seat) => (
+                    <li key={seat.id}>
+                      <button
+                        type="button"
+                        className="text-link min-h-9 pointer-coarse:min-h-11"
+                        onClick={() => {
+                          button(seat.id)?.focus({ preventScroll: true });
+                          button(seat.id)?.scrollIntoView({
+                            block: "center",
+                            inline: "center",
+                          });
+                        }}
+                      >
+                        {called(seat)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 font-medium">None of them is free now.</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <p
         id={hint}
         className={cn("subtle mt-2", !hintText && "pointer-coarse:sr-only")}
       >
         {hintText ??
-          "Use the arrow keys to move between seats. Press Enter to choose one."}
+          `Use the arrow keys to move between seats${many ? ", and Page Up and Page Down between sections" : ""}. Press Enter to choose one.`}
       </p>
     </div>
   );

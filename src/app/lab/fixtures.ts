@@ -23,6 +23,12 @@ import type {
 } from "@/lib/checkout";
 import type { HostGroup } from "@/services/host-home";
 import type { Inventory, Reservation, Seat } from "@/lib/reservations";
+import {
+  section,
+  seatsOf,
+  templates,
+  type PlannedSection,
+} from "@/lib/seating";
 
 /** Every fixture id starts with "1ab", so the poster rewrite in next.config.ts
     can tell lab events from real ones. */
@@ -295,11 +301,30 @@ function seats([rows, columns, taken]: NonNullable<Layout>, category: string) {
 }
 export function labInventory(
   session: string,
-  /** Labels of seats that somebody else took a moment ago. */
+  /** Seats that somebody else took a moment ago, by id or by label. */
   gone: string[] = [],
 ): Inventory | null {
+  const taken = (seat: Seat) =>
+    gone.includes(seat.id) || gone.includes(seat.label);
   // labManySessions and labClosed give the first event sessions of their own.
   const from = (kind: number) => session.startsWith(labId(kind, 0).slice(0, 8));
+  const grand = (Object.keys(labPlans) as (keyof typeof labPlans)[]).find(
+    (kind) => labGrand(kind).sessions.some(({ id }) => id === session),
+  );
+  if (grand) {
+    const { seats, ...hall } = labSections(grand);
+    return {
+      session_id: session,
+      server_now: new Date().toISOString(),
+      eligible: true,
+      canceled: false,
+      preview: "auditorium",
+      ...hall,
+      seats: seats.map((seat) =>
+        taken(seat) ? { ...seat, available: false } : seat,
+      ),
+    };
+  }
   const over = from(11);
   const index =
     from(10) || over
@@ -319,7 +344,7 @@ export function labInventory(
     preview: layout ? "concert-hall-v1" : null,
     seats: layout
       ? seats(layout, event.tickets[0].id).map((seat) =>
-          gone.includes(seat.label) ? { ...seat, available: false } : seat,
+          taken(seat) ? { ...seat, available: false } : seat,
         )
       : [],
     categories: event.tickets.map((ticket, n) => {
@@ -378,8 +403,100 @@ export const labClosed = (event: EventDetail): EventDetail => ({
     canceled_at: n === 1 ? at(-4, 12) : null,
   })),
 });
+/** Halls with sections: the 400 seat theatre that hosts can start from, and the
+    largest hall there can be, with 600 seats. */
+export const labPlans = {
+  theatre: {
+    prices: [
+      ["Stalls seat", 1200],
+      ["Balcony seat", 700],
+    ],
+    sections: templates.find(({ key }) => key === "theatre")!.sections,
+  },
+  full: {
+    prices: [
+      ["Centre seat", 1500],
+      ["Side seat", 1000],
+      ["Balcony seat", 600],
+    ],
+    sections: [
+      section("Left", 9, 12, { price: 1, aisles: [] }),
+      section("Centre", 16, 14, {
+        beside: true,
+        aisles: [],
+        accessible: ["A1", "A2", "A13", "A14"],
+        blocked: ["P6", "P7", "P8", "P9"],
+      }),
+      section("Right", 9, 12, { price: 1, beside: true, aisles: [] }),
+      section("Balcony", 5, 32, {
+        price: 2,
+        level: "balcony",
+        aisles: [8, 24],
+      }),
+    ],
+  },
+} satisfies Record<
+  string,
+  { prices: [string, number][]; sections: PlannedSection[] }
+>;
+export function labSections(kind: keyof typeof labPlans) {
+  const { prices, sections } = labPlans[kind];
+  const categories = prices.map(([name, taka], n) => ({
+    id: labId(3, 910 + n),
+    name,
+    price_minor: taka * 100,
+    kind: "numbered" as const,
+    remaining: null,
+  }));
+  const hall = seatsOf({
+    prices: categories.map(({ id, name }) => ({ id, name, price: "" })),
+    sections,
+  });
+  return {
+    categories,
+    sections: hall.sections,
+    seats: hall.seats.map((seat, index) => ({
+      ...seat,
+      id: labId(4, index),
+      available: seat.available && (index * 7 + seat.row_index * 3) % 11 > 2,
+    })),
+  };
+}
+/** An event in one of those halls. It is not among labEvents, because hosts and
+    visitors in the other screens have enough to look at. */
+export function labGrand(kind: keyof typeof labPlans): EventDetail {
+  const index = Object.keys(labPlans).indexOf(kind);
+  const { categories, seats } = labSections(kind);
+  const sessions = [3, 4].map((days, n) => ({
+    id: labId(12, index * 10 + n),
+    starts_at: at(days, 19),
+    ends_at: at(days, 21),
+    canceled_at: null,
+  }));
+  return {
+    ...labEvents()[5],
+    id: labId(1, 80 + index),
+    slug: `lab-${kind}`,
+    title: "The Last Ferry",
+    description:
+      "A play in two acts about one night on a river crossing, with live music from the wings.",
+    category: "other",
+    organizer_name: "Ghat Theatre",
+    venue: { name: "Meghna Hall", address: "Shahbagh", city: "Dhaka" },
+    sessions,
+    tickets: categories.map(({ id, name, price_minor }) => ({
+      id,
+      name,
+      price_minor,
+      capacity: seats.filter((s) => s.category_id === id && !s.blocked).length,
+    })),
+    poster: null,
+    next_session: sessions[0].starts_at,
+    starting_price: Math.min(...categories.map((c) => c.price_minor)),
+  };
+}
 /** A hall of any size for the 3D lab. The back half costs less, so that two seat
-    colours show. Real events have one numbered category until Part 6. */
+    colours show. */
 export function labHall(rows: number, columns: number) {
   const front = labId(3, 900);
   const rear = labId(3, 901);

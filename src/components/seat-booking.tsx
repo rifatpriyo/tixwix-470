@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -44,10 +45,11 @@ import {
   type EventDetail,
 } from "@/lib/events";
 import type { Hall } from "@/lib/hall/engine";
-import { roomFor } from "@/lib/hall/layout";
+import { roomFor, roomOf } from "@/lib/hall/layout";
 import { clothFor } from "@/lib/hall/palette";
 import { hallFirst } from "@/lib/hall/support";
 import {
+  keepSeats,
   ticketLimit,
   type CheckoutInput,
   type Inventory,
@@ -62,6 +64,8 @@ import {
   saveRequest,
   saveSelection,
 } from "@/lib/saved-selection";
+import { seatName, seatPlan } from "@/lib/seat-map";
+import { cn } from "@/lib/utils";
 
 const Preview = dynamic(() => import("@/components/seat-preview"), {
   ssr: false,
@@ -136,6 +140,8 @@ export function SeatBooking({
   const [preview, setPreview] = useState(false);
   /** Counts the times the visitor asked to see the hall. */
   const [visits, setVisits] = useState(0);
+  /** Only accessible seats stand out on the map and in the search. */
+  const [marked, setMarked] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [message, setMessage] = useState("");
   const [stale, setStale] = useState("");
@@ -241,7 +247,9 @@ export function SeatBooking({
     }));
     setLost({
       seats: gone,
-      swap: next.eligible ? nearestFree(gone, next.seats, keep) : none,
+      swap: next.eligible
+        ? nearestFree(gone, next.seats, keep, next.sections)
+        : none,
       fewer: short.map((c) =>
         c.remaining
           ? `Only ${c.remaining} ${c.name} left, so we changed your number.`
@@ -260,7 +268,7 @@ export function SeatBooking({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       setTab((now) => now ?? (hallFirst() ? "hall" : "map"));
-      setInventory(result);
+      setInventory((before) => keepSeats(before, result));
       setStale("");
       settle(result);
     } catch (e) {
@@ -315,7 +323,15 @@ export function SeatBooking({
   const locked = busy || leaving;
   const picked = open.find(({ id }) => id === session);
   const seat = seats.find(({ id }) => id === focused) ?? null;
-  const mapped = current?.preview === "concert-hall-v1" && seats.length > 0;
+  const sections = current?.sections;
+  const across = useMemo(
+    () => seatPlan(seats, sections).width,
+    [seats, sections],
+  );
+  const room = roomOf(current?.preview ?? null, event.category);
+  const mapped = !!room && seats.length > 0;
+  const called = (seat: Seat) => seatName(seat, sections);
+  const names = (list: Seat[]) => listed(list.map(called));
   const soldOut =
     !!current?.eligible &&
     seats.every((s) => !s.available) &&
@@ -424,8 +440,8 @@ export function SeatBooking({
           {lost.seats.length > 0 && (
             <p className="font-medium">
               {lost.maybeMine
-                ? `${listed(lost.seats.map((s) => s.label))} ${lost.seats.length === 1 ? "is" : "are"} already reserved, maybe by you. We took ${lost.seats.length === 1 ? "it" : "them"} off this list.`
-                : `Someone else took ${listed(lost.seats.map((s) => s.label))}, so we removed ${lost.seats.length === 1 ? "it" : "them"}.`}
+                ? `${names(lost.seats)} ${lost.seats.length === 1 ? "is" : "are"} already reserved, maybe by you. We took ${lost.seats.length === 1 ? "it" : "them"} off this list.`
+                : `Someone else took ${names(lost.seats)}, so we removed ${lost.seats.length === 1 ? "it" : "them"}.`}
             </p>
           )}
           {lost.fewer.map((text) => (
@@ -436,7 +452,7 @@ export function SeatBooking({
           {lost.swap.length > 0 && (
             <>
               <p>
-                {listed(lost.swap.map((s) => s.label))}{" "}
+                {names(lost.swap)}{" "}
                 {lost.swap.length === 1
                   ? "is the nearest free seat."
                   : "are the nearest free seats."}
@@ -447,7 +463,7 @@ export function SeatBooking({
                 disabled={locked}
                 onClick={() => choose(lost.swap, selected)}
               >
-                Take {listed(lost.swap.map((s) => s.label))} instead
+                Take {names(lost.swap)} instead
               </Button>
             </>
           )}
@@ -455,9 +471,8 @@ export function SeatBooking({
       )}
       {!lost && held.length > 0 && (
         <Notice>
-          {listed(held.map((s) => s.label))} {held.length === 1 ? "is" : "are"}{" "}
-          reserved now. If that was you, continue to checkout to return to your
-          reservation.
+          {names(held)} {held.length === 1 ? "is" : "are"} reserved now. If that
+          was you, continue to checkout to return to your reservation.
         </Notice>
       )}
       {login && (
@@ -497,6 +512,11 @@ export function SeatBooking({
       inventory={current}
       disabled={locked}
       max={finderLimit}
+      accessible={marked}
+      onPrice={(category) => {
+        const name = seats.find((s) => s.category_id === category)?.section;
+        if (name) hall.current?.show({ kind: "section", name });
+      }}
       onFound={choose}
     />
   );
@@ -518,12 +538,15 @@ export function SeatBooking({
     <>
       <SeatMap
         seats={seats}
-        room={roomFor(event.category)}
+        sections={sections}
+        room={room ?? roomFor(event.category)}
         colors={colors}
         chosen={selected}
         focus={focused}
         busy={locked}
         compact={compact}
+        marked={marked}
+        onMarked={setMarked}
         onFocus={(seat) => setFocused(seat.id)}
         onPick={pick}
       />
@@ -536,7 +559,13 @@ export function SeatBooking({
               numbered.find((c) => c.id === seat.category_id)?.price_minor ??
                 null,
             )}{" "}
-            · {seat.available ? "Available" : "Unavailable"}
+            ·{" "}
+            {seat.available
+              ? "Available"
+              : seat.blocked
+                ? "Not for sale"
+                : "Unavailable"}
+            {seat.accessible && !seat.blocked && " · Accessible"}
           </>
         )}
       </p>
@@ -583,7 +612,12 @@ export function SeatBooking({
           <Skeleton className="h-80 rounded-xl" />
         </div>
       ) : (
-        <div className="mt-4 grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-10">
+        <div
+          className={cn(
+            "mt-4 grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-10",
+            across > 26 && "grand-hall",
+          )}
+        >
           <div className="min-w-0 space-y-6">
             {!current.eligible && (
               <Notice tone="warning" role="status">
@@ -646,7 +680,8 @@ export function SeatBooking({
                           key={current.session_id}
                           seat={seat}
                           seats={seats}
-                          room={roomFor(event.category)}
+                          sections={sections}
+                          room={room}
                           categories={numbered}
                           chosen={chosen
                             .filter((seat) => seat.available)

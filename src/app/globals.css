@@ -406,6 +406,16 @@ body:has([data-workspace]) {
       3rem
     );
     --row: max(2.75rem, calc(var(--seat) * 1.12));
+    /* A wide hall scrolls sideways. The space above keeps outlines whole. */
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-block: 0.25rem;
+  }
+  /* With a mouse, a hall of many rows need not be a metre tall. */
+  @media (pointer: fine) {
+    .seat-frame[data-dense] {
+      --row: max(1.75rem, calc(var(--seat) * 1.12));
+    }
   }
   .seat-frame[data-size="compact"] {
     --seat: clamp(
@@ -416,6 +426,32 @@ body:has([data-workspace]) {
   }
   .seat-frame[data-size="large"] {
     --seat: 2.75rem;
+  }
+  /* Rows run straight on a map that scrolls. The letters stay at the edge there,
+     and beside a curved row they would stand next to the row behind it. */
+  .seat-frame[data-straight] {
+    & .seat-cell,
+    & .seat-letter {
+      transform: none;
+    }
+    & .seat {
+      rotate: none;
+    }
+    & .seat-band {
+      padding-top: 0;
+    }
+    & .seat-names > span {
+      transform: translateX(-50%);
+    }
+    & .seat-letter-in {
+      display: none;
+    }
+  }
+  /* A hall of many seats across takes the whole window where there is room. */
+  @media (width >= 80rem) {
+    .grand-hall {
+      margin-inline: calc((100% - min(100vw - 4rem, 87rem)) / 2);
+    }
   }
   .seat-plan {
     width: calc(var(--seat) * var(--columns) + var(--letter));
@@ -433,6 +469,7 @@ body:has([data-workspace]) {
   }
   .seat-front {
     width: 62%;
+    max-width: 34rem;
     margin: 0 auto 0.75rem;
     padding: 0.3rem 0 0.7rem;
     border-bottom: 3px solid var(--event-accent);
@@ -446,28 +483,70 @@ body:has([data-workspace]) {
     font-weight: 600;
     text-align: center;
   }
-  .seat-rows {
+  .seat-band {
     padding-top: calc(var(--rise) * var(--seat));
+  }
+  .seat-band + .seat-band {
+    margin-top: 1rem;
+  }
+  .seat-band[data-level="balcony"][data-first] {
+    margin-top: 1.5rem;
+    border-top: 2px solid var(--input);
+    border-radius: 50% 50% 0 0 / 1.5rem 1.5rem 0 0;
+  }
+  .seat-names {
+    position: relative;
+    height: 1.75rem;
+  }
+  .seat-names > span {
+    position: absolute;
+    bottom: 0.25rem;
+    left: calc(50% + var(--x) * var(--seat));
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transform: translate(-50%, calc(var(--up) * var(--seat) * -1));
   }
   .seat-row {
     position: relative;
     height: var(--row);
   }
+  /* The letters stay in sight while a wide hall scrolls under them. */
   .seat-letter {
-    position: absolute;
-    left: calc(var(--letter) * -1);
-    top: calc(var(--up) * var(--seat) * -1);
+    position: sticky;
+    left: 0;
+    z-index: 1;
     display: grid;
-    width: var(--letter);
+    width: calc(var(--letter) - 0.25rem);
     height: 100%;
-    place-items: center start;
+    margin-left: calc(var(--letter) * -1);
+    place-items: center;
+    background: var(--background);
     color: var(--muted-foreground);
     font-size: 0.8125rem;
     font-weight: 600;
+    transform: translateY(calc(var(--up) * var(--seat) * -1));
   }
   .seat-letter-end {
-    left: 100%;
+    position: absolute;
+    top: 0;
+    left: calc(100% + 0.25rem);
+    margin: 0;
+  }
+  /* Beside a section that begins further in. */
+  .seat-letter-in {
+    position: absolute;
+    top: 0;
+    left: calc(50% + (var(--x) - 0.5) * var(--seat));
+    display: grid;
+    width: var(--seat);
+    height: 100%;
     place-items: center end;
+    padding-right: 0.25rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 600;
+    transform: translateY(calc(var(--up) * var(--seat) * -1));
   }
   @container (width < 34rem) {
     .seat-letter-end {
@@ -488,6 +567,10 @@ body:has([data-workspace]) {
     height: 100%;
     place-items: center;
     outline: none;
+    scroll-margin-inline: calc(var(--letter) * 1.5);
+  }
+  .seat-cell[data-dim] .seat {
+    opacity: 0.35;
   }
   .seat[data-number]::before {
     content: attr(data-number);

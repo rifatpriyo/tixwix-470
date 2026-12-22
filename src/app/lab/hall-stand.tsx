@@ -4,19 +4,21 @@ import { useState } from "react";
 import SeatPreview from "@/components/seat-preview";
 import type { Hall, HallView } from "@/lib/hall/engine";
 import type { RoomKind } from "@/lib/hall/layout";
-import type { Inventory, Seat } from "@/lib/reservations";
+import type { Inventory, Seat, Section } from "@/lib/reservations";
 
 /** Any room at any size, on its own. The hall is put on `window` so that
     scripts/lab-hall.mjs can measure it. */
 export function HallStand({
   room,
   seats,
+  sections,
   categories,
   poster,
   start,
 }: {
   room: RoomKind;
   seats: Seat[];
+  sections?: Section[];
   categories: Inventory["categories"];
   poster: string | null;
   start: HallView;
@@ -34,6 +36,7 @@ export function HallStand({
     <SeatPreview
       room={room}
       seats={seats}
+      sections={sections}
       seat={focus}
       categories={categories}
       chosen={chosen}

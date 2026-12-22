@@ -7,12 +7,14 @@ import {
   PlusIcon,
   RotateCounterClockwiseIcon,
 } from "@radix-ui/react-icons";
+import { AccessIcon } from "@/components/access-icon";
 import { Button } from "@/components/ui/button";
-import { bdt } from "@/lib/events";
+import { bdt, textLang } from "@/lib/events";
 import { Hall, type HallView } from "@/lib/hall/engine";
 import { layoutHall, seatFacts, type RoomKind } from "@/lib/hall/layout";
 import { accents, clothFor, ink } from "@/lib/hall/palette";
-import type { Inventory, Seat } from "@/lib/reservations";
+import type { Inventory, Seat, Section } from "@/lib/reservations";
+import { seatName } from "@/lib/seat-map";
 
 const none: string[] = [];
 const fronts: Record<RoomKind, string> = {
@@ -26,6 +28,8 @@ type Props = {
   /** The seat that has the focus on the seat map. */
   seat: Seat | null;
   seats: Seat[];
+  /** How the sections stand to each other. Not needed for one section. */
+  sections?: Section[];
   room?: RoomKind;
   categories?: Inventory["categories"];
   /** Ids of the seats chosen so far. */
@@ -45,6 +49,7 @@ type Props = {
 export default function SeatPreview({
   seat,
   seats,
+  sections,
   room = "auditorium",
   categories,
   chosen = none,
@@ -73,18 +78,24 @@ export default function SeatPreview({
 
   // Polling delivers new but equal seats every 3 seconds. Only a different
   // layout builds a new hall; availability changes inside the one that is open.
-  const plan = JSON.stringify([
-    room,
-    seats.map((s) => [
-      s.id,
-      s.row_index,
-      s.seat_number,
-      s.columns,
-      s.category_id,
-    ]),
-  ]);
+  const plan = useMemo(
+    () =>
+      JSON.stringify([
+        room,
+        sections ?? null,
+        seats.map((s) => [
+          s.id,
+          s.section,
+          s.row_index,
+          s.seat_number,
+          s.columns,
+          s.category_id,
+        ]),
+      ]),
+    [room, sections, seats],
+  );
   const layout = useMemo(
-    () => layoutHall(seats, room),
+    () => layoutHall(seats, room, sections),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `plan` holds every part of `seats` that matters here.
     [plan],
   );
@@ -100,26 +111,29 @@ export default function SeatPreview({
   );
   const focus = seat?.id ?? null;
   const before = useRef(focus);
-  const latest = useRef({ seats, chosen, onPick, onReady, view });
+  const latest = useRef({ seats, sections, chosen, onPick, onReady, view });
   useEffect(() => {
-    latest.current = { seats, chosen, onPick, onReady, view };
+    latest.current = { seats, sections, chosen, onPick, onReady, view };
   });
 
   useEffect(() => {
     if (!host.current) return;
-    const { seats, chosen, view, onReady } = latest.current;
+    const { seats, sections, chosen, view, onReady } = latest.current;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const saving =
       (navigator as { connection?: { saveData?: boolean } }).connection
         ?.saveData ?? false;
     // A host may draw a smaller hall while looking from a seat it loses.
     const lost =
-      view.kind === "seat" && !seats.some((seat) => seat.id === view.id);
+      (view.kind === "seat" && !seats.some((seat) => seat.id === view.id)) ||
+      (view.kind === "section" &&
+        !seats.some((seat) => seat.section === view.name));
     let made: Hall;
     try {
       made = new Hall(host.current, {
         room,
         seats,
+        sections,
         colors,
         chosen: new Set(chosen),
         accent: accents[room],
@@ -192,7 +206,20 @@ export default function SeatPreview({
   const other = byId(pinned);
   const over = hover && byId(hover.id);
   const state = (s: Seat) =>
-    chosen.includes(s.id) ? "Chosen" : s.available ? "Available" : "Taken";
+    chosen.includes(s.id)
+      ? "Chosen"
+      : s.available
+        ? "Available"
+        : s.blocked
+          ? "Not for sale"
+          : "Taken";
+  const called = (s: Seat) => seatName(s, sections);
+  /** The sections with the colour and price of their seats. */
+  const parts = (sections?.length ?? 0) > 1 ? sections! : [];
+  const priced = (name: string) => {
+    const one = seats.find((s) => s.section === name);
+    return one && { color: colors.get(one.category_id), price: price(one) };
+  };
 
   function show(next: HallView) {
     setHover(null);
@@ -205,13 +232,15 @@ export default function SeatPreview({
   }
   const label =
     view.kind === "seat"
-      ? `Approximate stage view from ${sitting?.seat.label ?? "a seat"}`
-      : {
-          overview: "3D overview of the hall",
-          stage: `3D view of the seats, ${fronts[room].toLowerCase()}`,
-          top: "3D view of the hall from above",
-          tour: "3D tour of the hall",
-        }[view.kind];
+      ? `Approximate stage view from ${sitting ? called(sitting.seat) : "a seat"}`
+      : view.kind === "section"
+        ? `3D view of ${view.name}`
+        : {
+            overview: "3D overview of the hall",
+            stage: `3D view of the seats, ${fronts[room].toLowerCase()}`,
+            top: "3D view of the hall from above",
+            tour: "3D tour of the hall",
+          }[view.kind];
 
   useEffect(() => {
     hall.current?.canvas.setAttribute("aria-label", label);
@@ -291,6 +320,41 @@ export default function SeatPreview({
                 Dim the room
               </Button>
             </div>
+            {parts.length > 0 && (
+              <div
+                role="group"
+                aria-label="Sections"
+                // One line that scrolls, because a hall can have eight.
+                className="-mx-2 -mb-2 flex basis-[calc(100%+1rem)] gap-1 overflow-x-auto border-t p-2"
+              >
+                {parts.map(({ name }) => {
+                  const now = view.kind === "section" && view.name === name;
+                  const { color, price } = priced(name) ?? {};
+                  return (
+                    <Button
+                      key={name}
+                      size="sm"
+                      variant={now ? "secondary" : "ghost"}
+                      aria-pressed={now}
+                      className="min-h-11 shrink-0 px-2 sm:min-h-9 sm:px-3"
+                      onClick={() => show({ kind: "section", name })}
+                    >
+                      <span
+                        aria-hidden
+                        className="size-3 rounded-sm"
+                        style={{ background: color }}
+                      />
+                      <span lang={textLang(name)}>{name}</span>
+                      {price && (
+                        <span className="font-normal text-muted-foreground">
+                          {bdt(price.price_minor)}
+                        </span>
+                      )}
+                    </Button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className="@container" style={{ position: "relative" }}>
             <div
@@ -323,7 +387,9 @@ export default function SeatPreview({
                 }}
               >
                 <strong className="block font-semibold">
-                  Row {over.seat.row_label}, seat {over.seat.seat_number}
+                  {parts.length > 0 && `${over.seat.section}, row `}
+                  {!parts.length && "Row "}
+                  {over.seat.row_label}, seat {over.seat.seat_number}
                 </strong>
                 {price(over.seat) && (
                   <span className="block text-muted-foreground">
@@ -332,6 +398,12 @@ export default function SeatPreview({
                   </span>
                 )}
                 <span className="block">{state(over.seat)}</span>
+                {over.seat.accessible && !over.seat.blocked && (
+                  <span className="flex items-center gap-1.5">
+                    <AccessIcon />
+                    Accessible
+                  </span>
+                )}
               </p>
             )}
             {other && (
@@ -342,13 +414,13 @@ export default function SeatPreview({
             )}
             {other && (
               <p className="absolute top-3 left-3 rounded-md bg-popover px-3 py-1.5 text-sm font-semibold">
-                {other.seat.label}
+                {called(other.seat)}
               </p>
             )}
             {other && (
               <p className="absolute top-[calc(50%+0.75rem)] left-3 rounded-md bg-popover px-3 py-1.5 text-sm font-semibold @min-[560px]:top-3 @min-[560px]:left-[calc(50%+0.75rem)]">
                 {compared
-                  ? compared.b.seat.label
+                  ? called(compared.b.seat)
                   : "Click a seat twice to compare it"}
               </p>
             )}
@@ -388,10 +460,13 @@ export default function SeatPreview({
               {price(sitting.seat) &&
                 ` ${price(sitting.seat)!.name}, ${bdt(price(sitting.seat)!.price_minor)}.`}{" "}
               {state(sitting.seat)}.
+              {sitting.seat.accessible &&
+                !sitting.seat.blocked &&
+                " The organizer marked this place as accessible: no steps, and room for a wheelchair."}
             </p>
             {compared && (
               <p role="status" className="font-medium">
-                {comparison(compared.a, compared.b, price)}
+                {comparison(compared.a, compared.b, price, called)}
               </p>
             )}
           </div>
@@ -406,7 +481,7 @@ export default function SeatPreview({
                     onClick={() => onPick(sitting.seat)}
                   >
                     {chosen.includes(sitting.seat.id) ? "Remove" : "Choose"}{" "}
-                    {sitting.seat.label}
+                    {called(sitting.seat)}
                   </Button>
                 )}
               {pinned ? (
@@ -489,6 +564,12 @@ export default function SeatPreview({
             />
             Taken, folded up
           </li>
+          {seats.some((s) => s.accessible && !s.blocked) && (
+            <li className="flex items-center gap-2">
+              <AccessIcon />
+              Accessible
+            </li>
+          )}
         </ul>
       )}
     </div>
@@ -501,6 +582,7 @@ function comparison(
   a: Compared,
   b: Compared,
   price: (seat: Seat) => { price_minor: number } | null,
+  called: (seat: Seat) => string,
 ) {
   const [costA, costB] = [price(a.seat), price(b.seat)];
   const gap = costA && costB ? costB.price_minor - costA.price_minor : null;
@@ -508,10 +590,10 @@ function comparison(
     gap === null
       ? ""
       : gap
-        ? `costs ${bdt(Math.abs(gap))} ${gap < 0 ? "less" : "more"} than ${a.seat.label} and `
-        : `costs the same as ${a.seat.label} and `;
+        ? `costs ${bdt(Math.abs(gap))} ${gap < 0 ? "less" : "more"} than ${called(a.seat)} and `
+        : `costs the same as ${called(a.seat)} and `;
   const metres = Math.round(Math.abs(b.facts.distance - a.facts.distance));
-  return `${b.seat.label} ${cost}is ${
+  return `${called(b.seat)} ${cost}is ${
     metres
       ? `about ${metres} m ${b.facts.distance < a.facts.distance ? "closer" : "further away"}`
       : "about as far away"
