@@ -1,4 +1,5 @@
-import type { RoomKind } from "@/lib/hall/layout";
+import { z } from "zod";
+import { roomKinds, type RoomKind } from "@/lib/hall/layout";
 import type { Level, Seat, Section } from "@/lib/reservations";
 
 /** What the seating editor knows about a hall. No React and no requests here.
@@ -17,6 +18,51 @@ export const hallLimits = {
   /** Rows behind each other, by level. */
   deep: { floor: 30, balcony: 12 },
 };
+
+const count = (low: number, high: number) =>
+  z.number().int().min(low).max(high);
+const labels = z.array(z.string().max(4)).max(hallLimits.seats).default([]);
+/** The body that saves a hall. It checks the shape; `save_seating` checks the
+    rules and says in words what is wrong. */
+export const layoutSchema = z.object({
+  version: count(1, 2 ** 31 - 1),
+  layout: z.object({
+    /** Null follows the event's category. */
+    room: z.enum(roomKinds).nullable().default(null),
+    categories: z
+      .array(
+        z.object({
+          /** Null makes a new ticket category. */
+          id: z.uuid().nullable().default(null),
+          name: z.string().trim().max(100),
+          price_minor: count(0, 1_000_000_000),
+        }),
+      )
+      .min(1)
+      .max(hallLimits.prices),
+    sections: z
+      .array(
+        z.object({
+          name: z.string().trim().max(40),
+          /** The place of its price in `categories`, from 0. */
+          category: count(0, hallLimits.prices - 1),
+          level: z.enum(["floor", "balcony"]).default("floor"),
+          beside: z.boolean().default(false),
+          rows: count(1, hallLimits.rows),
+          columns: count(1, hallLimits.columns),
+          aisles: z
+            .array(count(1, hallLimits.columns))
+            .max(hallLimits.aisles)
+            .default([]),
+          accessible: labels,
+          blocked: labels,
+        }),
+      )
+      .min(1)
+      .max(hallLimits.sections),
+  }),
+});
+export type LayoutInput = z.infer<typeof layoutSchema>;
 
 export type PlannedPrice = {
   /** The event's ticket category, or null for one that does not exist yet. */

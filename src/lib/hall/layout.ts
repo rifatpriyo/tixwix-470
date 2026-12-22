@@ -49,7 +49,7 @@ export const edges: Record<RoomKind, Edge> = {
   sports: { height: 0, z: -3 },
   auditorium: { height: 1, z: 1.7 },
 };
-export const roomKinds = Object.keys(edges) as RoomKind[];
+export const roomKinds = Object.keys(edges) as [RoomKind, ...RoomKind[]];
 
 export function roomFor(category: string): RoomKind {
   if (category === "concert" || category === "comedy" || category === "sports")

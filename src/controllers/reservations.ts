@@ -6,6 +6,7 @@ import { ReservationService } from "@/services/reservations";
 import { ReservationRepository } from "@/repositories/reservations";
 import { publicEvents } from "@/services/events";
 import { checkoutSchema, seatingSchema } from "@/lib/reservations";
+import { layoutSchema } from "@/lib/seating";
 const uuid = z.string().uuid();
 async function workflow(request: Request) {
   const context = await requestContext(request);
@@ -46,16 +47,28 @@ export function reservation(request: Request, id: string, release = false) {
     });
   });
 }
+const seatingSaved =
+  "Seating saved. Refresh the event and submit it for review.";
+export function seatingLayout(request: Request, event: string) {
+  return endpoint(async () =>
+    json({
+      seating: await (await workflow(request)).layout(uuid.parse(event)),
+    }),
+  );
+}
+/** Takes a whole hall as `layout`, or one section in the older form. */
 export function assignSeating(request: Request, event: string) {
   return endpoint(async () => {
     mutationGuard(request);
     const service = await workflow(request);
-    await service.seating(
-      uuid.parse(event),
-      seatingSchema.parse(await body(request)),
-    );
-    return json({
-      message: "Seating saved. Refresh the event and submit it for review.",
-    });
+    const id = uuid.parse(event);
+    const input = await body(request);
+    if (typeof input === "object" && input && "layout" in input)
+      return json({
+        message: seatingSaved,
+        seating: await service.saveLayout(id, layoutSchema.parse(input)),
+      });
+    await service.seating(id, seatingSchema.parse(input));
+    return json({ message: seatingSaved });
   });
 }
