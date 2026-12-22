@@ -1,20 +1,29 @@
 import type { RefundPolicy } from "./post-purchase";
 import { z } from "zod";
 import type { PaymentAttempt, Reconciliation } from "./checkout";
+/** The most tickets in one booking. */
+export const ticketLimit = 20;
+/** What someone has chosen, before they ask for it. */
+export const selectionSchema = z.object({
+  session_id: z.string().uuid(),
+  seat_ids: z.array(z.string().uuid()).max(20).default([]),
+  general_admission: z
+    .array(
+      z.object({
+        category_id: z.string().uuid(),
+        quantity: z.number().int().min(1).max(20),
+      }),
+    )
+    .max(20)
+    .default([]),
+});
+export type Selection = z.infer<typeof selectionSchema>;
 export const checkoutSchema = z
   .object({
-    session_id: z.string().uuid(),
+    session_id: selectionSchema.shape.session_id,
     idempotency_key: z.string().uuid(),
-    seat_ids: z.array(z.string().uuid()).max(20).default([]),
-    general_admission: z
-      .array(
-        z.object({
-          category_id: z.string().uuid(),
-          quantity: z.number().int().min(1).max(20),
-        }),
-      )
-      .max(20)
-      .default([]),
+    seat_ids: selectionSchema.shape.seat_ids,
+    general_admission: selectionSchema.shape.general_admission,
   })
   .superRefine((v, c) => {
     const quantity =
