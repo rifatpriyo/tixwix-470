@@ -10,9 +10,12 @@ import "@fontsource-variable/anek-bangla/wdth.css";
 import "./globals.css";
 import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
+import { appOrigin } from "@/lib/config";
 import { parseTheme, themeColor, themeCookie } from "@/lib/theme";
 
 export const metadata: Metadata = {
+  // Share images need a whole address.
+  metadataBase: new URL(appOrigin("http://localhost:3000")),
   title: {
     default: "TixWix | Good things happen together",
     template: "%s | TixWix",

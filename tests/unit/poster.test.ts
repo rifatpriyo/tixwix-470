@@ -18,9 +18,7 @@ let stored: Blob;
 function publish(event: unknown) {
   vi.mocked(publicEvents).mockReturnValue({
     find: async () => event,
-    db: {
-      storage: { from: () => ({ download: async () => ({ data: stored }) }) },
-    },
+    posterFile: async () => stored,
   } as unknown as ReturnType<typeof publicEvents>);
 }
 beforeEach(async () => {

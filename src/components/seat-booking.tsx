@@ -1,15 +1,16 @@
 "use client";
-import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
+import { CalendarIcon } from "@radix-ui/react-icons";
 import { PreviewBoundary } from "@/components/preview-boundary";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { SessionPicker } from "@/components/session-picker";
 import { WaitlistJoin } from "@/components/waitlist";
-import { bdt, dhakaDate, type EventDetail } from "@/lib/events";
+import { bdt, sessionClosed, type EventDetail } from "@/lib/events";
 import {
   checkoutSchema,
   type Inventory,
@@ -27,7 +28,14 @@ function readRetry(key: string) {
     return null;
   }
 }
-export function SeatBooking({ event }: { event: EventDetail }) {
+export function SeatBooking({
+  event,
+  now,
+}: {
+  event: EventDetail;
+  /** The server's clock, so both sides draw the same sessions as open. */
+  now: number;
+}) {
   const sessions = [...event.sessions].sort(
     (a, b) =>
       Date.parse(a.starts_at ?? "") - Date.parse(b.starts_at ?? "") ||
@@ -36,8 +44,11 @@ export function SeatBooking({ event }: { event: EventDetail }) {
   );
   const [session, setSession] = useState(
     () =>
-      (sessions.find((candidate) => !candidate.canceled_at) ?? sessions[0])
-        ?.id ?? "",
+      (
+        sessions.find((candidate) => !sessionClosed(candidate, now)) ??
+        sessions.find((candidate) => !candidate.canceled_at) ??
+        sessions[0]
+      )?.id ?? "",
   );
   const [inventory, setInventory] = useState<Inventory | null>(null),
     [selected, setSelected] = useState<string[]>([]),
@@ -173,6 +184,9 @@ export function SeatBooking({ event }: { event: EventDetail }) {
     }
   }
   const current = inventory?.session_id === session ? inventory : null;
+  const picked = sessions.find(
+    (candidate) => candidate.id === session && !sessionClosed(candidate, now),
+  );
   const chosen = current?.seats.filter((s) => selected.includes(s.id)) ?? [];
   const total =
     chosen.reduce(
@@ -187,40 +201,41 @@ export function SeatBooking({ event }: { event: EventDetail }) {
       0,
     ) ?? 0);
   return (
-    <section className="panel mt-8" aria-labelledby="tickets-title">
-      <h2 id="tickets-title" className="text-3xl">
+    <section id="tickets" className="panel" aria-labelledby="tickets-title">
+      <h2 id="tickets-title" className="mb-6 text-3xl">
         Choose your tickets
       </h2>
-      <label className="my-5 block text-sm font-medium">
-        Session (Asia/Dhaka)
-        <Select
-          className="mt-2"
-          value={session}
-          disabled={busy}
-          onChange={(e) => {
-            setSession(e.target.value);
-            setSelected([]);
-            setQuantities({});
-            setFocused(null);
-            reset();
-          }}
+      <SessionPicker
+        sessions={sessions}
+        value={session}
+        disabled={busy}
+        now={now}
+        onChange={(id) => {
+          setSession(id);
+          setSelected([]);
+          setQuantities({});
+          setFocused(null);
+          reset();
+        }}
+      />
+      {picked && (
+        <a
+          href={`/api/events/${event.slug}/calendar?session=${picked.id}`}
+          className="text-link mt-1 mb-4 inline-flex min-h-11 items-center gap-2 text-sm"
         >
-          {sessions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {dhakaDate(s.starts_at)}
-              {s.canceled_at && " · Canceled"}
-            </option>
-          ))}
-        </Select>
-      </label>
+          <CalendarIcon aria-hidden />
+          Add to calendar
+        </a>
+      )}
       {current ? (
         <>
-          <p className="subtle">
-            Availability refreshes every 3 seconds. Your tickets are reserved
-            when checkout succeeds.
-          </p>
-          {!current.eligible && (
-            <p role="status">
+          {current.eligible ? (
+            <p className="subtle">
+              Availability refreshes every 3 seconds. Your tickets are reserved
+              when checkout succeeds.
+            </p>
+          ) : (
+            <p role="status" className="mt-4 font-medium">
               {current.canceled
                 ? "This session has been canceled."
                 : "This session is no longer accepting reservations."}
