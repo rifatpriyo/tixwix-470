@@ -2,19 +2,51 @@
 
 import { useRouter } from "next/navigation";
 import { useLayoutEffect } from "react";
-import { labEvents, labInventory } from "./fixtures";
+import { labEvents, labInventory, labSelection } from "./fixtures";
+import { saveSelection } from "@/lib/saved-selection";
 
 const json = (data: unknown, status = 200) =>
   Promise.resolve(Response.json(data, { status }));
 
+/** Seats that another customer took while this screen was open. */
+let gone: string[] = [];
+/** Sets up what a screen needs before it appears. */
+function prepare() {
+  gone = [];
+  if (!window.location.pathname.endsWith("/event-seat-lost")) return;
+  const { event, selection } = labSelection("D9", "D10");
+  saveSelection(event, selection);
+  gone = ["D10"];
+}
+/** What asking for the seats leads to: `?reserve=401`, `409` or `offline`. */
+function reserve(body: unknown) {
+  switch (new URLSearchParams(window.location.search).get("reserve")) {
+    case "401":
+      return json({ error: "Please sign in to continue." }, 401);
+    case "409": {
+      const { session_id, seat_ids } = JSON.parse(String(body));
+      gone = labInventory(session_id)!
+        .seats.filter((seat) => seat.id === seat_ids[0])
+        .map((seat) => seat.label);
+      return json({ error: "Inventory changed. Try again." }, 409);
+    }
+    case "offline":
+      return Promise.reject(new TypeError("Failed to fetch"));
+    default:
+      return refuse();
+  }
+}
+const refuse = () =>
+  json({ error: "This is the design lab. Nothing was sent or saved." }, 501);
+
 /** Answers the site's own API from fixtures, or refuses. Nothing in the lab may
     reach a controller, and so the database. */
-function answer(url: URL) {
+function answer(url: URL, init?: RequestInit) {
   const session = url.pathname.match(
     /^\/api\/sessions\/([^/]+)\/availability$/,
   );
   if (session) {
-    const inventory = labInventory(session[1]);
+    const inventory = labInventory(session[1], gone);
     return inventory
       ? json(inventory)
       : json({ error: "This session is not in the lab." }, 404);
@@ -24,10 +56,8 @@ function answer(url: URL) {
     const events = labEvents().filter((e) => e.title.toLowerCase().includes(q));
     return json({ events, total: events.length, page: 1, pageSize: 12 });
   }
-  return json(
-    { error: "This is the design lab. Nothing was sent or saved." },
-    501,
-  );
+  if (url.pathname === "/api/reservations") return reserve(init?.body);
+  return refuse();
 }
 
 export function LabFrame({ children }: { children: React.ReactNode }) {
@@ -35,6 +65,12 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
   // Layout effects run before every child's useEffect, so the first request a
   // screen makes is already covered.
   useLayoutEffect(() => {
+    prepare();
+    // A test can hand a seat to somebody else while the page is open.
+    const take = (event: Event) => {
+      gone = (event as CustomEvent<string[]>).detail;
+    };
+    window.addEventListener("lab:take", take);
     const original = window.fetch;
     window.fetch = (input, init) => {
       const url = new URL(
@@ -43,10 +79,11 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
       );
       return url.origin === window.location.origin &&
         url.pathname.startsWith("/api/")
-        ? answer(url)
+        ? answer(url, init)
         : original(input, init);
     };
     return () => {
+      window.removeEventListener("lab:take", take);
       window.fetch = original;
     };
   }, []);

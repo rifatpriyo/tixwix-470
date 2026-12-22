@@ -21,13 +21,14 @@ test("sessions are a strip of days with time buttons", async ({ page }) => {
   ).toBeDisabled();
   expect(await times.count()).toBeGreaterThan(10);
   // The keyboard skips closed sessions, and tickets belong to one session.
-  await page.getByRole("button", { name: "A2, available" }).click();
-  await expect(page.getByText(/^Selected: A2/)).toBeVisible();
+  const seat = page.getByRole("button", { name: "A2, available" });
+  await seat.click();
+  await expect(seat).toHaveAttribute("aria-pressed", "true");
   await chosen.focus();
   await page.keyboard.press("ArrowRight");
   await expect(chosen).not.toHaveValue(first!);
   await expect(chosen).toBeEnabled();
-  await expect(page.getByText(/^Selected: No numbered seats/)).toBeVisible();
+  await expect(seat).toHaveAttribute("aria-pressed", "false");
   // The page itself did not scroll sideways.
   await fits(page);
 });

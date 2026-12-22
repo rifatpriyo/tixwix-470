@@ -46,11 +46,14 @@ export function EventView({
   event,
   seated,
   now,
+  session,
 }: {
   event: EventDetail;
   /** True when the event has numbered seats to choose from. */
   seated: boolean;
   now: number;
+  /** The session to start with, as the address gives it. */
+  session?: string;
 }) {
   const open = event.sessions
     .filter((session) => !sessionClosed(session, now))
@@ -195,7 +198,7 @@ export function EventView({
             </ul>
           </section>
         </div>
-        <SeatBooking event={event} now={now} />
+        <SeatBooking event={event} now={now} wanted={session} />
       </div>
       {next && <TicketBar price={price} action={action} />}
     </>

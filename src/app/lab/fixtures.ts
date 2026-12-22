@@ -286,7 +286,11 @@ function seats([rows, columns, taken]: NonNullable<Layout>, category: string) {
     };
   });
 }
-export function labInventory(session: string): Inventory | null {
+export function labInventory(
+  session: string,
+  /** Labels of seats that somebody else took a moment ago. */
+  gone: string[] = [],
+): Inventory | null {
   // labManySessions and labClosed give the first event sessions of their own.
   const from = (kind: number) => session.startsWith(labId(kind, 0).slice(0, 8));
   const over = from(11);
@@ -306,7 +310,11 @@ export function labInventory(session: string): Inventory | null {
     eligible: !canceled && !over,
     canceled,
     preview: layout ? "concert-hall-v1" : null,
-    seats: layout ? seats(layout, event.tickets[0].id) : [],
+    seats: layout
+      ? seats(layout, event.tickets[0].id).map((seat) =>
+          gone.includes(seat.label) ? { ...seat, available: false } : seat,
+        )
+      : [],
     categories: event.tickets.map((ticket, n) => {
       const numbered = !!layout && n === 0;
       return {
@@ -317,6 +325,22 @@ export function labInventory(session: string): Inventory | null {
         remaining: numbered ? null : Math.floor((ticket.capacity ?? 0) * 0.3),
       };
     }),
+  };
+}
+
+/** A choice as the event page saves it, for the first event. */
+export function labSelection(...labels: string[]) {
+  const [event] = labEvents();
+  const session = event.sessions[0].id;
+  return {
+    event: event.id,
+    selection: {
+      session_id: session,
+      seat_ids: labInventory(session)!
+        .seats.filter((seat) => labels.includes(seat.label))
+        .map((seat) => seat.id),
+      general_admission: [],
+    },
   };
 }
 

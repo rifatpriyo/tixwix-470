@@ -234,6 +234,10 @@ export const screens: Record<string, Screen> = {
     title: "Event, sold out",
     render: () => event(labSlug.soldOut),
   },
+  "event-seat-lost": {
+    title: "Event, somebody took a chosen seat",
+    render: () => event(labSlug.large),
+  },
   "event-general": {
     title: "Event, general admission",
     render: () => event(labSlug.general),

@@ -1,23 +1,68 @@
 "use client";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+
 import dynamic from "next/dynamic";
-import { CalendarIcon } from "@radix-ui/react-icons";
-import { PreviewBoundary } from "@/components/preview-boundary";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { SessionPicker } from "@/components/session-picker";
-import { WaitlistJoin } from "@/components/waitlist";
-import { bdt, posterUrl, sessionClosed, type EventDetail } from "@/lib/events";
-import { roomFor } from "@/lib/hall/layout";
 import {
-  checkoutSchema,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
+import { CalendarIcon, ChevronUpIcon, CubeIcon } from "@radix-ui/react-icons";
+import {
+  BestSeatsFinder,
+  Chosen,
+  finderLimit,
+  Prices,
+} from "@/components/booking-panel";
+import { PreviewBoundary } from "@/components/preview-boundary";
+import { SeatMap } from "@/components/seat-map";
+import { SeatViewArt } from "@/components/seat-view-art";
+import { SessionPicker } from "@/components/session-picker";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WaitlistJoin } from "@/components/waitlist";
+import { listed, nearestFree } from "@/lib/best-seats";
+import {
+  bdt,
+  dhakaDay,
+  dhakaTime,
+  posterUrl,
+  sessionClosed,
+  type EventDetail,
+} from "@/lib/events";
+import type { Hall } from "@/lib/hall/engine";
+import { roomFor } from "@/lib/hall/layout";
+import { clothFor } from "@/lib/hall/palette";
+import { hallFirst } from "@/lib/hall/support";
+import {
+  ticketLimit,
+  type CheckoutInput,
   type Inventory,
   type Seat,
-  type CheckoutInput,
+  type Selection,
 } from "@/lib/reservations";
+import { withReturn } from "@/lib/return-path";
+import {
+  readRequest,
+  readSelection,
+  sameSelection,
+  saveRequest,
+  saveSelection,
+} from "@/lib/saved-selection";
+
 const Preview = dynamic(() => import("@/components/seat-preview"), {
   ssr: false,
   // As tall as the hall, so the page does not jump when it arrives.
@@ -27,20 +72,44 @@ const Preview = dynamic(() => import("@/components/seat-preview"), {
     </p>
   ),
 });
-function readRetry(key: string) {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
+
+/** The side panel needs this much room; below it there is a bottom sheet. The
+    `md:` classes here change at the same width. */
+const wideScreen = "(min-width: 48rem)";
+const useWide = () =>
+  useSyncExternalStore(
+    (changed) => {
+      const query = matchMedia(wideScreen);
+      query.addEventListener("change", changed);
+      return () => query.removeEventListener("change", changed);
+    },
+    () => matchMedia(wideScreen).matches,
+    () => true,
+  );
+const none: Seat[] = [];
+const noColors = new Map<string, string>();
+
+/** Chosen places that stopped being free while the visitor was choosing. */
+type Lost = {
+  seats: Seat[];
+  /** Free seats to take instead. */
+  swap: Seat[];
+  /** "Only 2 Standing floor tickets are left." */
+  fewer: string[];
+  /** The visitor may be holding these seats already. */
+  maybeMine: boolean;
+};
+
 export function SeatBooking({
   event,
   now,
+  wanted,
 }: {
   event: EventDetail;
   /** The server's clock, so both sides draw the same sessions as open. */
   now: number;
+  /** A session id from the address, not yet checked. */
+  wanted?: string;
 }) {
   const sessions = [...event.sessions].sort(
     (a, b) =>
@@ -48,55 +117,140 @@ export function SeatBooking({
       Number(!a.starts_at) - Number(!b.starts_at) ||
       a.id.localeCompare(b.id),
   );
+  const open = sessions.filter((candidate) => !sessionClosed(candidate, now));
   const [session, setSession] = useState(
     () =>
       (
-        sessions.find((candidate) => !sessionClosed(candidate, now)) ??
+        open.find(({ id }) => id === wanted) ??
+        open[0] ??
         sessions.find((candidate) => !candidate.canceled_at) ??
         sessions[0]
       )?.id ?? "",
   );
-  const [inventory, setInventory] = useState<Inventory | null>(null),
-    [selected, setSelected] = useState<string[]>([]),
-    [quantities, setQuantities] = useState<Record<string, number>>({}),
-    [focused, setFocused] = useState<Seat | null>(null),
-    [preview, setPreview] = useState(false),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false),
-    [login, setLogin] = useState(false);
+  const [inventory, setInventory] = useState<Inventory | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [focused, setFocused] = useState<string | null>(null);
+  /** Hall or map. Unset until this device has said what it can draw. */
+  const [tab, setTab] = useState<"hall" | "map" | null>(null);
+  const [preview, setPreview] = useState(false);
+  /** Counts the times the visitor asked to see the hall. */
+  const [visits, setVisits] = useState(0);
+  const [sheet, setSheet] = useState(false);
+  const [message, setMessage] = useState("");
+  const [stale, setStale] = useState("");
+  const [lost, setLost] = useState<Lost | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [login, setLogin] = useState(false);
+  /** True once the saved choice, if any, is back. */
+  const [restored, setRestored] = useState(false);
+  const [leaving, leave] = useTransition();
+  const wide = useWide();
+  const router = useRouter();
+  const request = useRef<CheckoutInput | null>(null);
+  /** The last request this tab sent, which may have become a reservation. */
+  const sent = useRef<CheckoutInput | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const looking = useRef(false);
+  const hall = useRef<Hall | null>(null);
+
+  const selection: Selection = {
+    session_id: session,
+    seat_ids: selected,
+    general_admission: Object.entries(quantities)
+      .filter(([, n]) => n > 0)
+      .map(([category_id, quantity]) => ({ category_id, quantity })),
+  };
+  const latest = useRef({ selection, quantities, busy });
+  useEffect(() => {
+    latest.current = { selection, quantities, busy: busy || leaving };
+  });
+
+  // The choice survives a reload, signing in and coming back from checkout.
   useEffect(() => {
     const restore = setTimeout(() => {
-      try {
-        const saved = sessionStorage.getItem(`checkout:${event.id}`);
-        if (saved) {
-          const input = checkoutSchema.parse(JSON.parse(saved));
-          if (event.sessions.some((s) => s.id === input.session_id)) {
-            setSession(input.session_id);
-            setSelected(input.seat_ids);
-            setQuantities(
-              Object.fromEntries(
-                input.general_admission.map((i) => [i.category_id, i.quantity]),
-              ),
-            );
-          }
-        }
-      } catch {
-        /* Storage may be unavailable; API idempotency still applies. */
-      }
+      setRestored(true);
+      sent.current = readRequest(event.id);
+      const saved = readSelection(event.id);
+      const known =
+        saved && event.sessions.find((s) => s.id === saved.session_id);
+      if (!known || sessionClosed(known, now)) return;
+      // An address that names another session is the newer wish.
+      if (
+        wanted &&
+        wanted !== saved.session_id &&
+        event.sessions.some((s) => s.id === wanted)
+      )
+        return;
+      setSession(saved.session_id);
+      setSelected(saved.seat_ids);
+      setQuantities(
+        Object.fromEntries(
+          saved.general_admission.map((i) => [i.category_id, i.quantity]),
+        ),
+      );
     }, 0);
     return () => clearTimeout(restore);
-  }, [event.id, event.sessions]);
-  const hall = useRef<HTMLDivElement>(null);
+  }, [event.id, event.sessions, now, wanted]);
   useEffect(() => {
-    if (!preview) return;
+    if (!restored) return;
+    const { selection } = latest.current;
+    const empty =
+      !selection.seat_ids.length && !selection.general_admission.length;
+    saveSelection(event.id, empty ? null : selection);
+  }, [event.id, restored, session, selected, quantities]);
+
+  const enterHall = useCallback(() => {
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    hall.current?.scrollIntoView({
+    stage.current?.focus({ preventScroll: true });
+    stage.current?.scrollIntoView({
       block: "nearest",
       behavior: calm ? "auto" : "smooth",
     });
-  }, [preview]);
-  const request = useRef<CheckoutInput | null>(null);
-  const router = useRouter();
+  }, []);
+  useEffect(() => {
+    if (visits) enterHall();
+  }, [visits, enterHall]);
+
+  /** Takes out what is no longer free, and says so. A request that got no clear
+      answer may have reserved these very seats, so then nothing changes: trying
+      again finds that reservation. */
+  const settle = useCallback((next: Inventory) => {
+    const { selection, quantities, busy } = latest.current;
+    if (
+      busy ||
+      request.current ||
+      next.session_id !== selection.session_id ||
+      (sent.current && sameSelection(sent.current, selection))
+    )
+      return;
+    const gone = next.seats.filter(
+      (seat) => !seat.available && selection.seat_ids.includes(seat.id),
+    );
+    const short = next.categories.filter(
+      (c) => c.remaining !== null && (quantities[c.id] ?? 0) > c.remaining,
+    );
+    if (!gone.length && !short.length) return;
+    const keep = selection.seat_ids.filter(
+      (id) => !gone.some((seat) => seat.id === id),
+    );
+    setSelected(keep);
+    setQuantities((all) => ({
+      ...all,
+      ...Object.fromEntries(short.map((c) => [c.id, c.remaining!])),
+    }));
+    setLost({
+      seats: gone,
+      swap: next.eligible ? nearestFree(gone, next.seats, keep) : none,
+      fewer: short.map((c) =>
+        c.remaining
+          ? `Only ${c.remaining} ${c.name} left, so we changed your number.`
+          : `${c.name} is sold out now, so we took it off your list.`,
+      ),
+      maybeMine: gone.some((seat) => sent.current?.seat_ids.includes(seat.id)),
+    });
+    setMessage("");
+  }, []);
   const refresh = useCallback(async () => {
     if (!session) return;
     try {
@@ -105,15 +259,23 @@ export function SeatBooking({
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
+      setTab((now) => now ?? (hallFirst() ? "hall" : "map"));
       setInventory(result);
+      setStale("");
+      settle(result);
     } catch (e) {
-      setMessage(
-        e instanceof Error ? e.message : "Could not refresh availability.",
+      // The last answer stays on screen: one missed update is no reason to take
+      // the map away.
+      setStale(
+        e instanceof Error && !(e instanceof TypeError) && e.message
+          ? e.message
+          : "Could not refresh availability.",
       );
-      setInventory(null);
     }
-  }, [session]);
+  }, [session, settle]);
   useEffect(() => {
+    // The saved choice comes first, so that the first answer can check it.
+    if (!restored) return;
     let active = true;
     const run = () => {
       if (active) void refresh();
@@ -128,16 +290,55 @@ export function SeatBooking({
       window.removeEventListener("online", run);
       window.removeEventListener("focus", run);
     };
-  }, [refresh]);
+  }, [refresh, restored]);
+
+  const current = inventory?.session_id === session ? inventory : null;
+  const seats = current?.seats ?? none;
+  const chosen = seats.filter((seat) => selected.includes(seat.id));
+  const numbered =
+    current?.categories.filter((c) => c.kind === "numbered") ?? [];
+  const colors = numbered.length
+    ? clothFor(numbered.map(({ id }) => id))
+    : noColors;
+  const count =
+    selected.length + Object.values(quantities).reduce((sum, n) => sum + n, 0);
+  const total =
+    current?.categories.reduce(
+      (sum, c) =>
+        sum +
+        c.price_minor *
+          (c.kind === "numbered"
+            ? chosen.filter((seat) => seat.category_id === c.id).length
+            : (quantities[c.id] ?? 0)),
+      0,
+    ) ?? 0;
+  const locked = busy || leaving;
+  const picked = open.find(({ id }) => id === session);
+  const seat = seats.find(({ id }) => id === focused) ?? null;
+  const mapped = current?.preview === "concert-hall-v1" && seats.length > 0;
+  const soldOut =
+    !!current?.eligible &&
+    seats.every((s) => !s.available) &&
+    current.categories.every((c) => c.kind === "numbered" || !c.remaining);
+  /** Chosen, not free, and kept because this visitor may be the one holding. */
+  const held = chosen.filter((s) => !s.available);
+
   function reset() {
     request.current = null;
     setMessage("");
+    setLost(null);
   }
+  const roomFull = () =>
+    setMessage(`One booking can have up to ${ticketLimit} tickets.`);
   /** The seat map and the 3D hall pick seats the same way. Answers whether
       that changed the choice. */
   function pick(seat: Seat) {
-    setFocused(seat);
-    if (!seat.available || busy) return false;
+    setFocused(seat.id);
+    if (!seat.available || locked) return false;
+    if (!selected.includes(seat.id) && count >= ticketLimit) {
+      roomFull();
+      return false;
+    }
     reset();
     setSelected((prev) =>
       prev.includes(seat.id)
@@ -146,41 +347,44 @@ export function SeatBooking({
     );
     return true;
   }
+  function choose(group: Seat[], keep: string[] = []) {
+    reset();
+    setSelected([...keep, ...group.map(({ id }) => id)]);
+    setFocused(group[Math.floor((group.length - 1) / 2)]?.id ?? null);
+  }
+  function openHall() {
+    setTab("hall");
+    setPreview(true);
+    setVisits((n) => n + 1);
+  }
+  function look(seat: Seat) {
+    setFocused(seat.id);
+    looking.current = sheet;
+    setSheet(false);
+    openHall();
+    // A hall that is still loading starts at the focused seat by itself.
+    hall.current?.show({ kind: "seat", id: seat.id });
+  }
+  function setQuantity(category: { id: string }, quantity: number) {
+    reset();
+    setQuantities((q) => ({ ...q, [category.id]: quantity }));
+  }
   async function checkout() {
-    if (busy) return;
+    if (locked) return;
     setBusy(true);
     setMessage("");
+    setLogin(false);
     try {
       if (!request.current) {
-        const input = {
-          session_id: session,
-          idempotency_key: crypto.randomUUID(),
-          seat_ids: selected,
-          general_admission: Object.entries(quantities)
-            .filter(([, n]) => n > 0)
-            .map(([category_id, quantity]) => ({ category_id, quantity })),
-        };
-        const key = `checkout:${event.id}`;
-        const saved = readRetry(key);
-        if (saved) {
-          try {
-            const previous = checkoutSchema.parse(JSON.parse(saved));
-            if (
-              JSON.stringify({ ...previous, idempotency_key: "" }) ===
-              JSON.stringify({ ...input, idempotency_key: "" })
-            )
-              input.idempotency_key = previous.idempotency_key;
-          } catch {
-            /* Ignore invalid persisted requests. */
-          }
-        }
+        const input = { ...selection, idempotency_key: crypto.randomUUID() };
+        // The same choice as before the page was reloaded is the same request.
+        const previous = readRequest(event.id);
+        if (previous && sameSelection(previous, input))
+          input.idempotency_key = previous.idempotency_key;
         request.current = input;
-        try {
-          sessionStorage.setItem(key, JSON.stringify(input));
-        } catch {
-          /* In-memory retries remain available. */
-        }
+        saveRequest(event.id, input);
       }
+      sent.current = request.current;
       const response = await fetch("/api/reservations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -188,21 +392,21 @@ export function SeatBooking({
       });
       const result = await response.json();
       if (!response.ok) {
-        if (response.status === 401) setLogin(true);
+        if (response.status === 401) {
+          setLogin(true);
+          return;
+        }
         if (response.status === 409) {
           request.current = null;
-          try {
-            sessionStorage.removeItem(`checkout:${event.id}`);
-          } catch {
-            /* Storage may be disabled. */
-          }
+          sent.current = null;
+          saveRequest(event.id, null);
         }
         throw new Error(result.error ?? "Could not reserve tickets.");
       }
-      router.push(`/checkout/${result.reservation.id}`);
+      leave(() => router.push(`/checkout/${result.reservation.id}`));
     } catch (e) {
       setMessage(
-        e instanceof Error
+        e instanceof Error && !(e instanceof TypeError)
           ? e.message
           : "Connection lost. Retry the same selection to recover your reservation.",
       );
@@ -211,38 +415,154 @@ export function SeatBooking({
       setBusy(false);
     }
   }
-  const current = inventory?.session_id === session ? inventory : null;
-  const picked = sessions.find(
-    (candidate) => candidate.id === session && !sessionClosed(candidate, now),
+
+  const back = `/events/${event.slug}?session=${session}#tickets`;
+  const notes = (
+    <>
+      {lost && (
+        <Notice tone="warning" role="alert">
+          {lost.seats.length > 0 && (
+            <p className="font-medium">
+              {lost.maybeMine
+                ? `${listed(lost.seats.map((s) => s.label))} ${lost.seats.length === 1 ? "is" : "are"} already reserved, maybe by you. We took ${lost.seats.length === 1 ? "it" : "them"} off this list.`
+                : `Someone else took ${listed(lost.seats.map((s) => s.label))}, so we removed ${lost.seats.length === 1 ? "it" : "them"}.`}
+            </p>
+          )}
+          {lost.fewer.map((text) => (
+            <p key={text} className="font-medium">
+              {text}
+            </p>
+          ))}
+          {lost.swap.length > 0 && (
+            <>
+              <p>
+                {listed(lost.swap.map((s) => s.label))}{" "}
+                {lost.swap.length === 1
+                  ? "is the nearest free seat."
+                  : "are the nearest free seats."}
+              </p>
+              <Button
+                size="sm"
+                className="mt-2 min-h-11"
+                disabled={locked}
+                onClick={() => choose(lost.swap, selected)}
+              >
+                Take {listed(lost.swap.map((s) => s.label))} instead
+              </Button>
+            </>
+          )}
+        </Notice>
+      )}
+      {!lost && held.length > 0 && (
+        <Notice>
+          {listed(held.map((s) => s.label))} {held.length === 1 ? "is" : "are"}{" "}
+          reserved now. If that was you, continue to checkout to return to your
+          reservation.
+        </Notice>
+      )}
+      {login && (
+        <Notice role="status">
+          <p>Sign in to hold these tickets. Your choice stays as it is.</p>
+          <Link
+            className={buttonVariants({ size: "sm", className: "mt-2 h-11" })}
+            href={withReturn("/login", back)}
+          >
+            Sign in to reserve tickets
+          </Link>
+        </Notice>
+      )}
+      {message && (
+        <Notice tone="danger" role="alert">
+          {message}
+        </Notice>
+      )}
+    </>
   );
-  const chosen = current?.seats.filter((s) => selected.includes(s.id)) ?? [];
-  const total =
-    chosen.reduce(
-      (n, s) =>
-        n +
-        (current?.categories.find((c) => c.id === s.category_id)?.price_minor ??
-          0),
-      0,
-    ) +
-    (current?.categories.reduce(
-      (n, c) => n + (quantities[c.id] ?? 0) * c.price_minor,
-      0,
-    ) ?? 0);
+  const buy = (
+    <Button
+      size="lg"
+      className="max-md:px-4 md:w-full"
+      disabled={locked || !current?.eligible || !count}
+      onClick={checkout}
+    >
+      {locked ? "Reserving…" : "Continue to checkout"}
+    </Button>
+  );
+  const when = picked
+    ? `${dhakaDay(picked.starts_at)}, ${dhakaTime(picked.starts_at)}`
+    : null;
+  const tickets = `${count} ${count === 1 ? "ticket" : "tickets"}`;
+  const finder = current?.eligible && seats.length > 0 && !soldOut && (
+    <BestSeatsFinder
+      inventory={current}
+      disabled={locked}
+      max={finderLimit}
+      onFound={choose}
+    />
+  );
+  const basket = current && (count > 0 || finder || !seats.length) && (
+    <Chosen
+      inventory={current}
+      seats={chosen}
+      quantities={quantities}
+      disabled={locked}
+      onView={mapped ? look : undefined}
+      onRemove={(seat) => {
+        reset();
+        setSelected((ids) => ids.filter((id) => id !== seat.id));
+      }}
+      onQuantity={setQuantity}
+    />
+  );
+  const map = (compact: boolean) => (
+    <>
+      <SeatMap
+        seats={seats}
+        room={roomFor(event.category)}
+        colors={colors}
+        chosen={selected}
+        focus={focused}
+        busy={locked}
+        compact={compact}
+        onFocus={(seat) => setFocused(seat.id)}
+        onPick={pick}
+      />
+      <p className="mt-3 min-h-6 text-sm font-medium tabular-nums">
+        {seat && (
+          <>
+            {seat.section} {seat.label} ·{" "}
+            {numbered.find((c) => c.id === seat.category_id)?.name} ·{" "}
+            {bdt(
+              numbered.find((c) => c.id === seat.category_id)?.price_minor ??
+                null,
+            )}{" "}
+            · {seat.available ? "Available" : "Unavailable"}
+          </>
+        )}
+      </p>
+    </>
+  );
+
   return (
-    <section id="tickets" className="panel" aria-labelledby="tickets-title">
-      <h2 id="tickets-title" className="mb-6 text-3xl">
+    <section
+      id="tickets"
+      aria-labelledby="tickets-title"
+      data-category={event.category}
+    >
+      <h2 id="tickets-title" className="mb-6 text-3xl sm:text-4xl">
         Choose your tickets
       </h2>
       <SessionPicker
         sessions={sessions}
         value={session}
-        disabled={busy}
+        disabled={locked}
         now={now}
         onChange={(id) => {
           setSession(id);
           setSelected([]);
           setQuantities({});
           setFocused(null);
+          setLogin(false);
           reset();
         }}
       />
@@ -255,172 +575,249 @@ export function SeatBooking({
           Add to calendar
         </a>
       )}
-      {current ? (
-        <>
-          {current.eligible ? (
-            <p className="subtle">
-              Availability refreshes every 3 seconds. Your tickets are reserved
-              when checkout succeeds.
-            </p>
-          ) : (
-            <p role="status" className="mt-4 font-medium">
-              {current.canceled
-                ? "This session has been canceled."
-                : "This session is no longer accepting reservations."}
-            </p>
-          )}
-          {current.seats.length > 0 ? (
-            <>
-              <div className="my-5 rounded-md bg-secondary p-3 text-center text-sm font-semibold">
-                STAGE
-              </div>
-              <div className="overflow-x-auto pb-3" aria-label="Seat map">
-                {Array.from(new Set(current.seats.map((s) => s.row_label))).map(
-                  (row) => (
-                    <div key={row} className="mb-2 flex gap-2">
-                      <span className="w-6 shrink-0 py-2">{row}</span>
-                      {current.seats
-                        .filter((s) => s.row_label === row)
-                        .map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            aria-pressed={selected.includes(s.id)}
-                            aria-label={`${s.label}, ${s.available ? "available" : "unavailable"}`}
-                            aria-disabled={!s.available || busy}
-                            className={cn(
-                              "h-11 min-w-11 rounded-t-lg rounded-b-sm border text-sm font-medium tabular-nums transition-colors",
-                              !s.available
-                                ? "border-dashed text-muted-foreground line-through"
-                                : selected.includes(s.id)
-                                  ? "border-primary bg-primary text-primary-foreground"
-                                  : "border-input bg-field hover:border-primary",
-                            )}
-                            onFocus={() => setFocused(s)}
-                            onClick={() => pick(s)}
-                          >
-                            {s.label}
-                          </button>
-                        ))}
-                    </div>
-                  ),
-                )}
-              </div>
-              <p className="subtle mb-4">
-                Tab between seats; press Enter or Space to select. Unavailable
-                seats can still be previewed.
-              </p>
-              {focused && (
-                <p className="my-3">
-                  {focused.section} {focused.label} ·{" "}
-                  {
-                    current.categories.find((c) => c.id === focused.category_id)
-                      ?.name
-                  }{" "}
-                  ·{" "}
-                  {bdt(
-                    current.categories.find((c) => c.id === focused.category_id)
-                      ?.price_minor ?? null,
-                  )}{" "}
-                  ·{" "}
-                  {current.seats.find((s) => s.id === focused.id)?.available
-                    ? "Available"
-                    : "Unavailable"}
+      {!current ? (
+        <div className="mt-4">
+          <p role="status" className="mb-4 text-muted-foreground">
+            {stale || "Looking up which tickets are free…"}
+          </p>
+          <Skeleton className="h-80 rounded-xl" />
+        </div>
+      ) : (
+        <div className="mt-4 grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-10">
+          <div className="min-w-0 space-y-6">
+            {!current.eligible && (
+              <Notice tone="warning" role="status">
+                <p className="font-medium">
+                  {current.canceled
+                    ? "This session has been canceled."
+                    : "This session is no longer accepting reservations."}
                 </p>
-              )}
-              {current.preview === "concert-hall-v1" ? (
-                <>
-                  <Button
-                    variant="outline"
-                    aria-expanded={preview}
-                    onClick={() => setPreview((v) => !v)}
-                  >
-                    {preview ? "Hide 3D preview" : "Explore 3D seat view"}
-                  </Button>
-                  {preview && (
-                    <div ref={hall} className="mt-4 scroll-my-24">
+                {open.some(({ id }) => id !== session) && (
+                  <p>Choose another session above.</p>
+                )}
+              </Notice>
+            )}
+            {soldOut && (
+              <Notice tone="warning" role="status">
+                <p className="font-medium">This session is sold out.</p>
+                <p>
+                  {open.length > 1
+                    ? "Try another session above, or join the waitlist below."
+                    : "Join the waitlist below, in case tickets come back."}
+                </p>
+              </Notice>
+            )}
+            {stale && (
+              <Notice role="status">
+                {stale} What you see may be a little out of date. We keep
+                trying.
+              </Notice>
+            )}
+            {!wide && finder}
+            {mapped && tab ? (
+              <Tabs
+                value={tab}
+                onValueChange={(next) => {
+                  setTab(next as "hall" | "map");
+                  if (next === "map") setPreview(false);
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <TabsList aria-label="Ways to see the seats">
+                    <TabsTrigger value="hall">Hall</TabsTrigger>
+                    <TabsTrigger value="map">Map</TabsTrigger>
+                  </TabsList>
+                  {tab === "map" && (
+                    <Button variant="outline" onClick={openHall}>
+                      <CubeIcon />
+                      Explore 3D seat view
+                    </Button>
+                  )}
+                </div>
+                <TabsContent value="hall" tabIndex={-1} className="space-y-6">
+                  {preview ? (
+                    <div
+                      ref={stage}
+                      tabIndex={-1}
+                      className="scroll-my-24 outline-none"
+                    >
                       <PreviewBoundary>
                         <Preview
                           key={current.session_id}
-                          seat={focused}
-                          seats={current.seats}
+                          seat={seat}
+                          seats={seats}
                           room={roomFor(event.category)}
-                          categories={current.categories}
+                          categories={numbered}
                           chosen={chosen
                             .filter((seat) => seat.available)
                             .map((seat) => seat.id)}
                           onPick={pick}
+                          onReady={(ready) => {
+                            hall.current = ready;
+                          }}
                           poster={event.poster ? posterUrl(event, 960) : null}
                         />
                       </PreviewBoundary>
                     </div>
+                  ) : (
+                    <div
+                      data-theme="dark"
+                      className="relative isolate flex h-[clamp(13rem,34vh,19rem)] flex-col items-center justify-end gap-3 overflow-hidden rounded-xl bg-background p-5 text-center text-foreground"
+                    >
+                      <SeatViewArt className="absolute inset-0 -z-10 size-full" />
+                      <Button
+                        size="lg"
+                        className="shadow-overlay"
+                        onClick={openHall}
+                      >
+                        <CubeIcon />
+                        Explore 3D seat view
+                      </Button>
+                    </div>
                   )}
-                </>
-              ) : (
-                <p>
-                  No 3D preview is mapped for this venue. Seat selection remains
-                  available.
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="my-4">
-              General admission · no numbered seating or mapped 3D preview.
-            </p>
-          )}
-          {current.categories
-            .filter((c) => c.kind === "general_admission")
-            .map((c) => (
-              <label key={c.id} className="my-5 block text-sm font-medium">
-                {c.name} · {bdt(c.price_minor)} · {c.remaining} remaining
-                <Input
-                  aria-label={`${c.name} quantity`}
-                  type="number"
-                  min={0}
-                  max={Math.min(20, c.remaining ?? 0)}
-                  value={quantities[c.id] ?? 0}
-                  disabled={busy}
-                  className="mt-2 w-28"
-                  onChange={(e) => {
-                    reset();
-                    setQuantities((q) => ({
-                      ...q,
-                      [c.id]: Number(e.target.value),
-                    }));
-                  }}
+                  <div>{map(true)}</div>
+                </TabsContent>
+                <TabsContent value="map" tabIndex={-1}>
+                  {map(false)}
+                </TabsContent>
+              </Tabs>
+            ) : seats.length > 0 ? (
+              <div>
+                {map(false)}
+                {!mapped && (
+                  <p className="subtle">
+                    No 3D preview is mapped for this venue. Seat selection
+                    remains available.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-muted-foreground">
+                General admission. These tickets have no seat numbers.
+              </p>
+            )}
+            {(!wide || !seats.length) && (
+              <div>
+                {seats.length > 0 && (
+                  <h3 className="mb-3 text-lg">Ticket prices</h3>
+                )}
+                <Prices
+                  inventory={current}
+                  colors={colors}
+                  quantities={quantities}
+                  room={ticketLimit - count}
+                  disabled={locked || !current.eligible}
+                  large={!seats.length}
+                  onQuantity={setQuantity}
                 />
-              </label>
-            ))}
-          <p className="my-4">
-            Selected:{" "}
-            {chosen.map((s) => s.label).join(", ") || "No numbered seats"} ·
-            Total {bdt(total)}
-          </p>
-          <Button
-            disabled={
-              busy ||
-              !current.eligible ||
-              (!selected.length &&
-                !Object.values(quantities).some((n) => n > 0))
-            }
-            onClick={checkout}
-          >
-            {busy ? "Reserving…" : "Continue to checkout"}
-          </Button>
-          {current.eligible && (
-            <WaitlistJoin key={current.session_id} inventory={current} />
+              </div>
+            )}
+            {current.eligible && (
+              <WaitlistJoin key={current.session_id} inventory={current} />
+            )}
+          </div>
+          {wide ? (
+            <aside
+              aria-label="Your tickets"
+              className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col rounded-xl border bg-card"
+            >
+              {/* Only the middle scrolls, so news and the total stay in sight. */}
+              <div className="space-y-3 border-b p-5">
+                <h3 className="text-xl">Your tickets</h3>
+                {when && <p className="subtle -mt-2">{when}</p>}
+                {notes}
+              </div>
+              <div className="min-h-0 space-y-5 overflow-y-auto p-5 [&>*+*]:border-t [&>*+*]:pt-5">
+                {seats.length > 0 && (
+                  <Prices
+                    inventory={current}
+                    colors={colors}
+                    quantities={quantities}
+                    room={ticketLimit - count}
+                    disabled={locked || !current.eligible}
+                    onQuantity={setQuantity}
+                  />
+                )}
+                {finder}
+                {basket}
+              </div>
+              <div className="space-y-3 border-t p-5">
+                <p
+                  role="status"
+                  className="flex items-baseline justify-between gap-3 font-semibold tabular-nums"
+                >
+                  <span>{count ? tickets : "Total"}</span>
+                  <span className="font-display text-2xl font-bold">
+                    {bdt(total)}
+                  </span>
+                </p>
+                {buy}
+                <p className="text-center text-sm text-muted-foreground">
+                  Held for 10 minutes while you pay.
+                </p>
+              </div>
+            </aside>
+          ) : (
+            <div className="sticky bottom-0 z-20 -mx-4 space-y-3 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:-mx-8 sm:px-8">
+              {notes}
+              <Sheet open={sheet} onOpenChange={setSheet}>
+                <div className="flex items-center justify-between gap-3">
+                  <SheetTrigger
+                    disabled={!count}
+                    className="-ml-2 min-h-12 min-w-0 rounded-md px-2 text-left"
+                  >
+                    <span
+                      role="status"
+                      className="block font-display text-xl leading-tight font-bold tabular-nums"
+                    >
+                      {bdt(total)}
+                    </span>
+                    <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                      {count ? (
+                        <>
+                          <span className="truncate">{tickets}</span>
+                          <ChevronUpIcon aria-hidden className="shrink-0" />
+                          <span className="sr-only">Show what you chose</span>
+                        </>
+                      ) : (
+                        "Nothing chosen"
+                      )}
+                    </span>
+                  </SheetTrigger>
+                  {buy}
+                </div>
+                <SheetContent
+                  side="bottom"
+                  className="overflow-hidden"
+                  onCloseAutoFocus={(closing) => {
+                    // An open sheet keeps the focus, so "See the view" can only
+                    // go to the hall now.
+                    if (!looking.current) return;
+                    looking.current = false;
+                    closing.preventDefault();
+                    enterHall();
+                  }}
+                >
+                  <div className="min-h-0 space-y-5 overflow-y-auto p-5">
+                    <div>
+                      <SheetTitle className="text-2xl">Your tickets</SheetTitle>
+                      <SheetDescription className="subtle">
+                        {when ?? "No open session"}
+                      </SheetDescription>
+                    </div>
+                    {basket}
+                  </div>
+                  <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+                    <p className="font-display text-xl font-bold tabular-nums">
+                      {bdt(total)}
+                    </p>
+                    {buy}
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
           )}
-        </>
-      ) : (
-        <p>Availability is loading or temporarily unavailable.</p>
-      )}
-      <p role="status" className="mt-4">
-        {message}
-      </p>
-      {login && (
-        <Link className="text-link" href="/login">
-          Sign in to reserve tickets
-        </Link>
+        </div>
       )}
     </section>
   );

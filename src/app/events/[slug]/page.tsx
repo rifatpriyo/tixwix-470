@@ -7,7 +7,10 @@ import { dhakaDay, dhakaTime } from "@/lib/events";
 import { publicEvents } from "@/services/events";
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ session?: string | string[] }>;
+};
 /** Published events only. The page and its metadata share one query. */
 const load = cache(async (slug: string) => {
   if (!supabaseConfigured()) return null;
@@ -54,8 +57,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function EventPage({ params }: Props) {
+export default async function EventPage({ params, searchParams }: Props) {
   const found = await load((await params).slug);
   if (!found) notFound();
-  return <EventView {...found} />;
+  const { session } = await searchParams;
+  return <EventView {...found} session={[session].flat()[0]} />;
 }
