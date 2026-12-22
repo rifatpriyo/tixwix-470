@@ -289,7 +289,7 @@ export default function SeatPreview({
           <div className="@container" style={{ position: "relative" }}>
             <div
               ref={host}
-              style={{ height: "clamp(300px, min(62vh, 120vw), 600px)" }}
+              style={{ height: "clamp(300px, min(62vh, 105vw), 600px)" }}
               onKeyDown={(event) => {
                 const step = {
                   ArrowLeft: [40, 0],

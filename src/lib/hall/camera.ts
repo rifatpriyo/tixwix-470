@@ -59,8 +59,10 @@ export function presetPose(
           ? fitFov(38, 56, aspect)
           : fitFov(52, 74, aspect),
     };
+  // From a little to one side, but a narrow picture has no room for that.
+  const aside = Math.min(1, Math.max(0, aspect - 0.5));
   const eye = {
-    x: -dims.halfWidth * 0.34,
+    x: -dims.halfWidth * 0.34 * aside,
     y: Math.min(dims.rig - 0.3, Math.max(top + 3.6, dims.height * 0.86)),
     z: space.max.z - 0.1,
   };
@@ -80,8 +82,11 @@ export function presetPose(
   return {
     eye,
     at: {
-      x: dims.halfWidth * 0.05,
-      y: Math.max(top * 0.3, eye.y + Math.tan(tilt) * (eye.z - z)),
+      x: dims.halfWidth * 0.05 * aside,
+      y: Math.max(
+        top * 0.3 - (1 - aside),
+        eye.y + Math.tan(tilt) * (eye.z - z),
+      ),
       z,
     },
     up: standing,

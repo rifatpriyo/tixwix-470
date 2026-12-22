@@ -22,7 +22,7 @@ const Preview = dynamic(() => import("@/components/seat-preview"), {
   ssr: false,
   // As tall as the hall, so the page does not jump when it arrives.
   loading: () => (
-    <p className="grid h-[clamp(300px,min(62vh,120vw),600px)] place-items-center rounded-xl border">
+    <p className="grid h-[clamp(300px,min(62vh,105vw),600px)] place-items-center rounded-xl border">
       Loading 3D preview…
     </p>
   ),
