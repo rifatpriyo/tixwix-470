@@ -8,6 +8,7 @@ test("landing and authentication screens are usable without horizontal overflow"
   await expect(
     page.getByRole("link", { name: "Become a host", exact: true }),
   ).toBeVisible();
+  await expect(page.getByText(/later release/)).toHaveCount(0);;
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

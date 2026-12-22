@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRightIcon, CheckCircledIcon } from "@radix-ui/react-icons";
+import { ArrowRightIcon } from "@radix-ui/react-icons";
 import { buttonVariants } from "@/components/ui/button";
 import { pageContext } from "@/services/context";
 import { publicEvents } from "@/services/events";
@@ -126,17 +126,6 @@ export default async function Home() {
           ))}
         </ol>
       </section>
-      <div className="mb-10 flex items-start gap-3 rounded-xl bg-secondary p-5 text-sm">
-        <CheckCircledIcon
-          className="mt-0.5 shrink-0 text-primary"
-          width={20}
-          height={20}
-        />
-        <p>
-          We’re starting with accounts and organizer onboarding. Event listings
-          and ticket booking are coming in a later release.
-        </p>
-      </div>
     </div>
   );
 }
