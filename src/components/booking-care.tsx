@@ -1,15 +1,49 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
-import { bdt, dhakaDate } from "@/lib/events";
-import { policyTerms, type BookingCare as Care } from "@/lib/post-purchase";
+import { bdt, dhakaDate, textLang } from "@/lib/events";
+import {
+  policyTerms,
+  type BookingCare as Care,
+  type RefundMode,
+  type RefundRecord,
+} from "@/lib/post-purchase";
 
 const reasons = {
   voluntary: "Customer cancellation",
   organizer_cancel: "Organizer cancellation",
   declined_reschedule: "Declined reschedule",
+};
+/** What a confirmed refund does, said before the button that does it. */
+const consequences: Record<RefundMode, string> = {
+  voluntary:
+    "The codes of these tickets stop working at once. They only work again if the refund fails.",
+  organizer_cancel:
+    "The session will not take place, so you get back everything you paid.",
+  declined_reschedule:
+    "You give up these tickets for good and get back everything you paid for them.",
+};
+const decisions = {
+  pending: "Please choose",
+  accepted: "You accepted the new date",
+  declined: "You declined the new date",
+  superseded: "Replaced by a later change",
+};
+const refundStates: Record<
+  RefundRecord["state"],
+  [tone: "secondary" | "success" | "destructive" | "warning", text: string]
+> = {
+  processing: ["secondary", "The refund is on its way."],
+  succeeded: ["success", "The refund went through. The tickets are canceled."],
+  failed: ["destructive", "The refund did not go through."],
+  uncertain: [
+    "warning",
+    "We do not know yet whether the refund went through. Someone is checking, so there is nothing for you to do.",
+  ],
 };
 
 export function BookingCare({
@@ -27,15 +61,40 @@ export function BookingCare({
   const [picked, setPicked] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const retry = useRef<{ signature: string; key: string }>(null);
-  const pendingChoice = care.schedule?.decision === "pending";
+  const title = useRef<HTMLHeadingElement>(null);
+  const question = useRef<HTMLHeadingElement>(null);
+  const review = useRef<HTMLButtonElement>(null);
+  const { schedule } = care;
+  const pendingChoice = schedule?.decision === "pending";
   const pickedOptions = care.options.filter(
     (option) =>
       option.eligible && (pendingChoice || picked.includes(option.id)),
   );
-  const amount = pickedOptions.reduce(
-    (sum, option) => sum + option.refund_minor,
-    0,
-  );
+  const sum = (key: "refund_minor" | "paid_minor") =>
+    pickedOptions.reduce((total, option) => total + option[key], 0);
+  const amount = sum("refund_minor");
+  const kept = sum("paid_minor") - amount;
+  const count = pickedOptions.length;
+  const tickets = count === 1 ? "1 ticket" : `${count} tickets`;
+
+  // Buttons go away when they have done their work. Then the reading goes on
+  // from what came in their place, not from the top of the page.
+  const place = [
+    confirming,
+    schedule?.decision,
+    ...care.refunds.map(({ state }) => state),
+  ].join();
+  const lastPlace = useRef(place);
+  useEffect(() => {
+    if (lastPlace.current === place) return;
+    lastPlace.current = place;
+    if (confirming) {
+      question.current?.focus({ preventScroll: true });
+      // The amounts and the buttons under the question belong in view with it.
+      question.current?.scrollIntoView({ block: "center" });
+    } else if (document.activeElement === document.body)
+      (review.current ?? title.current)?.focus();
+  }, [confirming, place]);
 
   function refund() {
     const input = {
@@ -55,214 +114,323 @@ export function BookingCare({
     });
   }
 
+  const row = "flex items-baseline justify-between gap-4";
   return (
-    <section className="panel mt-6 space-y-4" aria-labelledby="booking-options">
-      <h2 id="booking-options" className="text-xl">
+    <section className="panel space-y-6" aria-labelledby="booking-options">
+      <h2
+        id="booking-options"
+        ref={title}
+        tabIndex={-1}
+        className="text-3xl outline-none"
+      >
         Changes and refunds
       </h2>
-      {care.schedule && (
-        <div className="space-y-1 rounded-lg bg-warning-soft p-4 text-warning-soft-foreground">
-          <h3 className="text-lg">
-            {care.schedule.action === "cancel"
+      {schedule && (
+        <Notice
+          tone={
+            schedule.action === "cancel"
+              ? "danger"
+              : pendingChoice
+                ? "warning"
+                : "info"
+          }
+        >
+          <h3 className="text-xl">
+            {schedule.action === "cancel"
               ? "Session canceled"
               : "Session rescheduled"}
           </h3>
-          <p>{care.schedule.reason}</p>
-          <p className="text-sm">
-            Original schedule {dhakaDate(care.schedule.old_start)} (Asia/Dhaka)
+          <p lang={textLang(schedule.reason)} className="text-base">
+            {schedule.reason}
           </p>
-          {care.schedule.new_start && (
-            <p className="text-sm">
-              Revised schedule {dhakaDate(care.schedule.new_start)} (Asia/Dhaka)
+          <dl className="grid gap-x-6 gap-y-1 pt-2 sm:grid-cols-[auto_1fr]">
+            <dt>Original schedule</dt>
+            <dd className="line-through">
+              {dhakaDate(schedule.old_start)} (Asia/Dhaka)
+            </dd>
+            {schedule.new_start && (
+              <>
+                <dt>Revised schedule</dt>
+                <dd className="font-semibold">
+                  {dhakaDate(schedule.new_start)} (Asia/Dhaka)
+                </dd>
+              </>
+            )}
+          </dl>
+          {schedule.decision && (
+            <p className="pt-1 font-semibold">{decisions[schedule.decision]}</p>
+          )}
+          {schedule.decision === "accepted" && (
+            <p>
+              Your tickets have new codes since the change. Copies you
+              downloaded before it no longer work.
             </p>
           )}
-          {care.schedule.decision && (
-            <p className="text-sm capitalize">
-              Decision {care.schedule.decision}
-            </p>
-          )}
-          {pendingChoice && (
-            <Button
-              className="mt-2"
-              disabled={busy}
-              onClick={() =>
-                run({ action: "accept", change_id: care.schedule?.id })
-              }
-            >
-              Accept revised session
-            </Button>
-          )}
+        </Notice>
+      )}
+      {pendingChoice && (
+        <div className="space-y-3">
+          <h3 className="text-xl">Keep your tickets</h3>
+          <p>
+            You keep the same places on the new date. Your tickets get new
+            codes, so download them again.
+          </p>
+          <Button
+            size="lg"
+            disabled={busy || confirming}
+            onClick={() =>
+              run({ action: "accept", change_id: care.schedule?.id })
+            }
+          >
+            Accept revised session
+          </Button>
         </div>
       )}
-      {care.mode === "voluntary" && care.terms?.cutoff_hours !== undefined && (
-        <p className="text-sm">
-          {care.terms.demo_default ? "Demo default refund policy. " : ""}
-          {policyTerms({
-            cutoff_hours: care.terms.cutoff_hours,
-            refund_percent: care.terms.refund_percent,
-          })}
-          {care.terms.review_note && <> {care.terms.review_note}</>}
-        </p>
-      )}
-      {care.mode !== "voluntary" && (
-        <p className="text-sm">
-          Unused admissions qualify for the full amount paid.
-        </p>
-      )}
-      {care.mode === "voluntary" &&
-        care.legacy_needed &&
-        care.legacy_state !== "approved" && (
-          <div className="space-y-2">
-            <p className="text-sm">
-              This booking predates refund policy snapshots.{" "}
-              {care.legacy_state
-                ? `Review ${care.legacy_state}.`
-                : "Request a policy review to establish its terms."}
+      <div className="space-y-4">
+        {pendingChoice && <h3 className="text-xl">Or get your money back</h3>}
+        {care.mode === "voluntary" &&
+          care.terms?.cutoff_hours !== undefined && (
+            <p>
+              {care.terms.demo_default ? "Demo default refund policy. " : ""}
+              {policyTerms({
+                cutoff_hours: care.terms.cutoff_hours,
+                refund_percent: care.terms.refund_percent,
+              })}
+              {care.terms.review_note && <> {care.terms.review_note}</>}
             </p>
-            {care.legacy_note && <p className="text-sm">{care.legacy_note}</p>}
-            {!care.legacy_state && (
+          )}
+        {care.mode !== "voluntary" && (
+          <p>Unused admissions qualify for the full amount paid.</p>
+        )}
+        {care.mode === "voluntary" &&
+          care.legacy_needed &&
+          care.legacy_state !== "approved" && (
+            <div className="space-y-3">
+              <p>
+                This booking predates refund policy snapshots.{" "}
+                {care.legacy_state
+                  ? `Review ${care.legacy_state}.`
+                  : "Request a policy review to establish its terms."}
+              </p>
+              {care.legacy_note && <p>{care.legacy_note}</p>}
+              {!care.legacy_state && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => run({ action: "legacy_review" })}
+                >
+                  Request policy review
+                </Button>
+              )}
+            </div>
+          )}
+        {care.options.length > 0 && (
+          <fieldset disabled={busy || confirming} className="space-y-2">
+            <legend className="mb-2 font-medium">
+              {pendingChoice
+                ? "Admissions included when declining"
+                : care.mode === "organizer_cancel"
+                  ? "Select admissions to refund"
+                  : "Select admissions to cancel"}
+            </legend>
+            {care.options.map((option) => (
+              <label
+                key={option.id}
+                className="flex min-h-14 items-center gap-4 rounded-lg border border-input px-4 py-3 has-checked:border-primary has-disabled:border-border"
+              >
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 accent-primary"
+                  disabled={!option.eligible || pendingChoice}
+                  checked={
+                    option.eligible &&
+                    (pendingChoice || picked.includes(option.id))
+                  }
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setPicked((previous) =>
+                      checked
+                        ? [...previous, option.id]
+                        : previous.filter((id) => id !== option.id),
+                    );
+                  }}
+                />
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4">
+                  <span
+                    lang={textLang(option.label)}
+                    className="font-medium break-words"
+                  >
+                    {option.label}
+                  </span>
+                  <span className="text-sm text-muted-foreground tabular-nums">
+                    {option.eligible
+                      ? option.refund_minor === option.paid_minor
+                        ? `${bdt(option.refund_minor)} back`
+                        : `${bdt(option.refund_minor)} back of ${bdt(option.paid_minor)}`
+                      : option.reason}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {count > 0 && (
+          <div className="space-y-4">
+            {confirming && (
+              <div className="space-y-3 border-t pt-5">
+                <h3
+                  ref={question}
+                  tabIndex={-1}
+                  className="text-2xl outline-none"
+                >
+                  {pendingChoice
+                    ? `Decline the new date and refund ${tickets}?`
+                    : care.mode === "organizer_cancel"
+                      ? `Refund ${tickets}?`
+                      : `Cancel ${tickets}?`}
+                </h3>
+                <dl className="max-w-md space-y-1 tabular-nums">
+                  <div className={row}>
+                    <dt>You paid</dt>
+                    <dd>{bdt(sum("paid_minor"))}</dd>
+                  </div>
+                  {kept > 0 && (
+                    <div className={row}>
+                      <dt>Not refunded</dt>
+                      <dd>−{bdt(kept)}</dd>
+                    </div>
+                  )}
+                  <div className={`${row} text-lg font-semibold`}>
+                    <dt>You get back</dt>
+                    <dd>{bdt(amount)}</dd>
+                  </div>
+                </dl>
+                <p>{consequences[care.mode]}</p>
+              </div>
+            )}
+            <p className="font-medium">
+              {reasons[care.mode]} · {count} selected · {bdt(amount)} refund
+            </p>
+            {confirming ? (
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  size="lg"
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={refund}
+                >
+                  {pendingChoice
+                    ? "Confirm decline and refund"
+                    : "Confirm cancellation"}
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setConfirming(false)}
+                >
+                  Go back
+                </Button>
+              </div>
+            ) : (
               <Button
+                ref={review}
+                size="lg"
                 variant="outline"
                 disabled={busy}
-                onClick={() => run({ action: "legacy_review" })}
+                onClick={() => setConfirming(true)}
               >
-                Request policy review
+                {pendingChoice
+                  ? "Decline and review refund"
+                  : "Review cancellation"}
               </Button>
             )}
           </div>
         )}
-      <fieldset disabled={busy || confirming} className="space-y-2">
-        <legend className="mb-2 font-medium">
-          {pendingChoice
-            ? "Admissions included when declining"
-            : "Select admissions to cancel"}
-        </legend>
-        {care.options.map((option) => (
-          <label
-            key={option.id}
-            className="flex items-start gap-3 rounded-md border p-3 text-sm"
-          >
-            <input
-              type="checkbox"
-              className="mt-0.5 size-5 accent-primary"
-              disabled={!option.eligible || pendingChoice}
-              checked={
-                option.eligible && (pendingChoice || picked.includes(option.id))
-              }
-              onChange={(event) => {
-                const checked = event.target.checked;
-                setPicked((previous) =>
-                  checked
-                    ? [...previous, option.id]
-                    : previous.filter((id) => id !== option.id),
-                );
-              }}
-            />
-            <span>
-              <span className="font-medium">{option.label}</span>
-              <br />
-              {option.eligible
-                ? `${bdt(option.refund_minor)} refund`
-                : option.reason}
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      {pickedOptions.length > 0 && (
-        <div className="space-y-2">
-          <p className="font-medium">
-            {reasons[care.mode]} · {pickedOptions.length} selected ·{" "}
-            {bdt(amount)} refund
-          </p>
-          {confirming ? (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="destructive" disabled={busy} onClick={refund}>
-                {pendingChoice
-                  ? "Confirm decline and refund"
-                  : "Confirm cancellation"}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => setConfirming(false)}
-              >
-                Go back
-              </Button>
-            </div>
-          ) : (
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setConfirming(true)}
-            >
-              {pendingChoice
-                ? "Decline and review refund"
-                : "Review cancellation"}
-            </Button>
-          )}
-        </div>
+      </div>
+      {error && (
+        <Notice tone="danger" role="alert">
+          {error}
+        </Notice>
       )}
       {care.refunds.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-lg">Refund history</h3>
-          {care.refunds.map((refund) => (
-            <article
-              key={refund.id}
-              className="space-y-2 rounded-md border p-3 text-sm"
-            >
-              <p className="font-medium capitalize">
-                {refund.state} · {bdt(refund.amount_minor)} ·{" "}
-                {refund.items.length} admissions
-              </p>
-              <p>
-                {reasons[refund.reason]} · {dhakaDate(refund.created_at)}{" "}
-                (Asia/Dhaka)
-              </p>
-              {refund.history.map((entry) => (
-                <p key={entry.id} className="subtle break-all">
-                  {entry.state} · {dhakaDate(entry.created_at)}
-                  {entry.provider_reference && ` · ${entry.provider_reference}`}
-                  {entry.detail && ` · ${entry.detail}`}
+        <div className="space-y-5 border-t pt-6">
+          <h3 className="text-xl">Refund history</h3>
+          {care.refunds.map((refund) => {
+            const [tone, text] = refundStates[refund.state];
+            return (
+              <article key={refund.id} className="space-y-2">
+                <Badge variant={tone} className="text-sm whitespace-normal">
+                  <p className="first-letter:uppercase">
+                    {refund.state} · {bdt(refund.amount_minor)} ·{" "}
+                    {refund.items.length}{" "}
+                    {refund.items.length === 1 ? "admission" : "admissions"}
+                  </p>
+                </Badge>
+                <p>
+                  {text}
+                  {refund.state === "failed" &&
+                    (refund.reason === "voluntary"
+                      ? " Your tickets work again, and you can ask once more."
+                      : " Please ask for it again above.")}
                 </p>
-              ))}
-              {demo &&
-                refund.state === "processing" &&
-                refund.provider === "demo" && (
-                  <div className="flex flex-wrap gap-2">
-                    {(["succeeded", "failed", "uncertain"] as const).map(
-                      (outcome) => (
-                        <Button
-                          key={outcome}
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            run({
-                              action: "demo",
-                              refund_id: refund.id,
-                              outcome,
-                            })
-                          }
-                        >
-                          Simulate{" "}
-                          {outcome === "succeeded"
-                            ? "success"
-                            : outcome === "failed"
-                              ? "failure"
-                              : "uncertainty"}
-                        </Button>
-                      ),
-                    )}
-                  </div>
-                )}
-            </article>
-          ))}
+                <p className="subtle">
+                  {reasons[refund.reason]} · {dhakaDate(refund.created_at)}{" "}
+                  (Asia/Dhaka)
+                </p>
+                <ol className="space-y-1 border-l-2 pl-4">
+                  {refund.history.map((entry) => (
+                    <li key={entry.id} className="subtle break-words">
+                      <span className="capitalize">{entry.state}</span> ·{" "}
+                      {dhakaDate(entry.created_at)}
+                      {entry.provider_reference && (
+                        <span className="break-all">
+                          {" "}
+                          · {entry.provider_reference}
+                        </span>
+                      )}
+                      {entry.detail && ` · ${entry.detail}`}
+                    </li>
+                  ))}
+                </ol>
+                {demo &&
+                  refund.state === "processing" &&
+                  refund.provider === "demo" && (
+                    <div className="space-y-2 pt-2">
+                      <p className="text-sm font-medium">
+                        This refund is a demo, so you decide how it ends.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {(["succeeded", "failed", "uncertain"] as const).map(
+                          (outcome) => (
+                            <Button
+                              key={outcome}
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() =>
+                                run({
+                                  action: "demo",
+                                  refund_id: refund.id,
+                                  outcome,
+                                })
+                              }
+                            >
+                              Simulate{" "}
+                              {outcome === "succeeded"
+                                ? "success"
+                                : outcome === "failed"
+                                  ? "failure"
+                                  : "uncertainty"}
+                            </Button>
+                          ),
+                        )}
+                      </div>
+                    </div>
+                  )}
+              </article>
+            );
+          })}
         </div>
-      )}
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
       )}
     </section>
   );

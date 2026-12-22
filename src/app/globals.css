@@ -33,6 +33,13 @@
   --color-warning-soft-foreground: var(--on-warning-soft);
   --color-success-soft: var(--success-soft);
   --color-success-soft-foreground: var(--on-success-soft);
+  /* Fill the whole screen at the door: come in, look twice, stop. */
+  --color-pass: var(--pass);
+  --color-pass-foreground: var(--on-pass);
+  --color-hold: var(--hold);
+  --color-hold-foreground: var(--on-hold);
+  --color-stop: var(--stop);
+  --color-stop-foreground: var(--on-stop);
   --color-border: var(--border);
   --color-input: var(--border-strong);
   --color-ring: var(--action);
@@ -83,6 +90,12 @@
   --on-warning-soft: #f7ce84;
   --success-soft: #0f2f27;
   --on-success-soft: #8fe8d0;
+  --pass: #0c7c4c;
+  --on-pass: #ffffff;
+  --hold: #f2a93b;
+  --on-hold: #241500;
+  --stop: #c3271f;
+  --on-stop: #ffffff;
   /* --border only separates. --border-strong marks controls and passes 3:1. */
   --border: #263b33;
   --border-strong: #6b8f83;
@@ -121,6 +134,12 @@
   --on-warning-soft: #6b4300;
   --success-soft: #e0f0ea;
   --on-success-soft: #0d5546;
+  --pass: #0c7c4c;
+  --on-pass: #ffffff;
+  --hold: #f2a93b;
+  --on-hold: #241500;
+  --stop: #c3271f;
+  --on-stop: #ffffff;
   --border: #ccd7d0;
   --border-strong: #768a80;
   --scrim: rgb(12 28 23 / 0.5);
@@ -149,6 +168,14 @@
 }
 [data-category="sports"] {
   --event-accent: var(--category-sports);
+}
+
+:root {
+  --site-width: 72rem;
+}
+/* Work needs more room than reading. The header and footer go along. */
+body:has([data-workspace]) {
+  --site-width: 80rem;
 }
 
 @layer base {
@@ -263,6 +290,315 @@
     inset: 0 calc(var(--notch) + 7px) auto;
     border-top: 2px dashed var(--border-strong);
     opacity: 0.7;
+  }
+}
+
+/* A table for work. In a narrow place every row becomes a small card, with the
+   column names beside the values. */
+@layer components {
+  .record-table {
+    @apply w-full border-separate border-spacing-0 text-left text-sm;
+  }
+  .record-table thead th {
+    @apply border-b pr-6 pb-2 font-medium text-muted-foreground;
+  }
+  .record-table tbody :is(th, td) {
+    @apply border-b py-3.5 pr-6 align-top font-normal break-words;
+  }
+  .record-table :is(th, td):last-child {
+    @apply pr-0;
+  }
+  .record-table [data-end] {
+    @apply text-right tabular-nums;
+  }
+  @container (width < 40rem) {
+    .record-table,
+    .record-table tbody {
+      display: block;
+    }
+    .record-table thead {
+      @apply sr-only;
+    }
+    .record-table tbody tr {
+      @apply mb-3 grid gap-2.5 rounded-xl border bg-card p-4;
+    }
+    .record-table tbody :is(th, td) {
+      @apply border-0 p-0 text-left;
+    }
+    .record-table tbody td[data-label] {
+      @apply grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-left;
+    }
+    .record-table tbody td[data-label]::before {
+      content: attr(data-label);
+      @apply text-muted-foreground;
+    }
+  }
+}
+
+/* How long an answer at the door still covers the camera. */
+@layer components {
+  .door-clock {
+    transform-origin: 0 50%;
+    animation: door-clock linear both;
+  }
+}
+@keyframes door-clock {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* The one celebration, after a payment: the stub tears along its perforation
+   and the ticket slides out from under it. Without the moving classes both are
+   simply there. */
+@layer components {
+  .stub-torn .stub-tail {
+    transform: translateY(12px) rotate(-1.6deg);
+    transform-origin: 0 0;
+  }
+  .stub-tearing .stub-tail {
+    animation: stub-tear 300ms var(--ease-out) backwards;
+  }
+  .ticket-out {
+    animation: ticket-out 440ms 240ms var(--ease-out) backwards;
+  }
+}
+@keyframes stub-tear {
+  from {
+    transform: none;
+  }
+}
+@keyframes ticket-out {
+  from {
+    opacity: 0;
+    transform: translateY(-5rem) rotate(-2deg);
+  }
+}
+@media (width >= 64rem) {
+  @keyframes ticket-out {
+    from {
+      opacity: 0;
+      transform: translateX(-60%) rotate(-2deg);
+    }
+  }
+}
+
+/* A code for a scanner. The picture brings its own quiet margin, and the white
+   around it stays white in both themes. */
+@layer components {
+  .qr {
+    width: 100%;
+    height: auto;
+    background: #fff;
+    image-rendering: pixelated;
+  }
+}
+
+/* The flat seat map. lib/seat-map.ts places every seat in seat widths; here a
+   seat gets as wide as the map allows. The whole cell is the button, so a
+   finger has more room than the drawn seat shows. */
+@layer components {
+  .seat-frame {
+    --letter: 1.25rem;
+    /* What the letters take from the width, on one side or on both. */
+    --edges: var(--letter);
+    --seat: clamp(1.5rem, calc((100cqi - var(--edges)) / var(--columns)), 3rem);
+    --row: max(2.75rem, calc(var(--seat) * 1.12));
+    /* A wide hall scrolls sideways. The space above keeps outlines whole. */
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-block: 0.25rem;
+  }
+  /* With a mouse, a hall of many rows need not be a metre tall. */
+  @media (pointer: fine) {
+    .seat-frame[data-dense] {
+      --row: max(1.75rem, calc(var(--seat) * 1.12));
+    }
+  }
+  .seat-frame[data-size="compact"] {
+    --seat: clamp(
+      1.5rem,
+      calc((100cqi - var(--edges)) / var(--columns)),
+      2.375rem
+    );
+  }
+  .seat-frame[data-size="large"] {
+    --seat: 2.75rem;
+  }
+  /* Rows run straight on a map that scrolls. The letters stay at the edge there,
+     and beside a curved row they would stand next to the row behind it. */
+  .seat-frame[data-straight] {
+    & .seat-cell,
+    & .seat-letter {
+      transform: none;
+    }
+    & .seat {
+      rotate: none;
+    }
+    & .seat-band {
+      padding-top: 0;
+    }
+    & .seat-names > span {
+      transform: translateX(-50%);
+    }
+    & .seat-letter-in {
+      display: none;
+    }
+  }
+  /* A hall of many seats across takes the whole window where there is room. */
+  @media (width >= 80rem) {
+    .grand-hall {
+      margin-inline: calc((100% - min(100vw - 4rem, 87rem)) / 2);
+    }
+  }
+  .seat-plan {
+    width: calc(var(--seat) * var(--columns) + var(--letter));
+    padding-left: var(--letter);
+    margin-inline: auto;
+  }
+  @container (width >= 34rem) {
+    .seat-frame {
+      --letter: 1.75rem;
+      --edges: 3.5rem;
+    }
+    .seat-plan {
+      width: calc(var(--seat) * var(--columns) + var(--letter) * 2);
+      padding-inline: var(--letter);
+    }
+  }
+  .seat-front {
+    width: 62%;
+    max-width: 34rem;
+    margin: 0 auto 0.75rem;
+    padding: 0.3rem 0 0.7rem;
+    border-bottom: 3px solid var(--event-accent);
+    border-radius: 0 0 50% 50% / 0 0 100% 100%;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--event-accent) 22%, transparent),
+      transparent
+    );
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+  }
+  .seat-band {
+    padding-top: calc(var(--rise) * var(--seat));
+  }
+  .seat-band + .seat-band {
+    margin-top: 1rem;
+  }
+  .seat-band[data-level="balcony"][data-first] {
+    margin-top: 1.5rem;
+    border-top: 2px solid var(--input);
+    border-radius: 50% 50% 0 0 / 1.5rem 1.5rem 0 0;
+  }
+  .seat-names {
+    position: relative;
+    height: 1.75rem;
+  }
+  .seat-names > span {
+    position: absolute;
+    bottom: 0.25rem;
+    left: calc(50% + var(--x) * var(--seat));
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transform: translate(-50%, calc(var(--up) * var(--seat) * -1));
+  }
+  .seat-row {
+    position: relative;
+    height: var(--row);
+  }
+  /* The letters stay in sight while a wide hall scrolls under them. */
+  .seat-letter {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    display: grid;
+    width: calc(var(--letter) - 0.25rem);
+    height: 100%;
+    margin-left: calc(var(--letter) * -1);
+    place-items: center;
+    background: var(--background);
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    transform: translateY(calc(var(--up) * var(--seat) * -1));
+  }
+  .seat-letter-end {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 0.25rem);
+    margin: 0;
+  }
+  /* Beside a section that begins further in. */
+  .seat-letter-in {
+    position: absolute;
+    top: 0;
+    left: calc(50% + (var(--x) - 0.5) * var(--seat));
+    display: grid;
+    width: var(--seat);
+    height: 100%;
+    place-items: center end;
+    padding-right: 0.25rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 600;
+    transform: translateY(calc(var(--up) * var(--seat) * -1));
+  }
+  @container (width < 34rem) {
+    .seat-letter-end {
+      display: none;
+    }
+  }
+  .seat-cell {
+    position: absolute;
+    top: 0;
+    left: calc(50% + (var(--x) - 0.5) * var(--seat));
+    width: var(--seat);
+    height: var(--row);
+    transform: translateY(calc(var(--up) * var(--seat) * -1));
+  }
+  .seat-cell button {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    outline: none;
+    scroll-margin-inline: calc(var(--letter) * 1.5);
+  }
+  .seat-cell[data-dim] .seat {
+    opacity: 0.35;
+  }
+  .seat[data-number]::before {
+    content: attr(data-number);
+  }
+  .seat {
+    position: relative;
+    display: grid;
+    width: calc(var(--seat) * 0.86);
+    height: min(calc(var(--seat) * 0.94), calc(var(--row) * 0.86));
+    place-items: center;
+    rotate: var(--turn);
+    border-width: 1px;
+    border-radius: calc(var(--seat) * 0.26) calc(var(--seat) * 0.26)
+      calc(var(--seat) * 0.1) calc(var(--seat) * 0.1);
+    font-size: clamp(0.6875rem, calc(var(--seat) * 0.32), 0.875rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      scale 150ms;
+  }
+  .seat-cell button:not([aria-disabled="true"]):hover .seat {
+    border-color: var(--action);
+    scale: 1.08;
+  }
+  .seat-cell button:focus-visible .seat {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
   }
 }
 
@@ -419,6 +755,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

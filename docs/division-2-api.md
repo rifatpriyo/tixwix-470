@@ -63,6 +63,104 @@ References checked during implementation: [Supabase Storage access control](http
 
 Each event then carries `booking`: `open`, `sold_out` or `closed`. The response carries `full_filters`. It is `false` when the database does not have the `browse_events` function yet, which `supabase/migrations/20261222140000_catalogue_filters.sql` adds. In that case the parameters above are ignored, except `when=today`, and `booking` is absent. Clients should then hide those controls, as the website does. The server looks for the function again every minute, so applying the migration needs no restart.
 
+## Seating
+
+These need `supabase/migrations/20261223090000_seating_sections.sql`. See the [note for the owner](seating-sections.md).
+
+`GET /api/host/events/[id]/seating` returns `{ seating }` to the owning host or an administrator. `seating` is `null` when the database does not have the migration.
+
+```json
+{
+  "seating": {
+    "event_id": "…",
+    "version": 4,
+    "room": null,
+    "preview": "concert",
+    "locked": false,
+    "categories": [
+      {
+        "id": "…",
+        "name": "Stalls",
+        "price_minor": 80000,
+        "kind": "numbered",
+        "capacity": 278
+      }
+    ],
+    "sections": [
+      {
+        "name": "Stalls",
+        "category_id": "…",
+        "level": "floor",
+        "beside": false,
+        "rows": 14,
+        "columns": 20,
+        "aisles": [5, 15],
+        "accessible": ["A1"],
+        "blocked": ["N1", "N2"]
+      }
+    ]
+  }
+}
+```
+
+- `room` is what the host chose, or `null`. `preview` is the room to draw: `concert`, `cinema`, `comedy`, `sports` or `auditorium`.
+- `locked` is true once someone has held or booked a mapped seat. The layout can no longer change.
+- `beside` puts a section next to the one before it, on the same level. Otherwise it stands behind it.
+- `aisles` lists the seat numbers that an aisle follows.
+
+`PUT /api/host/events/[id]/seating` replaces the layout. Only the owning, approved host may use it.
+
+```json
+{
+  "version": 4,
+  "layout": {
+    "room": "concert",
+    "categories": [
+      { "id": "…", "name": "Stalls", "price_minor": 80000 },
+      { "id": null, "name": "Balcony", "price_minor": 50000 }
+    ],
+    "sections": [
+      {
+        "name": "Stalls",
+        "category": 0,
+        "level": "floor",
+        "beside": false,
+        "rows": 14,
+        "columns": 20,
+        "aisles": [5, 15],
+        "accessible": ["A1"],
+        "blocked": ["N1", "N2"]
+      },
+      {
+        "name": "Balcony",
+        "category": 1,
+        "level": "balcony",
+        "beside": false,
+        "rows": 6,
+        "columns": 20,
+        "aisles": [10],
+        "accessible": [],
+        "blocked": []
+      }
+    ]
+  }
+}
+```
+
+The answer is `{ message, seating }`. `category` is a place in the `categories` list, counted from 0. A category with `id: null` is new. The first category is the one the event editor also shows. Limits: 1–8 prices, 1–8 sections, 26 rows and 40 seats in a row per section, 6 aisles per section, 48 seats from wall to wall, 30 rows deep on the floor and 12 on the balcony, and 600 seats in total. Floor sections come first. Every price needs at least one seat for sale.
+
+The older body `{ version, category_id, rows, columns }` still works and answers `{ message }`. Errors: 422 with a sentence that says what is wrong, 403 for someone else's event, and 409 for an old version, a layout with bookings, or a database without the migration.
+
+`GET /api/sessions/[id]/availability` gained optional fields. Older clients can ignore them.
+
+- `sections`: `{ name, level, beside, aisles }` for each section, in the order of the hall. `aisles` may be `null` for layouts from the older request. In that case, draw one aisle in the middle of rows of ten or more.
+- On a seat: `level: "balcony"`, `accessible: true` and `blocked: true`, only when they apply. A blocked seat also has `available: false`.
+- `preview` now names the room to draw. A database without the migration answers `concert-hall-v1` for every event; choose the room from the event's category then.
+
+A seat's `label` is unique in its section, not in the hall: two sections can both have an A1. Show `section` with it when there is more than one section.
+
+Check-in answers may carry `label` (the section and seat) and `category_name`.
+
 ## Poster sizes and caching
 
 `GET /api/event-posters/[id]` accepts two optional parameters. Without them it returns the original file, as before.

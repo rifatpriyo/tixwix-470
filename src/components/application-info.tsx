@@ -35,18 +35,18 @@ export function ApplicationInfo({
     <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
       {[
         ["Organizer", application.organizer_name],
-        ["Submitted (Dhaka time)", date(application.created_at)],
+        ["Submitted (Asia/Dhaka)", date(application.created_at)],
         ["Contact email", application.contact_email],
         ["Contact phone", application.contact_phone],
       ].map(([label, value]) => (
         <div key={label}>
           <dt className="subtle">{label}</dt>
-          <dd className="mt-1 break-words font-medium">{value}</dd>
+          <dd className="mt-0.5 break-words font-medium">{value}</dd>
         </div>
       ))}
       <div className="sm:col-span-2">
         <dt className="subtle">About the organizer and events</dt>
-        <dd className="mt-1 whitespace-pre-wrap break-words leading-relaxed">
+        <dd className="mt-0.5 max-w-prose whitespace-pre-wrap break-words leading-relaxed">
           {application.description}
         </dd>
       </div>
@@ -56,22 +56,19 @@ export function ApplicationInfo({
 export function ReviewHistory({
   reviews,
   applications,
-  showReviewer = false,
 }: {
   reviews: Review[];
   applications: HostApplication[];
-  showReviewer?: boolean;
 }) {
-  if (!reviews.length)
-    return <p className="subtle">No review decisions yet.</p>;
+  if (!reviews.length) return <p className="subtle">No decisions yet.</p>;
   return (
-    <ol className="divide-y">
+    <ol className="divide-y border-y">
       {reviews.map((review) => (
-        <li key={review.id} className="space-y-3 py-5 first:pt-0">
+        <li key={review.id} className="space-y-1.5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Status status={review.decision} />
             <time className="subtle" dateTime={review.created_at}>
-              {date(review.created_at)} · Dhaka
+              {date(review.created_at)}
             </time>
           </div>
           <p className="text-sm font-medium">
@@ -81,11 +78,6 @@ export function ReviewHistory({
           {review.feedback && (
             <p className="whitespace-pre-wrap break-words text-sm">
               {review.feedback}
-            </p>
-          )}
-          {showReviewer && (
-            <p className="subtle break-all">
-              Reviewer ID: {review.reviewer_id ?? "Deleted account"}
             </p>
           )}
         </li>

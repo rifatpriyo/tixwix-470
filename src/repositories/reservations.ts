@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/domain";
 import type { CheckoutInput, SeatingInput } from "@/lib/reservations";
+import type { LayoutInput } from "@/lib/seating";
 import { AppError } from "@/lib/errors";
 function check(error: { code?: string } | null) {
   if (!error) return;
@@ -30,6 +31,20 @@ function check(error: { code?: string } | null) {
     "Reservations are temporarily unavailable. Retry with the same selection.",
     "DATABASE_UNAVAILABLE",
   );
+}
+/** Why assign_seating and save_seating say no, in the host's words. */
+const seatingRefusals: Record<string, string> = {
+  "Refresh event before editing":
+    "This event has changed or is under review. Reload the page and try again.",
+  "Layout has reservation history and cannot be replaced":
+    "Somebody has already held or booked a seat in this layout, so it cannot be replaced.",
+  "This event already has a mapped category":
+    "Another ticket category of this event has the numbered seats. Only one can.",
+};
+function checkSeating(error: { code?: string; message: string } | null) {
+  if (error?.code === "PT409" && seatingRefusals[error.message])
+    throw new AppError(409, seatingRefusals[error.message], "CONFLICT");
+  check(error);
 }
 export class ReservationRepository {
   constructor(readonly db: SupabaseClient<Database>) {}
@@ -66,6 +81,34 @@ export class ReservationRepository {
       p_rows: input.rows,
       p_columns: input.columns,
     });
+    checkSeating(error);
+  }
+  /** The whole hall of an event, for its host or an administrator. Null where
+      the database cannot store sections yet. */
+  async layout(event: string) {
+    const { data, error } = await this.db.rpc("seating_layout", {
+      p_event: event,
+    });
+    if (error?.code === "PGRST202") return null;
     check(error);
+    return data!;
+  }
+  async saveLayout(event: string, { version, layout }: LayoutInput) {
+    const { data, error } = await this.db.rpc("save_seating", {
+      p_event: event,
+      p_version: version,
+      p_layout: layout,
+    });
+    if (error?.code === "PGRST202")
+      throw new AppError(
+        409,
+        "This site cannot store halls with sections yet. Reload the page to use one section.",
+        "CONFLICT",
+      );
+    // The rules of a layout are written for people, as whole sentences.
+    if (error?.code === "22023" && /^[A-Z].*\.$/.test(error.message))
+      throw new AppError(422, error.message, "VALIDATION_ERROR");
+    checkSeating(error);
+    return data!;
   }
 }

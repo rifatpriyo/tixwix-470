@@ -8,6 +8,7 @@ import {
   type CheckoutInput,
   type SeatingInput,
 } from "@/lib/reservations";
+import { layoutSchema, type LayoutInput } from "@/lib/seating";
 export class ReservationService {
   constructor(
     readonly repository: ReservationRepository,
@@ -24,5 +25,13 @@ export class ReservationService {
   seating(event: string, input: SeatingInput) {
     requireRole(this.viewer, "host");
     return this.repository.seating(event, seatingSchema.parse(input));
+  }
+  /** The database lets the event's host and administrators read it. */
+  layout(event: string) {
+    return this.repository.layout(event);
+  }
+  saveLayout(event: string, input: LayoutInput) {
+    requireRole(this.viewer, "host");
+    return this.repository.saveLayout(event, layoutSchema.parse(input));
   }
 }

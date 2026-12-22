@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 import { ReservationRepository } from "@/repositories/reservations";
 import { ReservationService } from "@/services/reservations";
 import { demoPaymentsEnabled } from "@/services/demo-payments";
+import { eventLook } from "@/services/event-look";
 
 export const metadata = { title: "Checkout" };
 export default async function Checkout({
@@ -23,7 +24,11 @@ export default async function Checkout({
   });
   return (
     <div className="page">
-      <CheckoutPanel booking={booking} demo={demoPaymentsEnabled()} />
+      <CheckoutPanel
+        booking={booking}
+        demo={demoPaymentsEnabled()}
+        event={await eventLook(booking.event_id)}
+      />
     </div>
   );
 }

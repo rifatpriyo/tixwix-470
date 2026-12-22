@@ -76,6 +76,29 @@ export type PromoCampaign = z.infer<typeof promoCampaignSchema> & {
   event_id: string;
   version: number;
 };
+/** What a campaign is doing now. */
+export const promoState = (
+  campaign: Pick<PromoCampaign, "enabled" | "starts_at" | "ends_at">,
+  now: number,
+) =>
+  !campaign.enabled
+    ? "off"
+    : Date.parse(campaign.ends_at) <= now
+      ? "ended"
+      : Date.parse(campaign.starts_at) > now
+        ? "scheduled"
+        : "running";
+/** What is left to pay, counted as apply_checkout_promo counts it. Only for an
+    example: the database works out what a customer pays. */
+export const afterPromo = (
+  { kind, value }: Pick<PromoCampaign, "kind" | "value">,
+  subtotal: number,
+) =>
+  subtotal -
+  Math.min(
+    subtotal,
+    kind === "percent" ? Math.floor((subtotal * value) / 100) : value,
+  );
 export type PaymentAttempt = {
   id: string;
   booking_id: string;
@@ -152,7 +175,14 @@ export type AdmissionEvent = {
   sessions: { id: string; starts_at: string }[];
 };
 export type CheckInResult =
-  | { status: "accepted" | "already_checked_in"; checked_in_at: string }
+  | {
+      status: "accepted" | "already_checked_in";
+      checked_in_at: string;
+      /** The seat, or the category's name for a ticket without one. Both of
+          these are missing in databases without sections. */
+      label?: string;
+      category_name?: string;
+    }
   | { status: "invalid" | "wrong_session" };
 
 export const ticketCode = (code: string) =>

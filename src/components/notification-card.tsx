@@ -1,27 +1,55 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
 import { dhakaDate } from "@/lib/events";
 import type { Notice } from "@/lib/post-purchase";
+import { cn } from "@/lib/utils";
 
 export function NotificationCard({ notice }: { notice: Notice }) {
   const { run, busy, error } = usePostPurchaseAction("/api/notifications");
+  const read = !!notice.read_at;
+  const state = useRef<HTMLParagraphElement>(null);
+  const answered = useRef(false);
+  // The button goes away once the notification is read. Focus moves to the line
+  // that now says so.
+  useEffect(() => {
+    if (read && answered.current) state.current?.focus();
+  }, [read]);
+  const link = "text-link inline-flex min-h-9 items-center text-sm";
   return (
-    <article className="panel space-y-2">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="text-lg">{notice.title}</h2>
-        <p className="subtle">
-          {notice.read_at ? "Read" : "Unread"} ·{" "}
-          {dhakaDate(notice.delivered_at)} (Asia/Dhaka)
+    <article className="relative py-5 pl-5">
+      {!read && (
+        <span
+          aria-hidden
+          className="absolute top-7.5 left-0 size-2 rounded-full bg-primary"
+        />
+      )}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2
+          className={cn(
+            "font-sans text-base font-stretch-normal",
+            read ? "font-medium" : "font-semibold",
+          )}
+        >
+          {notice.title}
+        </h2>
+        <p
+          ref={state}
+          tabIndex={-1}
+          className="text-sm text-muted-foreground tabular-nums"
+        >
+          {read ? "Read" : "Unread"} · {dhakaDate(notice.delivered_at)}{" "}
+          (Asia/Dhaka)
         </p>
       </div>
-      <p>{notice.message}</p>
-      <div className="flex flex-wrap items-center gap-3">
+      <p className="mt-1 max-w-prose text-sm break-words">{notice.message}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden">
         {notice.booking_id && (
           <Link
-            className="text-link"
+            className={link}
             href={`/checkout/${notice.booking_id}/tickets#booking-options`}
           >
             Open booking
@@ -29,25 +57,29 @@ export function NotificationCard({ notice }: { notice: Notice }) {
         )}
         {notice.waitlist_id && (
           <Link
-            className="text-link"
+            className={link}
             href={`/dashboard/waitlist?entry=${notice.waitlist_id}#${notice.waitlist_id}`}
           >
             Open waitlist entry
           </Link>
         )}
-        {!notice.read_at && (
+        {!read && (
           <Button
             variant="outline"
             size="sm"
             disabled={busy}
-            onClick={() => run({ id: notice.id })}
+            onClick={() =>
+              run({ id: notice.id }, () => {
+                answered.current = true;
+              })
+            }
           >
             Mark as read
           </Button>
         )}
       </div>
       {error && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="mt-2 text-sm text-destructive">
           {error}
         </p>
       )}

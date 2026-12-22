@@ -1,1 +1,1 @@
-export { default } from "@/components/page-loading";
+export { default } from "@/components/workspace-loading";

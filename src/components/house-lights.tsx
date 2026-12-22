@@ -43,7 +43,8 @@ export function HouseLights({
         className,
       )}
     >
-      <span>House lights</span>
+      {/* A tablet has room for the switch but not for its name. */}
+      <span className="md:max-lg:sr-only">House lights</span>
       <span
         aria-hidden
         className={cn(

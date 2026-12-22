@@ -7,8 +7,11 @@ import { idSchema } from "@/lib/checkout";
 import { AppError } from "@/lib/errors";
 import { ticketQr } from "@/lib/ticket-document";
 import { CheckoutRepository } from "@/repositories/checkout";
+import { ReservationRepository } from "@/repositories/reservations";
 import { CheckoutService } from "@/services/checkout";
 import { protectedPage } from "@/services/context";
+import { bookingLook } from "@/services/event-look";
+import { ReservationService } from "@/services/reservations";
 
 export const metadata = { title: "Booking tickets" };
 
@@ -32,17 +35,23 @@ export default async function BookingTickets({
       qr: ticket.code ? await ticketQr(ticket.code) : null,
     })),
   );
-  const care = tickets.length
-    ? await new PostPurchaseService(
-        new PostPurchaseRepository(db),
-        viewer,
-      ).booking(id)
-    : null;
+  const [care, event] = tickets.length
+    ? await Promise.all([
+        new PostPurchaseService(new PostPurchaseRepository(db), viewer).booking(
+          id,
+        ),
+        bookingLook(
+          new ReservationService(new ReservationRepository(db), viewer),
+          id,
+        ),
+      ])
+    : [null, null];
   return (
     <BookingTicketsView
       id={id}
       cards={cards}
       care={care}
+      event={event}
       demo={demoPaymentsEnabled()}
     />
   );

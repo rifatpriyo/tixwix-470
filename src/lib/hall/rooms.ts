@@ -1,15 +1,13 @@
 import * as THREE from "three";
+import { rowDepth } from "@/lib/arrangement";
 import type { Dims } from "./dims";
-import { floorAt } from "./dims";
 import { Kit, type Color } from "./kit";
 import {
-  curve,
   eyeHeight,
-  hasAisle,
-  rowDepth,
-  rowRadius,
+  floorAt,
   type Layout,
   type Point,
+  type Step,
 } from "./layout";
 
 /** The five rooms. Each is shapes in a Kit plus a list of what gives light. */
@@ -58,7 +56,8 @@ const spread = (count: number, reach: number) =>
     count === 1 ? 0 : -reach + (2 * reach * i) / (count - 1),
   );
 
-/** Curved steps under the rows, wall to wall. */
+/** Curved steps under the rows, wall to wall, and the balcony with its front.
+    `panel` is its colour and `trim` the line of light along it. */
 function tiers(
   kit: Kit,
   layout: Layout,
@@ -66,6 +65,8 @@ function tiers(
   tread: Color,
   riser: Color,
   finish: "carpet" | "matte",
+  panel: Color,
+  trim: Color,
 ) {
   const reach = dims.halfWidth;
   const slices = Math.max(12, Math.ceil(reach * 2.4));
@@ -73,6 +74,7 @@ function tiers(
     near: (x: number) => Point,
     far: (x: number) => Point,
     color: Color,
+    made: "carpet" | "matte" | "satin" | "glow" = finish,
   ) => {
     const points: number[] = [];
     for (let i = 0; i < slices; i++) {
@@ -88,59 +90,85 @@ function tiers(
       new THREE.Float32BufferAttribute((points.length / 3) * 2, 2),
     );
     shape.computeVertexNormals();
-    kit.add(finish, shape, color, { grain: 1.4 });
+    kit.add(made, shape, color, { grain: made === finish ? 1.4 : undefined });
   };
   const arc = (radius: number, y: number) => (x: number) =>
-    p(x, y, Math.sqrt(radius * radius - x * x) - curve);
-  const last = layout.heights.length - 1;
-  layout.heights.forEach((y, row) => {
-    const start = rowRadius(row) - 0.52;
-    const end = start + rowDepth;
-    if (row === 0) {
-      const front = dims.stage.front - (dims.room === "cinema" ? 1 : 0.2);
-      strip(arc(end, 0), (x) => p(x, 0, front), tread);
-    } else {
+    p(x, y, Math.sqrt(radius * radius - x * x) - layout.curve);
+  const line = (y: number, z: number) => (x: number) => p(x, y, z);
+  const { floor, balcony } = layout;
+  const rows = (
+    steps: Step[],
+    front: (x: number) => Point,
+    back: (x: number) => Point,
+  ) =>
+    steps.forEach(({ y, radius }, row) => {
+      const start = radius - 0.52;
       strip(
-        row === last ? (x) => p(x, y, dims.back) : arc(end, y),
-        arc(start, y),
+        row === steps.length - 1 ? back : arc(start + rowDepth, y),
+        row ? arc(start, y) : front,
         tread,
       );
-      strip(arc(start, y), arc(start, layout.heights[row - 1]), riser);
-    }
-    if (last === 0) strip((x) => p(x, 0, dims.back), arc(end, 0), tread);
-  });
+      if (row) strip(arc(start, y), arc(start, steps[row - 1].y), riser);
+    });
+  const top = floor.at(-1)!.y;
+  rows(
+    floor,
+    line(0, dims.stage.front - (dims.room === "cinema" ? 1 : 0.2)),
+    balcony ? arc(balcony.wall, top) : line(top, dims.back),
+  );
+  if (!balcony) return;
+  const { steps, front, wall, under, rail } = balcony;
+  const inner = front + 0.12;
+  rows(steps, arc(inner, steps[0].y), line(layout.top, dims.back));
+  // The wall and the ceiling behind the last row of the floor.
+  strip(arc(wall, under), arc(wall, top), riser, "matte");
+  strip(arc(front, under), arc(wall, under), riser, "matte");
+  // The front: a panel with a line of light below it, and a rounded top.
+  strip(arc(front, rail), arc(front, under), panel, "satin");
+  strip(arc(inner, rail), arc(front, rail), scaled(panel, 1.4), "satin");
+  strip(arc(inner, steps[0].y), arc(inner, rail), riser, "matte");
+  strip(
+    arc(front - 0.015, under + 0.1),
+    arc(front - 0.015, under + 0.055),
+    trim,
+    "glow",
+  );
 }
+/** Every step that somebody can stand on. */
+const stepsOf = ({ floor, balcony }: Layout) => [
+  floor,
+  ...(balcony ? [balcony.steps] : []),
+];
 /** Small lights on the risers, along the aisles. */
 function stepLights(kit: Kit, layout: Layout, color: Color) {
   const shine = new THREE.Color(color);
-  layout.heights.slice(1).forEach((y, index) => {
-    const row = index + 1;
-    const radius = rowRadius(row) - 0.53;
-    const edge = layout.halfWidth + 0.38;
-    const places = hasAisle(layout.columns) ? [-edge, 0, edge] : [-edge, edge];
-    for (const x of places) {
-      const angle = Math.asin(x / radius);
-      const z = Math.cos(angle) * radius - curve;
-      const width = x ? 0.42 : 0.6;
-      kit.box("glow", [width, 0.025, 0.02], [x, y - 0.05, z], color, {
-        turn: [0, angle, 0],
+  for (const steps of stepsOf(layout))
+    steps.slice(1).forEach(({ y, radius: middle, walks }, index) => {
+      const radius = middle - 0.53;
+      walks.forEach((at, place) => {
+        const angle = at / middle;
+        const x = Math.sin(angle) * radius;
+        const z = Math.cos(angle) * radius - layout.curve;
+        const width = place && place < walks.length - 1 ? 0.6 : 0.42;
+        kit.box("glow", [width, 0.025, 0.02], [x, y - 0.05, z], color, {
+          turn: [0, angle, 0],
+        });
+        const pool = new THREE.PlaneGeometry(width * 2.2, 0.8, 8, 4);
+        kit.add(
+          "wash",
+          pool,
+          (q) => {
+            const along = Math.max(0, 1 - (z - q.z) / 0.8);
+            const across = Math.max(0, 1 - Math.abs(q.x - x) / (width * 1.1));
+            return shine.clone().multiplyScalar(0.3 * along * along * across);
+          },
+          {
+            at: [x, steps[index].y + 0.015, z - 0.38],
+            turn: [-Math.PI / 2, 0, 0],
+          },
+        );
       });
-      const pool = new THREE.PlaneGeometry(width * 2.2, 0.8, 8, 4);
-      kit.add(
-        "wash",
-        pool,
-        (q) => {
-          const along = Math.max(0, 1 - (z - q.z) / 0.8);
-          const across = Math.max(0, 1 - Math.abs(q.x - x) / (width * 1.1));
-          return shine.clone().multiplyScalar(0.3 * along * along * across);
-        },
-        {
-          at: [x, layout.heights[row - 1] + 0.015, z - 0.38],
-          turn: [-Math.PI / 2, 0, 0],
-        },
-      );
-    }
-  });
+    });
 }
 type Side = "left" | "right" | "back" | "front";
 /** A wall seen from inside only, so a camera above or behind looks through. */
@@ -438,7 +466,16 @@ function concert(
 ): RoomLight {
   const { stage, halfWidth: hw, height, rig, screen } = dims;
   const size = Math.min(1, Math.max(0.55, hw / 8.5));
-  tiers(kit, layout, dims, "#2b3633", "#1b2422", "carpet");
+  tiers(
+    kit,
+    layout,
+    dims,
+    "#2b3633",
+    "#1b2422",
+    "carpet",
+    "#2a3532",
+    scaled(accent, 1.6),
+  );
   stepLights(kit, layout, "#ffcf8a");
   for (const side of ["left", "right", "back"] as const)
     wall(kit, dims, side, shaded("#26322f", height));
@@ -477,7 +514,7 @@ function concert(
     }
   }
   for (const x of spread(3, hw * 0.6)) {
-    const y = layout.heights.at(-1)!;
+    const y = layout.top;
     backlight(
       kit,
       dims,
@@ -738,7 +775,16 @@ function concert(
 
 function cinema(kit: Kit, layout: Layout, dims: Dims): RoomLight {
   const { halfWidth: hw, height, screen, front, back } = dims;
-  tiers(kit, layout, dims, "#3a2529", "#221518", "carpet");
+  tiers(
+    kit,
+    layout,
+    dims,
+    "#3a2529",
+    "#221518",
+    "carpet",
+    "#5a2430",
+    scaled("#ffb978", 1.35),
+  );
   stepLights(kit, layout, "#ffb46a");
   for (const side of ["left", "right", "back"] as const)
     wall(kit, dims, side, shaded("#231c22", height, 1, 0.6));
@@ -847,11 +893,7 @@ function cinema(kit: Kit, layout: Layout, dims: Dims): RoomLight {
       { layer: "overhead" },
     );
   }
-  const booth = p(
-    0,
-    Math.min(height - 0.6, layout.heights.at(-1)! + 2.7),
-    back - 0.05,
-  );
+  const booth = p(0, Math.min(height - 0.6, layout.top + 2.7), back - 0.05);
   kit.box("satin", [0.9, 0.45, 0.06], [0, booth.y, booth.z], "#08080a");
   kit.box(
     "glow",
@@ -889,7 +931,16 @@ function cinema(kit: Kit, layout: Layout, dims: Dims): RoomLight {
 
 function comedy(kit: Kit, layout: Layout, dims: Dims): RoomLight {
   const { stage, halfWidth: hw, height, screen, rig, back } = dims;
-  tiers(kit, layout, dims, "#3a2c25", "#241b17", "carpet");
+  tiers(
+    kit,
+    layout,
+    dims,
+    "#3a2c25",
+    "#241b17",
+    "carpet",
+    "#5b3a26",
+    scaled("#ff9b45", 1.3),
+  );
   stepLights(kit, layout, "#ffb15c");
   wall(kit, dims, "front", shaded("#d8c8bd", height, 1, 0.6), "brick");
   for (const side of ["left", "right", "back"] as const)
@@ -1073,13 +1124,15 @@ function sports(
     "#6b7472",
     "#515a59",
     "matte",
+    "#5f6b68",
+    scaled(accent, 1.4),
   );
   stepLights(kit, layout, "#fff0cf");
   const far = stage.back;
   const [wide, deep] = [stage.half * 2, stage.front - far];
   // Ground around the pitch.
-  kit.add("carpet", new THREE.PlaneGeometry(90, 90), "#1e2f28", {
-    at: [0, -0.03, -20],
+  kit.add("carpet", new THREE.PlaneGeometry(150, 150), "#1e2f28", {
+    at: [0, -0.03, 10],
     turn: [-Math.PI / 2, 0, 0],
     grain: 0.5,
   });
@@ -1088,38 +1141,46 @@ function sports(
     turn: [-Math.PI / 2, 0, 0],
   });
   // The stand's sides and back.
-  const top = layout.heights.at(-1)!;
-  for (const side of [-1, 1]) {
-    layout.heights.forEach((y, row) => {
-      const z = 4.5 + row * rowDepth;
-      const end = row === layout.heights.length - 1 ? back : z + rowDepth;
-      kit.box(
-        "matte",
-        [0.16, y + 0.12, end - z],
-        [side * (hw + 0.08), (y + 0.12) / 2, (z + end) / 2],
-        "#59625f",
-      );
-    });
-    kit.tube(
-      "metal",
-      [side * (hw + 0.08), 1, 4.5],
-      [side * (hw + 0.08), top + 1, back - 0.6],
-      0.028,
-      "#a7b3b0",
-      7,
-    );
-    layout.heights.forEach((y, row) => {
-      if (row % 2 === 0)
-        kit.tube(
-          "metal",
-          [side * (hw + 0.08), y, 4.6 + row * rowDepth],
-          [side * (hw + 0.08), y + 0.98, 4.6 + row * rowDepth],
-          0.02,
-          "#a7b3b0",
-          6,
+  const { top, balcony, curve } = layout;
+  for (const side of [-1, 1])
+    for (const steps of stepsOf(layout)) {
+      const upper = steps !== layout.floor;
+      const ends = (radius: number) => radius - 0.5 - curve;
+      const last = upper || !balcony ? back : balcony.wall - curve;
+      steps.forEach(({ y, radius }, row) => {
+        const z = upper && !row ? balcony!.front - curve : ends(radius);
+        const end = steps[row + 1] ? ends(steps[row + 1].radius) : last;
+        const tall = upper && !row ? balcony!.rail - 0.12 : y;
+        const low = upper && !row ? balcony!.under : 0;
+        kit.box(
+          "matte",
+          [0.16, tall + 0.12 - low, end - z],
+          [side * (hw + 0.08), (tall + 0.12 + low) / 2, (z + end) / 2],
+          "#59625f",
         );
-    });
-  }
+      });
+      const from = ends(steps[0].radius);
+      kit.tube(
+        "metal",
+        [side * (hw + 0.08), steps[0].y + 1, from],
+        [side * (hw + 0.08), steps.at(-1)!.y + 1, last - 0.6],
+        0.028,
+        "#a7b3b0",
+        7,
+      );
+      steps.forEach(({ y, radius }, row) => {
+        const z = ends(radius) + 0.1;
+        if (row % 2 === 0)
+          kit.tube(
+            "metal",
+            [side * (hw + 0.08), y, z],
+            [side * (hw + 0.08), y + 0.98, z],
+            0.02,
+            "#a7b3b0",
+            6,
+          );
+      });
+    }
   kit.box(
     "matte",
     [hw * 2 + 0.32, top + 1.05, 0.16],
@@ -1285,7 +1346,16 @@ function sports(
 
 function auditorium(kit: Kit, layout: Layout, dims: Dims): RoomLight {
   const { stage, halfWidth: hw, height, screen, back, rig } = dims;
-  tiers(kit, layout, dims, "#3a4348", "#242b2f", "carpet");
+  tiers(
+    kit,
+    layout,
+    dims,
+    "#3a4348",
+    "#242b2f",
+    "carpet",
+    "#6d4c36",
+    scaled("#ffd9a0", 1.1),
+  );
   stepLights(kit, layout, "#ffe0ae");
   for (const side of ["left", "right", "back"] as const)
     wall(kit, dims, side, shaded("#4a3c30", height, 1, 0.55));
@@ -1484,19 +1554,19 @@ export function furnish(kit: Kit, layout: Layout, dims: Dims, accent: string) {
       return auditorium(kit, layout, dims);
   }
 }
-/** Row letters stand at the ends of every row, and in the aisle. */
-export function rowSigns(layout: Layout, letters: string[]) {
-  return letters.flatMap((text, row) => {
-    const radius = rowRadius(row);
-    const edge = layout.halfWidth + 0.32;
-    return (hasAisle(layout.columns) ? [-edge, 0, edge] : [-edge, edge]).map(
-      (x) => ({
-        text,
-        x,
-        y: layout.heights[row] + eyeHeight * 0.42,
-        z: Math.sqrt(radius * radius - x * x) - curve,
-        size: 0.42,
-      }),
-    );
-  });
+/** Row letters stand at the ends of every row, and in its aisles. */
+export function rowSigns(layout: Layout) {
+  return stepsOf(layout).flatMap((steps) =>
+    steps.flatMap(({ letter, radius, y, walks }) =>
+      letter === null
+        ? []
+        : walks.map((at) => ({
+            text: letter,
+            x: Math.sin(at / radius) * radius,
+            y: y + eyeHeight * 0.42,
+            z: Math.cos(at / radius) * radius - layout.curve,
+            size: 0.42,
+          })),
+    ),
+  );
 }

@@ -2,9 +2,15 @@ import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
 import { pageContext } from "@/services/context";
 import { supabaseConfigured } from "@/lib/config";
+import { returnPath } from "@/lib/return-path";
 export const metadata = { title: "Create account" };
-export default async function Register() {
-  if (await pageContext()) redirect("/dashboard");
+export default async function Register({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const back = returnPath((await searchParams).next);
+  if (await pageContext()) redirect(back ?? "/dashboard");
   return (
     <div className="page grid gap-10 md:grid-cols-2 md:items-start">
       <div className="max-w-md pt-3">
@@ -27,7 +33,11 @@ export default async function Register() {
       </div>
       <section className="panel w-full max-w-lg">
         <h2 className="mb-6 text-2xl">Create your account</h2>
-        <AuthForm mode="register" configured={supabaseConfigured()} />
+        <AuthForm
+          mode="register"
+          configured={supabaseConfigured()}
+          next={back}
+        />
       </section>
     </div>
   );

@@ -172,6 +172,11 @@ export const posterUrl = (
   event: Pick<EventDetail, "id" | "version">,
   width: (typeof posterWidths)[number],
 ) => `/api/event-posters/${event.id}?v=${event.version}&w=${width}`;
+/** Enough of an event to show its poster and colour, and to link to it. */
+export type EventLook = Pick<
+  EventDetail,
+  "id" | "slug" | "category" | "poster" | "version"
+>;
 export type CatalogueFilters = z.infer<typeof catalogueSchema>;
 export const dhakaInput = (value?: string | null) =>
   value

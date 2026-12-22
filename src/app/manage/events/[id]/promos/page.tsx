@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { EventFrame } from "@/components/event-frame";
 import { PromoManager } from "@/components/promo-manager";
 import { idSchema } from "@/lib/checkout";
 import { AppError } from "@/lib/errors";
@@ -19,31 +19,33 @@ export default async function EventPromos({
   const admin = viewer.roles.includes("admin");
   if (!admin && !viewer.roles.includes("host"))
     redirect("/dashboard?notice=access");
-  const parsed = idSchema.safeParse((await params).id);
-  if (!parsed.success) notFound();
-  const id = parsed.data;
-  const service = new CheckoutService(new CheckoutRepository(db), viewer);
-  const campaigns = await service.campaigns(id).catch((error: unknown) => {
-    if (error instanceof AppError && [403, 404].includes(error.status))
-      notFound();
-    throw error;
-  });
-  const event = await new EventRepository(db).find(id);
+  const { data: id } = idSchema.safeParse((await params).id);
+  if (!id) notFound();
+  const [campaigns, event] = await Promise.all([
+    new CheckoutService(new CheckoutRepository(db), viewer)
+      .campaigns(id)
+      .catch((error: unknown) => {
+        if (error instanceof AppError && [403, 404].includes(error.status))
+          notFound();
+        throw error;
+      }),
+    new EventRepository(db).find(id),
+  ]);
   if (!event) notFound();
-
+  const prices = event.tickets.map(({ price_minor }) => price_minor ?? 0);
   return (
-    <div className="page">
-      <Link
-        className="text-link"
-        href={`/${admin ? "admin" : "host"}/events/${id}`}
-      >
-        Back to event
-      </Link>
-      <h1 className="page-title mt-4">Promo campaigns</h1>
-      <p className="mt-3 text-lg font-medium">
-        {event.title || "Untitled event"}
-      </p>
-      <PromoManager eventId={id} campaigns={campaigns} />
-    </div>
+    <EventFrame
+      event={event}
+      current="promos"
+      admin={admin && event.host_id !== viewer.id}
+    >
+      <PromoManager
+        eventId={id}
+        campaigns={campaigns}
+        price={Math.max(0, ...prices) || null}
+        // eslint-disable-next-line react-hooks/purity -- rendered once, on the server.
+        now={Date.now()}
+      />
+    </EventFrame>
   );
 }

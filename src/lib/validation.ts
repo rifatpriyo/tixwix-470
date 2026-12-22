@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** Where to go after signing in. lib/return-path.ts decides whether to, so a bad
+    value here never stops anyone from signing in. */
+const next = z.string().optional().catch(undefined);
 const email = z.string().trim().max(254).email("Enter a valid email address.");
 export const registerSchema = z
   .object({
@@ -13,12 +16,14 @@ export const registerSchema = z
       .string()
       .min(8, "Use at least 8 characters.")
       .max(128, "Use no more than 128 characters."),
+    next,
   })
   .strict();
 export const loginSchema = z
   .object({
     email,
     password: z.string().min(1, "Enter your password.").max(128),
+    next,
   })
   .strict();
 export const applicationSchema = z

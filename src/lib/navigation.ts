@@ -56,3 +56,27 @@ export function accountGroups(roles: Role[]): NavGroup[] {
     });
   return groups;
 }
+
+/** The same places for the workspace menu. "Create event" is left out because
+    it is something to do, not a place, and its button is on the host dashboard. */
+export const workspaceGroups = (roles: Role[]) =>
+  accountGroups(roles).map((group) => ({
+    ...group,
+    links: group.links.filter(({ href }) => href !== "/host/events/new"),
+  }));
+
+/** The link a page belongs to: `/host/events/1` is part of `/host`. */
+export function currentHref(path: string, groups: NavGroup[]) {
+  const hrefs = groups.flatMap(({ links }) => links.map(({ href }) => href));
+  // Promo campaigns have one address for the host and the administrators.
+  const place = path.startsWith("/manage/")
+    ? hrefs.includes("/admin/events")
+      ? "/admin/events"
+      : "/host"
+    : path;
+  return (
+    hrefs
+      .filter((href) => place === href || place.startsWith(`${href}/`))
+      .sort((a, b) => b.length - a.length)[0] ?? null
+  );
+}

@@ -1,4 +1,5 @@
-// Photographs the 3D hall and measures it: five rooms, three sizes, four views.
+// Photographs the 3D hall and measures it: five rooms, four sizes, four views.
+// The largest has 600 seats in four sections, one of them a balcony.
 //   npm run dev            (in another terminal)
 //   npm run lab:hall       (everything)   or   npm run lab:hall -- cinema
 // It asks for the computer's own graphics card and names what it got, because
@@ -13,8 +14,16 @@ const out = ".qa/hall";
 const rooms = ["concert", "cinema", "comedy", "sports", "auditorium"].filter(
   (room) => process.argv.length < 3 || process.argv.slice(2).includes(room),
 );
-const sizes = ["small", "medium", "large"];
-const views = ["overview", "stage", "top", "seat"];
+const sizes = ["small", "medium", "large", "full"];
+/** Name, and the camera it asks the hall for. */
+const views = [["overview"], ["stage"], ["top"], ["seat", "C2"]];
+/** The largest hall also shows its balcony, from above and from its last row. */
+const grand = [
+  ["overview"],
+  ["section", "Balcony"],
+  ["top"],
+  ["seat", "Balcony E16"],
+];
 const box = { width: 1086, height: 600 };
 const gap = 6;
 mkdirSync(out, { recursive: true });
@@ -52,15 +61,13 @@ async function photograph(room) {
     const { context, page } = await visit(room, size, false);
     await page.evaluate(() => window.hall.hold("medium"));
     for (const lights of [true, false])
-      for (const view of views) {
+      for (const view of size === "full" ? grand : views) {
         await page.evaluate(
-          ([view, lights]) => {
+          ([[kind, name], lights]) => {
             const { hall } = window;
             hall.setHouse(lights);
             hall.show(
-              view === "seat"
-                ? { kind: "seat", id: hall.idOf("C2") }
-                : { kind: view },
+              kind === "seat" ? { kind, id: hall.idOf(name) } : { kind, name },
             );
           },
           [view, lights],
@@ -74,7 +81,7 @@ async function photograph(room) {
   await sharp({
     create: {
       width: 4 * (w + gap) - gap,
-      height: 6 * (h + gap) - gap,
+      height: 2 * sizes.length * (h + gap) - gap,
       channels: 3,
       background: "#888",
     },
@@ -143,13 +150,13 @@ async function measure(room, size) {
 try {
   await Promise.all(rooms.map(photograph));
   console.log(
-    `Contact sheets: ${out}. Rows: 4×6, 8×12, 20×24, each lit, dimmed.`,
+    `Contact sheets: ${out}. Rows: 4×6, 8×12, 20×24, 600 with a balcony, each lit, dimmed.`,
   );
   // One at a time, or they would slow each other down.
   const rows = [];
   let card;
   for (const room of rooms)
-    for (const size of ["medium", "large"]) {
+    for (const size of ["medium", "full"]) {
       const result = await measure(room, size);
       card = result.card;
       for (const [

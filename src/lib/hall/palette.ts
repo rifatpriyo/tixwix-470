@@ -14,6 +14,15 @@ export const accents: Record<RoomKind, string> = {
 };
 /** Seat cloth, one colour for each price category in turn. None is close to the
     green of a chosen seat. */
-const cloth = ["#a33a46", "#4468ad", "#b98536", "#7b57b3", "#b05a89"];
+const cloth = [
+  "#a33a46",
+  "#4468ad",
+  "#b98536",
+  "#7b57b3",
+  "#b05a89",
+  "#c9c3b1",
+  "#5f7a2c",
+  "#7a4a2b",
+];
 export const clothFor = (categories: string[]) =>
   new Map(categories.map((id, index) => [id, cloth[index % cloth.length]]));

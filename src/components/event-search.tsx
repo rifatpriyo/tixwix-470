@@ -57,7 +57,7 @@ export function EventSearch() {
         aria-keyshortcuts="Control+K /"
         className={cn(
           buttonVariants({ variant: "ghost" }),
-          "w-11 px-0 text-muted-foreground has-[>svg]:px-0 md:w-52 md:justify-start md:border md:border-input md:bg-field md:font-normal md:has-[>svg]:px-3",
+          "w-11 px-0 text-muted-foreground has-[>svg]:px-0 md:w-36 md:justify-start lg:w-52 md:border md:border-input md:bg-field md:font-normal md:has-[>svg]:px-3",
         )}
       >
         <MagnifyingGlassIcon aria-hidden className="size-5 md:size-4" />

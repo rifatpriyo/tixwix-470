@@ -22,7 +22,7 @@ export function PosterFallback({
       data-theme="dark"
       data-category={category}
       className={cn(
-        "flex size-full items-end bg-secondary p-[8%] text-event",
+        "@container flex size-full items-end bg-secondary p-[8%] text-event",
         className,
       )}
       style={{
@@ -31,7 +31,8 @@ export function PosterFallback({
       }}
     >
       {category && category !== "other" && (
-        <span className="font-display text-xl font-bold capitalize">
+        // A thumbnail has no room for the word.
+        <span className="hidden font-display text-xl font-bold capitalize @[5rem]:inline">
           {category}
         </span>
       )}
@@ -48,6 +49,7 @@ export function EventPoster({
   morph = false,
   fit = "cover",
   alt = "",
+  src,
   className,
 }: {
   event: Poster;
@@ -57,6 +59,8 @@ export function EventPoster({
   /** "contain" shows the whole poster, whatever its shape. */
   fit?: "cover" | "contain";
   alt?: string;
+  /** A picture that the site does not have yet, as the editor shows it. */
+  src?: string | null;
   className?: string;
 }) {
   const picture = (
@@ -66,7 +70,9 @@ export function EventPoster({
         className,
       )}
     >
-      {event.poster ? (
+      {src ? (
+        <img src={src} alt={alt} className="relative size-full object-cover" />
+      ) : event.poster ? (
         <>
           {fit === "contain" && (
             <img

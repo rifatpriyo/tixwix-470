@@ -3,14 +3,16 @@ import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
 import { pageContext } from "@/services/context";
 import { supabaseConfigured } from "@/lib/config";
+import { returnPath } from "@/lib/return-path";
 export const metadata = { title: "Sign in" };
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
-  if (await pageContext()) redirect("/dashboard");
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
+  const back = returnPath(next);
+  if (await pageContext()) redirect(back ?? "/dashboard");
   return (
     <div className="page grid gap-10 md:grid-cols-2">
       <div className="max-w-md pt-3">
@@ -21,8 +23,9 @@ export default async function Login({
           Your experiences.
         </h1>
         <p className="mt-5 text-muted-foreground">
-          Sign in to manage your account, follow your host application, or
-          review organizer submissions.
+          {back
+            ? "Sign in and you go straight back to where you were."
+            : "Sign in to manage your account, follow your host application, or review organizer submissions."}
         </p>
       </div>
       <section className="panel w-full max-w-lg">
@@ -34,7 +37,7 @@ export default async function Login({
               : "This confirmation link is invalid or has expired. If you have already confirmed your email, sign in. Otherwise, ask the project administrator for a new confirmation link."}
           </Notice>
         )}
-        <AuthForm mode="login" configured={supabaseConfigured()} />
+        <AuthForm mode="login" configured={supabaseConfigured()} next={back} />
       </section>
     </div>
   );

@@ -1,60 +1,204 @@
 import Link from "next/link";
-import { AccountMenuStates, ErrorState } from "./gallery";
+import {
+  AccountMenuStates,
+  DoorResultStates,
+  ErrorState,
+  WorkspaceErrorState,
+} from "./gallery";
 import { HallStand } from "./hall-stand";
+import { LabCheckout } from "./lab-checkout";
 import {
   labApplication,
-  labBooking,
+  labApplications,
+  labBookings,
   labCare,
   labCatalogue,
+  labCheckouts,
   labClosed,
   labEvent,
+  labDoor,
+  labDraft,
   labEvents,
+  labGrand,
   labHall,
-  labManaged,
+  labSections,
+  labHistory,
+  labLayout,
+  labPlans,
+  labHost,
+  labHostGroups,
   labManySessions,
+  labMyBookings,
   labNotices,
   labOperations,
+  labPayments,
   labPromos,
+  labQueue,
+  labReviewQueues,
   labReviews,
   labSeated,
   labSlug,
+  labTicketPages,
   labTickets,
   labWaitlist,
   labWhitePoster,
+  type LabCheckout as CheckoutState,
+  type LabTickets,
 } from "./fixtures";
 import NotFound from "@/app/not-found";
 import UnavailableEvent from "@/app/events/[slug]/not-found";
-import { ApplicationForm } from "@/components/application-form";
-import {
-  ApplicationInfo,
-  ReviewHistory,
-  Status,
-} from "@/components/application-info";
 import { AuthForm } from "@/components/auth-form";
-import { CheckInPanel } from "@/components/check-in-panel";
-import { CheckoutPanel } from "@/components/checkout-panel";
 import { EventEditor } from "@/components/event-editor";
-import { EventHistory, EventInfo } from "@/components/event-info";
+import { EventFrame } from "@/components/event-frame";
+import { EventHistory } from "@/components/event-history";
+import { CheckInView } from "@/components/screens/check-in-view";
+import { AdminApplicationView } from "@/components/screens/admin-application-view";
+import { AdminApplicationsView } from "@/components/screens/admin-applications-view";
+import { AdminEventView } from "@/components/screens/admin-event-view";
+import { AdminEventsView } from "@/components/screens/admin-events-view";
+import { PaymentsView } from "@/components/screens/payments-view";
+import { RefundReviewView } from "@/components/screens/refund-review-view";
+import { PageHeader } from "@/components/page-header";
+import { Notice } from "@/components/ui/notice";
+import WorkspaceLoading from "@/components/workspace-loading";
+import WorkspaceMissing from "@/components/workspace-missing";
+import { WorkspaceFrame } from "@/components/workspace-frame";
+import { WorkspaceNav } from "@/components/workspace-nav";
+import { HostApplicationView } from "@/components/screens/host-application-view";
+import { HostView } from "@/components/screens/host-view";
+import { InboxView } from "@/components/screens/inbox-view";
 import { EventView } from "@/components/screens/event-view";
 import { EventOperations } from "@/components/event-operations";
-import { EventReviewForm } from "@/components/event-review-form";
-import { ManagedEvents } from "@/components/managed-events";
-import { NotificationCard } from "@/components/notification-card";
 import PageLoading from "@/components/page-loading";
 import { PromoManager } from "@/components/promo-manager";
-import { ReviewForm } from "@/components/review-form";
 import { BookingTicketsView } from "@/components/screens/booking-tickets-view";
 import { DashboardView } from "@/components/screens/dashboard-view";
 import { ExploreView } from "@/components/screens/explore-view";
 import { HomeView } from "@/components/screens/home-view";
+import { MyTicketsView } from "@/components/screens/my-tickets-view";
+import { WaitlistView } from "@/components/screens/waitlist-view";
+import { BasicSeating } from "@/components/seating-basic";
 import { SeatingEditor } from "@/components/seating-editor";
-import { WaitlistCard } from "@/components/waitlist";
 import { catalogueSchema, posterUrl, type EventDetail } from "@/lib/events";
+import type { Role } from "@/lib/domain";
 import type { RoomKind } from "@/lib/hall/layout";
+import { workspaceGroups } from "@/lib/navigation";
+import { splitBookings } from "@/lib/my-tickets";
+import { section, type PlannedSection } from "@/lib/seating";
 import { ticketQr } from "@/lib/ticket-document";
 
 type Params = Record<string, string | undefined>;
 type Screen = { title: string; render: (params: Params) => React.ReactNode };
+
+/** A workspace page with its menu, as someone with these roles sees it. */
+const work = (
+  at: string,
+  children: React.ReactNode,
+  roles: Role[] = ["customer", "host"],
+) => (
+  <WorkspaceFrame
+    nav={<WorkspaceNav groups={workspaceGroups(roles)} at={at} />}
+  >
+    {children}
+  </WorkspaceFrame>
+);
+const person = (...roles: Role[]) => ({
+  id: labApplication.applicant_id,
+  email: "nadia@example.com",
+  roles,
+});
+const profile = {
+  display_name: "Nadia",
+  created_at: labApplication.created_at,
+};
+/** The editor under its event's title, with the seating editor inside. */
+const oneSection = [section("Main", 8, 12)];
+const editor = (
+  event: EventDetail,
+  sections: PlannedSection[],
+  {
+    feedback,
+    booked,
+    basic,
+  }: { feedback?: string; booked?: boolean; basic?: boolean } = {},
+) => {
+  const saved = labLayout(event, sections, booked);
+  const [first] = saved.categories;
+  return work(
+    `/host/events/${event.id}`,
+    <EventFrame event={event} current="details">
+      {feedback && (
+        <Notice tone="warning" className="mb-8">
+          <h2 className="text-base">Changes requested</h2>
+          <p>{feedback}</p>
+        </Notice>
+      )}
+      <EventEditor
+        event={event}
+        owner="lab"
+        seats={!basic && first?.kind === "numbered" ? first.capacity : null}
+      >
+        {basic ? (
+          <BasicSeating
+            event={event}
+            current={
+              sections.length
+                ? { category: first.id, layout: { rows: 8, columns: 12 } }
+                : null
+            }
+          />
+        ) : (
+          <SeatingEditor event={event} saved={saved} owner="lab" />
+        )}
+      </EventEditor>
+      <div className="mt-14 max-w-2xl">
+        <EventHistory
+          reviews={labHistory(event.status)}
+          hostId={event.host_id}
+        />
+      </div>
+    </EventFrame>,
+  );
+};
+
+/** Another page of the same event. */
+const hosted = (current: "promos" | "operations", children: React.ReactNode) =>
+  work(
+    `/host/events/${labEvents()[0].id}/${current}`,
+    <EventFrame event={labEvents()[0]} current={current}>
+      {children}
+    </EventFrame>,
+  );
+const admin = (at: string, children: React.ReactNode) =>
+  work(at, children, ["customer", "admin"]);
+/** One from the queue, or a live one that is not in it any more. */
+function adminEvent(
+  index: number,
+  status: EventDetail["status"],
+  given?: EventDetail,
+  sections: PlannedSection[] = [],
+) {
+  const { events, total } = labQueue();
+  const event =
+    given ??
+    (status === "published"
+      ? { ...labEvents()[index], status }
+      : events[index]);
+  return admin(
+    `/admin/events/${event.id}`,
+    <AdminEventView
+      event={event}
+      numbered={
+        labSeated().includes(event.id) ? (event.tickets[0]?.id ?? null) : null
+      }
+      hall={sections.length ? labLayout(event, sections) : null}
+      reviews={labHistory(status)}
+      queue={events}
+      total={total}
+      now={Date.now()}
+    />,
+  );
+}
 
 function Page({
   title,
@@ -86,6 +230,10 @@ const event = (
     />
   );
 };
+/** The same page for a hall with sections and a balcony. */
+const grand = (kind: Parameters<typeof labGrand>[0]) => (
+  <EventView event={labGrand(kind)} seated now={Date.now()} />
+);
 const home = (events: EventDetail[], failed = false) => (
   <HomeView events={events} seated={labSeated()} fullSearch failed={failed} />
 );
@@ -107,26 +255,33 @@ const explore = (params: Params, full = true) => {
     />
   );
 };
-const hallSizes = { small: [4, 6], medium: [8, 12], large: [20, 24] } as const;
-/** `?size=small|medium|large` and `?view=overview|stage|top|seat`. */
+const hallSizes = {
+  small: () => ({ ...labHall(4, 6), sections: undefined }),
+  medium: () => ({ ...labHall(8, 12), sections: undefined }),
+  large: () => ({ ...labHall(20, 24), sections: undefined }),
+  theatre: () => labSections("theatre"),
+  full: () => labSections("full"),
+};
+/** `?size=small|medium|large|theatre|full` and `?view=overview|stage|top|seat`,
+    or the name of a section. */
 const hall =
   (room: RoomKind, title: string, event: number) =>
   ({ size = "medium", view = "overview" }: Params) => {
-    const [rows, columns] =
-      hallSizes[size as keyof typeof hallSizes] ?? hallSizes.medium;
-    const { seats, categories } = labHall(rows, columns);
+    const { seats, sections, categories } = (
+      hallSizes[size as keyof typeof hallSizes] ?? hallSizes.medium
+    )();
     const id = seats[Math.floor(seats.length * 0.6)].id;
     return (
       <Page title={title}>
         <nav aria-label="Hall size" className="mb-4 flex gap-5">
-          {Object.entries(hallSizes).map(([name, [r, c]]) => (
+          {Object.keys(hallSizes).map((name) => (
             <Link
               key={name}
               href={`/lab/hall-${room}?size=${name}&view=${view}`}
-              aria-current={r === rows ? "true" : undefined}
+              aria-current={name === size ? "true" : undefined}
               className="text-link inline-flex min-h-11 items-center aria-[current]:font-semibold"
             >
-              {r}×{c}
+              {name[0].toUpperCase() + name.slice(1)}
             </Link>
           ))}
         </nav>
@@ -134,20 +289,23 @@ const hall =
           key={`${size} ${view}`}
           room={room}
           seats={seats}
+          sections={sections}
           categories={categories}
           poster={posterUrl(labEvents()[event], 960)}
           start={
             view === "seat"
               ? { kind: "seat", id }
-              : { kind: view as "overview" | "stage" | "top" }
+              : sections?.some(({ name }) => name === view)
+                ? { kind: "section", name: view }
+                : { kind: view as "overview" | "stage" | "top" }
           }
         />
       </Page>
     );
   };
-async function Tickets() {
+async function Tickets({ kind }: { kind: LabTickets }) {
   const cards = await Promise.all(
-    labTickets().map(async (ticket) => ({
+    labTickets(kind).map(async (ticket) => ({
       ticket,
       qr: ticket.code ? await ticketQr(ticket.code) : null,
     })),
@@ -156,19 +314,12 @@ async function Tickets() {
     <BookingTicketsView
       id={cards[0].ticket.booking_id}
       cards={cards}
-      care={labCare()}
+      care={labCare(kind)}
+      event={labEvents()[0]}
       demo
     />
   );
 }
-const managed = {
-  list: async () => {
-    const events = labManaged().map(({ event }) => event);
-    return { events, total: events.length, page: 1, pageSize: 20 };
-  },
-  history: async (id: string) =>
-    labManaged().find(({ event }) => event.id === id)?.reviews ?? [],
-};
 const editable = (status: EventDetail["status"]) => ({
   ...labEvents()[0],
   status,
@@ -226,6 +377,14 @@ export const screens: Record<string, Screen> = {
     title: "Event, 8×12 seats",
     render: ({ slug }) => event(labSlug.large, slug),
   },
+  "event-theatre": {
+    title: "Event, 400 seats, stalls and a balcony",
+    render: () => grand("theatre"),
+  },
+  "event-full": {
+    title: "Event, 600 seats in four sections",
+    render: () => grand("full"),
+  },
   "event-small": {
     title: "Event, 4×6 seats, Bangla",
     render: () => event(labSlug.small),
@@ -233,6 +392,10 @@ export const screens: Record<string, Screen> = {
   "event-sold-out": {
     title: "Event, sold out",
     render: () => event(labSlug.soldOut),
+  },
+  "event-seat-lost": {
+    title: "Event, somebody took a chosen seat",
+    render: () => event(labSlug.large),
   },
   "event-general": {
     title: "Event, general admission",
@@ -276,57 +439,138 @@ export const screens: Record<string, Screen> = {
     ]),
   ),
   ...Object.fromEntries(
-    (["pending", "failed", "expired", "review", "confirmed"] as const).map(
-      (state): [string, Screen] => [
+    (Object.entries(labCheckouts) as [CheckoutState, string][]).map(
+      ([state, title]): [string, Screen] => [
         `checkout-${state}`,
         {
-          title: `Checkout, ${state}`,
+          title: `Checkout, ${title}`,
           render: () => (
             <div className="page">
-              <CheckoutPanel booking={labBooking(state)} demo />
+              <LabCheckout
+                bookings={labBookings()}
+                first={state}
+                event={labEvents()[0]}
+              />
             </div>
           ),
         },
       ],
     ),
   ),
-  tickets: {
-    title: "Tickets and refunds",
-    render: () => <Tickets />,
+  ...Object.fromEntries(
+    (Object.entries(labTicketPages) as [LabTickets, string][]).map(
+      ([kind, title]): [string, Screen] => [
+        `tickets-${kind}`,
+        { title: `Tickets, ${title}`, render: () => <Tickets kind={kind} /> },
+      ],
+    ),
+  ),
+  "my-tickets": {
+    title: "My tickets",
+    render: () => {
+      const now = Date.now();
+      return work(
+        "/dashboard/tickets",
+        <MyTicketsView
+          {...splitBookings(labMyBookings(), now)}
+          look={labEvents()[0]}
+          now={now}
+          page={1}
+          pages={2}
+        />,
+      );
+    },
+  },
+  "my-tickets-empty": {
+    title: "My tickets, none yet",
+    render: () =>
+      work(
+        "/dashboard/tickets",
+        <MyTicketsView
+          upcoming={[]}
+          past={[]}
+          look={null}
+          now={Date.now()}
+          page={1}
+          pages={0}
+        />,
+        ["customer"],
+      ),
+  },
+  waitlist: {
+    title: "My waitlist, every state",
+    render: () =>
+      work("/dashboard/waitlist", <WaitlistView entries={labWaitlist()} />),
+  },
+  "waitlist-empty": {
+    title: "My waitlist, empty",
+    render: () =>
+      work("/dashboard/waitlist", <WaitlistView entries={[]} />, ["customer"]),
   },
   account: {
-    title: "Account",
-    render: () => (
-      <DashboardView
-        viewer={{
-          id: labApplication.applicant_id,
-          email: "nadia@example.com",
-          roles: ["customer", "admin"],
-        }}
-        profile={{
-          display_name: "Nadia",
-          created_at: labApplication.created_at,
-        }}
-        latest={labApplication}
-        denied
-      />
-    ),
+    title: "Account, with something to answer",
+    render: () => {
+      const [offer] = labWaitlist();
+      return work(
+        "/dashboard",
+        <DashboardView
+          viewer={person("customer", "host", "admin")}
+          profile={profile}
+          latest={{ ...labApplication, status: "approved" }}
+          home={{
+            next: { booking: labMyBookings()[0], look: labEvents()[0] },
+            offers: [offer],
+            unread: labNotices().filter(({ read_at }) => !read_at),
+          }}
+          now={Date.now()}
+          denied={false}
+        />,
+        ["customer", "host", "admin"],
+      );
+    },
+  },
+  "account-new": {
+    title: "Account, just registered",
+    render: () =>
+      work(
+        "/dashboard",
+        <DashboardView
+          viewer={person("customer")}
+          profile={profile}
+          home={{ next: null, offers: [], unread: [] }}
+          now={Date.now()}
+          denied
+        />,
+        ["customer"],
+      ),
+  },
+  "account-partly": {
+    title: "Account, parts that could not be read",
+    render: () =>
+      work(
+        "/dashboard",
+        <DashboardView
+          viewer={person("customer")}
+          profile={profile}
+          latest={labApplication}
+          home={{}}
+          now={Date.now()}
+          denied={false}
+        />,
+        ["customer"],
+      ),
   },
   inbox: {
-    title: "Notifications and waitlist",
-    render: () => (
-      <Page title="Notifications">
-        <div className="grid gap-4">
-          {labNotices().map((notice) => (
-            <NotificationCard key={notice.id} notice={notice} />
-          ))}
-          <h2 className="mt-6 text-3xl">My waitlist</h2>
-          {labWaitlist().map((entry) => (
-            <WaitlistCard key={entry.id} entry={entry} />
-          ))}
-        </div>
-      </Page>
-    ),
+    title: "Notifications",
+    render: () =>
+      work("/dashboard/notifications", <InboxView notices={labNotices()} />),
+  },
+  "inbox-empty": {
+    title: "Notifications, none yet",
+    render: () =>
+      work("/dashboard/notifications", <InboxView notices={[]} />, [
+        "customer",
+      ]),
   },
   "sign-in": {
     title: "Sign in and register",
@@ -341,106 +585,326 @@ export const screens: Record<string, Screen> = {
       </div>
     ),
   },
-  "host-application": {
-    title: "Host application",
-    render: () => (
-      <Page title="Become a host">
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <section className="panel" aria-label="Application form">
-            <ApplicationForm
-              previous={labApplication}
-              email={labApplication.contact_email}
-            />
-          </section>
-          <section className="panel space-y-6" aria-label="Application review">
-            <div className="flex flex-wrap gap-2">
-              <Status status="pending" />
-              <Status status="approved" />
-              <Status status="rejected" />
-            </div>
-            <ApplicationInfo application={labApplication} />
-            <ReviewHistory
-              reviews={labReviews}
-              applications={[labApplication]}
-              showReviewer
-            />
-            <ReviewForm id={labApplication.id} />
-          </section>
-        </div>
-      </Page>
-    ),
-  },
+  ...Object.fromEntries(
+    (
+      [
+        ["host-application", "new", null],
+        ["host-application-pending", "in review", "pending"],
+        ["host-application-rejected", "sent back", "rejected"],
+        ["host-application-approved", "approved", "approved"],
+      ] as const
+    ).map(([name, title, status]): [string, Screen] => [
+      name,
+      {
+        title: `Host application, ${title}`,
+        render: () => {
+          const application = status && { ...labApplication, status };
+          const approved = status === "approved";
+          return work(
+            "/dashboard/host-application",
+            <HostApplicationView
+              email="nadia@example.com"
+              approved={approved}
+              application={application}
+              applications={application ? [application] : []}
+              reviews={
+                status === "rejected"
+                  ? labReviews
+                  : approved
+                    ? [
+                        {
+                          ...labReviews[0],
+                          decision: "approved",
+                          feedback: null,
+                        },
+                      ]
+                    : []
+              }
+            />,
+            approved ? ["customer", "host"] : ["customer"],
+          );
+        },
+      },
+    ]),
+  ),
   host: {
     title: "Host dashboard",
-    render: () => (
-      <Page title="Host dashboard">
-        <ManagedEvents
-          repository={managed}
-          hostId={labApplication.applicant_id}
-        />
-      </Page>
-    ),
+    render: () =>
+      work(
+        "/host",
+        <HostView groups={labHostGroups()} host={labHost} now={Date.now()} />,
+      ),
+  },
+  "host-empty": {
+    title: "Host dashboard, no events yet",
+    render: () =>
+      work("/host", <HostView groups={[]} host={labHost} now={Date.now()} />),
+  },
+  "editor-new": {
+    title: "Event editor, new event",
+    render: () =>
+      work(
+        "/host/events/new",
+        <>
+          <PageHeader
+            title="Create event"
+            back={{ href: "/host", label: "All my events" }}
+          >
+            <p>A draft can be saved at any point, even with only a title.</p>
+          </PageHeader>
+          <EventEditor owner="lab" />
+        </>,
+      ),
+  },
+  "editor-draft": {
+    title: "Event editor, unfinished draft",
+    render: () => editor(labDraft(), []),
+  },
+  "editor-hall": {
+    title: "Event editor, 400 seats with a balcony",
+    render: () =>
+      editor(
+        { ...labGrand("theatre"), status: "draft" },
+        labPlans.theatre.sections,
+      ),
+  },
+  "editor-booked": {
+    title: "Event editor, a hall with bookings",
+    render: () =>
+      editor(
+        { ...labGrand("theatre"), status: "published" },
+        labPlans.theatre.sections,
+        { booked: true },
+      ),
+  },
+  "editor-basic": {
+    title: "Event editor, before the sections migration",
+    render: () => editor(labDraft(), [], { basic: true }),
+  },
+  "editor-basic-live": {
+    title: "Event editor, live, before the sections migration",
+    render: () => editor(editable("published"), oneSection, { basic: true }),
   },
   editor: {
-    title: "Event editor",
-    render: () => (
-      <Page title="Edit event">
-        <EventEditor event={editable("published")} />
-        <SeatingEditor event={editable("published")} />
-        <EventHistory reviews={labManaged()[0].reviews} />
-      </Page>
-    ),
+    title: "Event editor, live event",
+    render: () => editor(editable("published"), oneSection),
+  },
+  "editor-changes": {
+    title: "Event editor, changes requested",
+    render: () =>
+      editor({ ...labEvents()[7], status: "changes_requested" }, [], {
+        feedback: "Please say which entrance guests should use.",
+      }),
   },
   "editor-locked": {
     title: "Event editor, in review",
-    render: () => (
-      <Page title="Edit event">
-        <EventEditor event={editable("pending_review")} />
-      </Page>
-    ),
+    render: () => editor(editable("pending_review"), oneSection),
   },
   operations: {
     title: "Schedule and refund policy",
-    render: () => (
-      <Page title="Schedule and refund policy">
-        <EventOperations id={labEvents()[0].id} operations={labOperations()} />
-      </Page>
-    ),
+    render: () =>
+      hosted(
+        "operations",
+        <EventOperations id={labEvents()[0].id} operations={labOperations()} />,
+      ),
+  },
+  "operations-over": {
+    title: "Schedule, every session over or canceled",
+    render: () =>
+      hosted(
+        "operations",
+        <EventOperations
+          id={labEvents()[0].id}
+          operations={{
+            ...labOperations(),
+            sessions: labOperations().sessions.map((session) => ({
+              ...session,
+              canceled_at: session.starts_at,
+            })),
+          }}
+        />,
+      ),
   },
   promos: {
     title: "Promo campaigns",
-    render: () => (
-      <Page title="Promo campaigns">
-        <PromoManager eventId={labEvents()[0].id} campaigns={labPromos()} />
-      </Page>
-    ),
+    render: () =>
+      hosted(
+        "promos",
+        <PromoManager
+          eventId={labEvents()[0].id}
+          campaigns={labPromos()}
+          price={120_000}
+          now={Date.now()}
+        />,
+      ),
   },
-  "admin-review": {
-    title: "Admin event review",
-    render: () => (
-      <div className="page">
-        <EventInfo event={editable("pending_review")} />
-        <EventReviewForm id={labEvents()[0].id} version={1} />
-        <EventHistory reviews={labManaged()[0].reviews} />
-      </div>
-    ),
+  "promos-empty": {
+    title: "Promo campaigns, none yet",
+    render: () =>
+      hosted(
+        "promos",
+        <PromoManager
+          eventId={labEvents()[0].id}
+          campaigns={[]}
+          price={120_000}
+          now={Date.now()}
+        />,
+      ),
+  },
+  "admin-events": {
+    title: "Admin, events to review",
+    render: () => {
+      const { events, total } = labQueue();
+      return admin(
+        "/admin/events",
+        <AdminEventsView
+          events={events}
+          total={total}
+          status="pending_review"
+        />,
+      );
+    },
+  },
+  "admin-events-all": {
+    title: "Admin, all events",
+    render: () =>
+      admin(
+        "/admin/events",
+        <AdminEventsView
+          events={labHostGroups().flatMap(({ events }) => events)}
+          total={45}
+          status="all"
+          page={2}
+        />,
+      ),
+  },
+  "admin-events-empty": {
+    title: "Admin, nothing to review",
+    render: () =>
+      admin(
+        "/admin/events",
+        <AdminEventsView events={[]} total={0} status="pending_review" />,
+      ),
+  },
+  "admin-event": {
+    title: "Admin, reviewing an event",
+    render: () => adminEvent(0, "pending_review"),
+  },
+  "admin-event-hall": {
+    title: "Admin, an event with stalls and a balcony",
+    render: () =>
+      adminEvent(
+        0,
+        "pending_review",
+        { ...labGrand("theatre"), status: "pending_review" },
+        labPlans.theatre.sections,
+      ),
+  },
+  "admin-event-thin": {
+    title: "Admin, an event with things to check",
+    render: () => adminEvent(3, "pending_review"),
+  },
+  "admin-event-live": {
+    title: "Admin, an event that is live",
+    render: () => adminEvent(0, "published"),
+  },
+  "admin-applications": {
+    title: "Admin, applications to review",
+    render: () =>
+      admin(
+        "/admin/host-applications",
+        <AdminApplicationsView
+          applications={labApplications()}
+          total={3}
+          status="pending"
+        />,
+      ),
+  },
+  "admin-applications-empty": {
+    title: "Admin, no applications",
+    render: () =>
+      admin(
+        "/admin/host-applications",
+        <AdminApplicationsView applications={[]} total={0} status="pending" />,
+      ),
+  },
+  "admin-application": {
+    title: "Admin, reviewing an application",
+    render: () => {
+      const queue = labApplications();
+      return admin(
+        `/admin/host-applications/${queue[0].id}`,
+        <AdminApplicationView
+          application={queue[0]}
+          applications={[queue[0], labApplication]}
+          reviews={labReviews}
+          queue={queue}
+          total={3}
+        />,
+      );
+    },
+  },
+  "admin-payments": {
+    title: "Admin, payment reconciliation",
+    render: () =>
+      admin("/admin/payments", <PaymentsView entries={labPayments()} more />),
+  },
+  "admin-payments-empty": {
+    title: "Admin, payments all add up",
+    render: () => admin("/admin/payments", <PaymentsView entries={[]} />),
+  },
+  "admin-refunds": {
+    title: "Admin, refunds and notifications",
+    render: () =>
+      admin(
+        "/admin/post-purchase",
+        <RefundReviewView review={labReviewQueues()} />,
+      ),
+  },
+  "admin-refunds-empty": {
+    title: "Admin, no refunds to look into",
+    render: () =>
+      admin(
+        "/admin/post-purchase",
+        <RefundReviewView
+          review={{
+            refunds: [],
+            legacy_reviews: [],
+            notification_failures: [],
+          }}
+        />,
+      ),
   },
   "check-in": {
     title: "Ticket check-in",
+    render: () =>
+      work(
+        "/check-in",
+        <CheckInView events={labDoor()} now={Date.now()} host />,
+      ),
+  },
+  "check-in-other-day": {
+    title: "Ticket check-in, not today",
+    render: () =>
+      work(
+        "/check-in",
+        <CheckInView
+          events={labDoor()}
+          asked={labEvents()[1].id}
+          now={Date.now()}
+          host
+        />,
+      ),
+  },
+  "check-in-empty": {
+    title: "Ticket check-in, no events",
+    render: () => work("/check-in", <CheckInView events={[]} now={0} host />),
+  },
+  "check-in-results": {
+    title: "What the door shows",
     render: () => (
-      <Page title="Ticket check-in">
-        <CheckInPanel
-          events={labEvents()
-            .slice(0, 3)
-            .map(({ id, title, sessions }) => ({
-              id,
-              title,
-              sessions: sessions.map((s) => ({
-                id: s.id,
-                starts_at: s.starts_at!,
-              })),
-            }))}
-        />
+      <Page title="What the door shows">
+        <DoorResultStates />
       </Page>
     ),
   },
@@ -453,6 +917,18 @@ export const screens: Record<string, Screen> = {
     ),
   },
   loading: { title: "Loading", render: () => <PageLoading /> },
+  "work-loading": {
+    title: "Workspace, loading",
+    render: () => work("/host", <WorkspaceLoading />),
+  },
+  "work-error": {
+    title: "Workspace, error",
+    render: () => work("/host", <WorkspaceErrorState />),
+  },
+  "work-missing": {
+    title: "Workspace, not found",
+    render: () => work("/host/events/unknown", <WorkspaceMissing />),
+  },
   error: { title: "Error", render: () => <ErrorState /> },
   "not-found": { title: "Not found", render: () => <NotFound /> },
   unavailable: {

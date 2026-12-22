@@ -59,6 +59,8 @@ All paths return private/no-store responses. Cookie mutations require the applic
 | POST `/api/reservations/:id/release` | JSON `{}`; owner-only, idempotent release. An already expired booking stays expired. |
 | PUT `/api/host/events/:id/seating` | `{version,category_id,rows,columns}`; approved owner only, optimistic version and review lock enforced. |
 
+Later work added sections, balconies, accessible and blocked seats, and a second body for the last request. See [Seating](division-2-api.md#seating). The requests and answers above still work.
+
 A reservation includes ID, event/session, state, original expiry, database `server_now`, currency `BDT`, total minor units and line items (category/seat label, quantity, unit price minor units). A repeated identical request returns the same ID, total, expiry and current state, including canceled/expired reservations; a different request under the same key returns 409. Use a new key for an intentional new reservation. A multi-seat or mixed-inventory conflict is atomic. Relevant HTTP codes: 401 sign-in required, 403 forbidden, 404 unavailable/non-owned, 409 conflict, 422 invalid selection, 503 database unavailable.
 
 For payment integration, extend the database state machine and allocation rules transactionally; never trust the browser's countdown or total. Existing line-item snapshots are the price source. Payment confirmation and callbacks are intentionally absent.

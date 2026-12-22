@@ -8,6 +8,7 @@ import type {
   WaitlistEntry,
 } from "./post-purchase";
 import type { Inventory, Reservation } from "./reservations";
+import type { LayoutInput, SeatingLayout } from "./seating";
 import type { EventDetail, EventRecord, EventReview } from "./events";
 import type {
   AdmissionEvent,
@@ -270,6 +271,16 @@ export type Database = {
           p_columns: number;
         };
         Returns: undefined;
+      };
+      /** These two come with 20261223090000_seating_sections.sql. */
+      seating_layout: { Args: { p_event: string }; Returns: SeatingLayout };
+      save_seating: {
+        Args: {
+          p_event: string;
+          p_version: number;
+          p_layout: LayoutInput["layout"];
+        };
+        Returns: SeatingLayout;
       };
       save_event: {
         Args: {

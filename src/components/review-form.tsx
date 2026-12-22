@@ -1,108 +1,141 @@
 "use client";
-import { useRef, useState, type FormEvent } from "react";
+
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { useRef, useState, type FormEvent } from "react";
+import { Decided, DecisionBar } from "@/components/decision";
 import { Field } from "@/components/field";
+import type { QueueItem } from "@/components/review-queue";
+import { Button } from "@/components/ui/button";
 import { mutate, type ApiResult } from "@/lib/client-api";
-export function ReviewForm({ id }: { id: string }) {
-  const [decision, setDecision] = useState("approved");
-  const [pending, setPending] = useState(false);
+
+type Decision = "approved" | "rejected";
+
+export function ReviewForm({
+  id,
+  pending,
+  next,
+}: {
+  id: string;
+  /** False once somebody has decided. */
+  pending: boolean;
+  next: QueueItem | null;
+}) {
+  const [decision, setDecision] = useState<Decision>("approved");
+  const [busy, setBusy] = useState(false);
+  const [decided, setDecided] = useState<Decision | null>(null);
   const [result, setResult] = useState<ApiResult>({});
   const locked = useRef(false);
   const router = useRouter();
+  const approve = decision === "approved";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked.current) return;
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    if (!approve && !String(data.feedback).trim()) {
+      setResult({ fields: { feedback: ["Say what has to change."] } });
+      form.querySelector("textarea")?.focus();
+      return;
+    }
     locked.current = true;
-    setPending(true);
+    setBusy(true);
     setResult({});
-    const data = Object.fromEntries(new FormData(event.currentTarget));
     try {
       const response = await mutate(
         `/api/admin/host-applications/${id}/review`,
         data,
       );
-      setResult(response);
-      if (!response.error) {
-        setResult({ message: "Decision recorded." });
+      if (response.error) setResult(response);
+      else {
+        setDecided(decision);
         router.refresh();
       }
     } catch {
       setResult({
-        error:
-          "Unable to connect. Refresh to check whether your decision was recorded.",
+        error: "Could not reach TixWix. Reload to see whether it was saved.",
       });
     } finally {
       locked.current = false;
-      setPending(false);
+      setBusy(false);
     }
   }
+  const done = { href: "/admin/host-applications", label: "Back to the list" };
+  if (decided)
+    return (
+      <DecisionBar label="Decision">
+        <Decided
+          title={
+            decided === "approved"
+              ? "Approved. They can create events now."
+              : "Sent back with your feedback."
+          }
+          next={next}
+          done={done}
+        />
+      </DecisionBar>
+    );
+  if (!pending) return null;
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-      aria-busy={pending}
-      className="space-y-5"
-    >
-      <fieldset disabled={pending}>
-        <legend className="mb-3 text-sm font-medium">Review decision</legend>
-        <div className="flex flex-wrap gap-6">
-          {[
-            ["approved", "Approve host access"],
-            ["rejected", "Request changes"],
-          ].map(([value, label]) => (
-            <label
-              key={value}
-              className="flex cursor-pointer items-center gap-2 text-sm"
-            >
-              <input
-                type="radio"
-                name="decision"
-                value={value}
-                checked={decision === value}
-                onChange={() => setDecision(value)}
-                className="size-5 accent-primary"
-              />
-              {label}
-            </label>
-          ))}
+    <DecisionBar label="Decision">
+      <form onSubmit={submit} noValidate aria-busy={busy} className="space-y-3">
+        <fieldset disabled={busy}>
+          <legend className="sr-only">Review decision</legend>
+          <div className="flex flex-wrap gap-x-6">
+            {(
+              [
+                ["approved", "Approve host access"],
+                ["rejected", "Request changes"],
+              ] as const
+            ).map(([value, label]) => (
+              <label
+                key={value}
+                className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium"
+              >
+                <input
+                  type="radio"
+                  name="decision"
+                  value={value}
+                  checked={decision === value}
+                  onChange={() => {
+                    setDecision(value);
+                    setResult({});
+                  }}
+                  className="size-5 accent-primary"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid items-end gap-x-6 gap-y-3 @3xl:grid-cols-[minmax(0,1fr)_auto]">
+          <Field
+            name="feedback"
+            label={approve ? "Feedback (optional)" : "Explanation (required)"}
+            multiline
+            rows={2}
+            required={!approve}
+            maxLength={2000}
+            hint={
+              approve
+                ? "The applicant reads it. Approval cannot be undone on this screen."
+                : "The applicant reads it and can send a corrected application."
+            }
+            error={result.fields?.feedback}
+          />
+          <Button type="submit" disabled={busy} className="@3xl:mb-7">
+            {busy
+              ? "Saving…"
+              : approve
+                ? "Approve application"
+                : "Reject with feedback"}
+          </Button>
         </div>
-      </fieldset>
-      <Field
-        name="feedback"
-        label={
-          decision === "rejected"
-            ? "Explanation (required)"
-            : "Feedback (optional)"
-        }
-        multiline
-        required={decision === "rejected"}
-        maxLength={2000}
-        hint="The applicant can read this feedback."
-        error={result.fields?.feedback}
-      />
-      <p className="subtle">
-        {decision === "approved"
-          ? "Approval immediately grants host access. This decision cannot be changed from this screen."
-          : "The customer keeps their account and can submit a corrected application."}
-      </p>
-      {result.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {result.error}
-        </p>
-      )}
-      {result.message && (
-        <p role="status" className="text-sm text-primary">
-          {result.message}
-        </p>
-      )}
-      <Button type="submit" disabled={pending || !!result.message}>
-        {pending
-          ? "Saving decision…"
-          : decision === "approved"
-            ? "Approve application"
-            : "Reject with feedback"}
-      </Button>
-    </form>
+        {result.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {result.error}
+          </p>
+        )}
+      </form>
+    </DecisionBar>
   );
 }

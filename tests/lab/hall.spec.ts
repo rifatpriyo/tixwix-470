@@ -30,10 +30,10 @@ test("the hall opens without a seat and follows the map from a seat", async ({
 }) => {
   await open(page, "/lab/event");
   const button = page.getByRole("button", { name: "Explore 3D seat view" });
-  await expect(button).toHaveAttribute("aria-expanded", "false");
   await button.click();
   await expect(page.locator("canvas")).toHaveCount(1);
   await expect(page.getByLabel("3D overview of the hall")).toBeInViewport();
+  await expect(button).toHaveCount(0);
   await expect(page.getByRole("button", { name: "My seat" })).toBeDisabled();
   // Looking at the room, the map only points a seat out.
   await page.getByRole("button", { name: "A2, available" }).focus();
@@ -51,9 +51,14 @@ test("the hall opens without a seat and follows the map from a seat", async ({
   await expect(
     page.getByRole("button", { name: "D1, available" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/^Selected: D1 /)).toBeVisible();
-  await page.getByRole("button", { name: "Remove D1" }).click();
-  await expect(page.getByText(/^Selected: No numbered seats/)).toBeVisible();
+  // On a wide screen the panel has a button of this name too.
+  await page
+    .getByRole("tabpanel", { name: "Hall" })
+    .getByRole("button", { name: "Remove D1" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "D1, available" }),
+  ).toHaveAttribute("aria-pressed", "false");
   await fits(page);
 });
 test("a click picks a seat and a double click only shows its view", async ({
@@ -188,5 +193,9 @@ test("losing the graphics context leaves the map", async ({ page }) => {
   await expect(
     page.getByText(/^Approximate audience view from Main D1\./),
   ).toBeVisible();
-  await expect(page.getByText(/^Selected: A2, D1 /)).toBeVisible();
+  for (const name of ["A2, available", "D1, available"])
+    await expect(page.getByRole("button", { name })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 });

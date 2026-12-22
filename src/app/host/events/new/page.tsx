@@ -1,14 +1,20 @@
-import { protectedPage } from "@/services/context";
 import { EventEditor } from "@/components/event-editor";
+import { PageHeader } from "@/components/page-header";
+import { protectedPage } from "@/services/context";
+
+export const metadata = { title: "Create event" };
+
 export default async function CreateEvent() {
-  await protectedPage("host");
+  const { viewer } = await protectedPage("host");
   return (
-    <div className="page">
-      <h1 className="page-title">Create event</h1>
-      <p className="mt-3 text-muted-foreground">
-        Start with a draft. You can return and complete it later.
-      </p>
-      <EventEditor />
-    </div>
+    <>
+      <PageHeader
+        title="Create event"
+        back={{ href: "/host", label: "All my events" }}
+      >
+        <p>A draft can be saved at any point, even with only a title.</p>
+      </PageHeader>
+      <EventEditor owner={viewer.id} />
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { CheckInPanel } from "@/components/check-in-panel";
+import { CheckInView } from "@/components/screens/check-in-view";
 import { CheckoutRepository } from "@/repositories/checkout";
 import { CheckoutService } from "@/services/checkout";
 import { protectedPage } from "@/services/context";
@@ -20,9 +20,12 @@ export default async function CheckIn({
     searchParams,
   ]);
   return (
-    <div className="page">
-      <h1 className="page-title">Ticket check-in</h1>
-      <CheckInPanel events={events} defaultEvent={params.event} />
-    </div>
+    <CheckInView
+      events={events}
+      asked={params.event}
+      // eslint-disable-next-line react-hooks/purity -- rendered once, on the server.
+      now={Date.now()}
+      host={viewer.roles.includes("host")}
+    />
   );
 }

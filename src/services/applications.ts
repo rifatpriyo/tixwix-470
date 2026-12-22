@@ -30,9 +30,13 @@ export class ApplicationService {
     // The database owns transitions, concurrency, and ownership validation.
     return this.repository.submit(input);
   }
-  async list(status: ApplicationStatus | "all", page: number) {
+  async list(
+    status: ApplicationStatus | "all",
+    page: number,
+    oldestFirst = false,
+  ) {
     requireRole(this.viewer, "admin");
-    return this.repository.list(status, page);
+    return this.repository.list(status, page, oldestFirst);
   }
   async detail(id: string) {
     requireRole(this.viewer, "admin");

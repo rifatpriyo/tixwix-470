@@ -1,4 +1,5 @@
 import type { Ticket } from "@/lib/checkout";
+import type { MyBooking } from "@/lib/my-tickets";
 import type { HostApplication, Review } from "@/lib/domain";
 import { dateRange, sessionToShow } from "@/lib/catalogue";
 import type {
@@ -12,10 +13,24 @@ import type {
   EventOperations,
   Notice,
   RefundPolicy,
+  ReviewQueues,
   WaitlistEntry,
 } from "@/lib/post-purchase";
-import type { PromoCampaign } from "@/lib/checkout";
+import type {
+  AdmissionEvent,
+  PromoCampaign,
+  ReconciliationEntry,
+} from "@/lib/checkout";
+import type { HostGroup } from "@/services/host-home";
 import type { Inventory, Reservation, Seat } from "@/lib/reservations";
+import {
+  section,
+  seatsOf,
+  templates,
+  type PlannedSection,
+  type SeatingLayout,
+} from "@/lib/seating";
+import { roomFor } from "@/lib/hall/layout";
 
 /** Every fixture id starts with "1ab", so the poster rewrite in next.config.ts
     can tell lab events from real ones. */
@@ -286,9 +301,32 @@ function seats([rows, columns, taken]: NonNullable<Layout>, category: string) {
     };
   });
 }
-export function labInventory(session: string): Inventory | null {
+export function labInventory(
+  session: string,
+  /** Seats that somebody else took a moment ago, by id or by label. */
+  gone: string[] = [],
+): Inventory | null {
+  const taken = (seat: Seat) =>
+    gone.includes(seat.id) || gone.includes(seat.label);
   // labManySessions and labClosed give the first event sessions of their own.
   const from = (kind: number) => session.startsWith(labId(kind, 0).slice(0, 8));
+  const grand = (Object.keys(labPlans) as (keyof typeof labPlans)[]).find(
+    (kind) => labGrand(kind).sessions.some(({ id }) => id === session),
+  );
+  if (grand) {
+    const { seats, ...hall } = labSections(grand);
+    return {
+      session_id: session,
+      server_now: new Date().toISOString(),
+      eligible: true,
+      canceled: false,
+      preview: "auditorium",
+      ...hall,
+      seats: seats.map((seat) =>
+        taken(seat) ? { ...seat, available: false } : seat,
+      ),
+    };
+  }
   const over = from(11);
   const index =
     from(10) || over
@@ -306,7 +344,11 @@ export function labInventory(session: string): Inventory | null {
     eligible: !canceled && !over,
     canceled,
     preview: layout ? "concert-hall-v1" : null,
-    seats: layout ? seats(layout, event.tickets[0].id) : [],
+    seats: layout
+      ? seats(layout, event.tickets[0].id).map((seat) =>
+          taken(seat) ? { ...seat, available: false } : seat,
+        )
+      : [],
     categories: event.tickets.map((ticket, n) => {
       const numbered = !!layout && n === 0;
       return {
@@ -317,6 +359,22 @@ export function labInventory(session: string): Inventory | null {
         remaining: numbered ? null : Math.floor((ticket.capacity ?? 0) * 0.3),
       };
     }),
+  };
+}
+
+/** A choice as the event page saves it, for the first event. */
+export function labSelection(...labels: string[]) {
+  const [event] = labEvents();
+  const session = event.sessions[0].id;
+  return {
+    event: event.id,
+    selection: {
+      session_id: session,
+      seat_ids: labInventory(session)!
+        .seats.filter((seat) => labels.includes(seat.label))
+        .map((seat) => seat.id),
+      general_admission: [],
+    },
   };
 }
 
@@ -347,8 +405,124 @@ export const labClosed = (event: EventDetail): EventDetail => ({
     canceled_at: n === 1 ? at(-4, 12) : null,
   })),
 });
+/** Halls with sections: the 400 seat theatre that hosts can start from, and the
+    largest hall there can be, with 600 seats. */
+export const labPlans = {
+  theatre: {
+    prices: [
+      ["Stalls seat", 1200],
+      ["Balcony seat", 700],
+    ],
+    sections: templates.find(({ key }) => key === "theatre")!.sections,
+  },
+  full: {
+    prices: [
+      ["Centre seat", 1500],
+      ["Side seat", 1000],
+      ["Balcony seat", 600],
+    ],
+    sections: [
+      section("Left", 9, 12, { price: 1, aisles: [] }),
+      section("Centre", 16, 14, {
+        beside: true,
+        aisles: [],
+        accessible: ["A1", "A2", "A13", "A14"],
+        blocked: ["P6", "P7", "P8", "P9"],
+      }),
+      section("Right", 9, 12, { price: 1, beside: true, aisles: [] }),
+      section("Balcony", 5, 32, {
+        price: 2,
+        level: "balcony",
+        aisles: [8, 24],
+      }),
+    ],
+  },
+} satisfies Record<
+  string,
+  { prices: [string, number][]; sections: PlannedSection[] }
+>;
+export function labSections(kind: keyof typeof labPlans) {
+  const { prices, sections } = labPlans[kind];
+  const categories = prices.map(([name, taka], n) => ({
+    id: labId(3, 910 + n),
+    name,
+    price_minor: taka * 100,
+    kind: "numbered" as const,
+    remaining: null,
+  }));
+  const hall = seatsOf({
+    prices: categories.map(({ id, name }) => ({ id, name, price: "" })),
+    sections,
+  });
+  return {
+    categories,
+    sections: hall.sections,
+    seats: hall.seats.map((seat, index) => ({
+      ...seat,
+      id: labId(4, index),
+      available: seat.available && (index * 7 + seat.row_index * 3) % 11 > 2,
+    })),
+  };
+}
+/** An event in one of those halls. It is not among labEvents, because hosts and
+    visitors in the other screens have enough to look at. */
+export function labGrand(kind: keyof typeof labPlans): EventDetail {
+  const index = Object.keys(labPlans).indexOf(kind);
+  const { categories, seats } = labSections(kind);
+  const sessions = [3, 4].map((days, n) => ({
+    id: labId(12, index * 10 + n),
+    starts_at: at(days, 19),
+    ends_at: at(days, 21),
+    canceled_at: null,
+  }));
+  return {
+    ...labEvents()[5],
+    id: labId(1, 80 + index),
+    slug: `lab-${kind}`,
+    title: "The Last Ferry",
+    description:
+      "A play in two acts about one night on a river crossing, with live music from the wings.",
+    category: "other",
+    organizer_name: "Ghat Theatre",
+    venue: { name: "Meghna Hall", address: "Shahbagh", city: "Dhaka" },
+    sessions,
+    tickets: categories.map(({ id, name, price_minor }) => ({
+      id,
+      name,
+      price_minor,
+      capacity: seats.filter((s) => s.category_id === id && !s.blocked).length,
+    })),
+    poster: null,
+    next_session: sessions[0].starts_at,
+    starting_price: Math.min(...categories.map((c) => c.price_minor)),
+  };
+}
+/** What the database would say about the hall of an event. */
+export function labLayout(
+  event: EventDetail,
+  sections: PlannedSection[],
+  locked = false,
+): SeatingLayout {
+  return {
+    event_id: event.id,
+    version: event.version,
+    room: null,
+    preview: roomFor(event.category),
+    locked,
+    categories: event.tickets.map((ticket, index) => ({
+      ...ticket,
+      kind: sections.some(({ price }) => price === index)
+        ? "numbered"
+        : "general_admission",
+    })),
+    sections: sections.map(({ price, ...one }) => ({
+      ...one,
+      category_id: event.tickets[price].id,
+    })),
+  };
+}
 /** A hall of any size for the 3D lab. The back half costs less, so that two seat
-    colours show. Real events have one numbered category until Part 6. */
+    colours show. */
 export function labHall(rows: number, columns: number) {
   const front = labId(3, 900);
   const rear = labId(3, 901);
@@ -427,14 +601,39 @@ const policy: RefundPolicy = {
   refund_percent: 80,
   demo_default: false,
 };
-export type LabCheckout =
-  "pending" | "failed" | "expired" | "review" | "confirmed";
-export function labBooking(kind: LabCheckout): Reservation {
+export const labCheckouts = {
+  pending: "to pay",
+  "last-minutes": "two minutes left",
+  paying: "waiting for the demo payment",
+  failed: "payment failed",
+  expired: "hold expired",
+  released: "released",
+  review: "payment under review",
+  "session-canceled": "session canceled",
+  confirmed: "paid",
+};
+export type LabCheckout = keyof typeof labCheckouts;
+export const labBookings = () =>
+  Object.fromEntries(
+    (Object.keys(labCheckouts) as LabCheckout[]).map((kind) => [
+      kind,
+      labBooking(kind),
+    ]),
+  ) as Record<LabCheckout, Reservation>;
+function labBooking(kind: LabCheckout): Reservation {
   const event = labEvents()[0];
   const now = Date.now();
-  // The next ten-minute mark, so refreshes do not restart the countdown.
-  const expires = (Math.floor(now / 600_000) + 1) * 600_000;
-  const open = kind === "pending" || kind === "failed";
+  // The page asks again every five seconds, which sets this clock back.
+  const expires = now + (kind === "last-minutes" ? 95_000 : 500_000);
+  const state =
+    kind === "expired" || kind === "review"
+      ? "expired"
+      : kind === "released"
+        ? "canceled"
+        : kind === "confirmed"
+          ? "confirmed"
+          : "pending";
+  const open = state === "pending" && kind !== "session-canceled";
   const payment = {
     id: labId(6, 1),
     booking_id: labId(6, 0),
@@ -455,9 +654,10 @@ export function labBooking(kind: LabCheckout): Reservation {
     event_title: event.title,
     venue_name: event.venue!.name,
     starts_at: event.sessions[0].starts_at,
-    state: open ? "pending" : kind === "confirmed" ? "confirmed" : "expired",
+    state,
     expires_at: new Date(expires).toISOString(),
-    created_at: new Date(now).toISOString(),
+    created_at: new Date(expires - 600_000).toISOString(),
+    session_canceled: kind === "session-canceled",
     confirmed_at: kind === "confirmed" ? new Date(now).toISOString() : null,
     checkout_open: open,
     subtotal_minor: 300_000,
@@ -470,9 +670,11 @@ export function labBooking(kind: LabCheckout): Reservation {
     payment:
       kind === "failed"
         ? { ...payment, state: "failed" }
-        : kind === "confirmed"
-          ? { ...payment, state: "succeeded" }
-          : null,
+        : kind === "paying"
+          ? { ...payment, state: "pending" }
+          : kind === "confirmed"
+            ? { ...payment, state: "succeeded" }
+            : null,
     reconciliation:
       kind === "review"
         ? {
@@ -514,113 +716,174 @@ export function labBooking(kind: LabCheckout): Reservation {
   };
 }
 
-export function labTickets(): Ticket[] {
+export const labTicketPages = {
+  valid: "ready for the door",
+  refund: "refund pending",
+  uncertain: "refund under review",
+  rescheduled: "new date to accept or decline",
+  canceled: "canceled by the organizer",
+};
+export type LabTickets = keyof typeof labTicketPages;
+export function labTickets(kind: LabTickets): Ticket[] {
   const event = labEvents()[0];
-  const base = {
+  const status: Ticket["status"][] = {
+    valid: ["valid", "valid", "valid"] as const,
+    refund: ["valid", "refund_pending", "canceled"] as const,
+    uncertain: ["valid", "refund_pending", "valid"] as const,
+    rescheduled: ["schedule_hold", "schedule_hold", "schedule_hold"] as const,
+    canceled: ["canceled", "canceled", "canceled"] as const,
+  }[kind].slice();
+  return (
+    [
+      ["Main D5", "Hall seat", true, "1A2B3C4D5E6F70818293A4B5C6D7E8F9"],
+      ["Main D6", "Hall seat", true, "91F0E2D3C4B5A6978879605142332415"],
+      [
+        "Standing floor",
+        "Standing floor",
+        false,
+        "C0D1E2F30415263748596A7B8C9DAEBF",
+      ],
+    ] as const
+  ).map(([label, category_name, is_numbered, code], index) => ({
+    id: labId(7, index + 1),
     booking_id: labId(6, 0),
     session_id: event.sessions[0].id,
     event_title: event.title,
     venue_name: event.venue!.name,
-    starts_at: event.sessions[0].starts_at!,
+    starts_at: event.sessions[kind === "rescheduled" ? 1 : 0].starts_at!,
     checked_in_at: null,
-  };
-  return [
-    {
-      ...base,
-      id: labId(7, 1),
-      category_name: "Hall seat",
-      label: "Main D5",
-      is_numbered: true,
-      admission_number: 1,
-      code: "1a2b3c4d5e6f70818293a4b5c6d7e8f9",
-      status: "valid",
-    },
-    {
-      ...base,
-      id: labId(7, 2),
-      category_name: "Hall seat",
-      label: "Main D6",
-      is_numbered: true,
-      admission_number: 1,
-      code: "",
-      status: "refund_pending",
-    },
-    {
-      ...base,
-      id: labId(7, 3),
-      category_name: "Standing floor",
-      label: "Standing floor",
-      is_numbered: false,
-      admission_number: 1,
-      code: "",
-      status: "canceled",
-    },
-  ];
+    category_name,
+    label,
+    is_numbered,
+    admission_number: 1,
+    code: status[index] === "valid" ? code : "",
+    status: status[index],
+  }));
 }
-export function labCare(): BookingCare {
-  const starts = labEvents()[0].sessions[0].starts_at;
+export function labCare(kind: LabTickets): BookingCare {
+  const [first, second] = labEvents()[0].sessions;
+  const moved = kind === "rescheduled";
+  const off = kind === "canceled";
+  const refunding = kind === "refund" || kind === "uncertain";
+  const state = kind === "uncertain" ? "uncertain" : "processing";
   return {
-    mode: "voluntary",
-    schedule: null,
-    effective_start: starts,
-    original_start: starts,
+    mode: moved
+      ? "declined_reschedule"
+      : off
+        ? "organizer_cancel"
+        : "voluntary",
+    schedule:
+      moved || off
+        ? {
+            id: labId(13, 1),
+            revision: 1,
+            action: moved ? "reschedule" : "cancel",
+            reason: moved
+              ? "The hall needs one more day for repairs after the storm."
+              : "The band cannot travel this week. We are sorry.",
+            old_start: first.starts_at!,
+            old_end: null,
+            new_start: moved ? second.starts_at : null,
+            new_end: null,
+            decision: moved ? "pending" : null,
+            changed_at: at(-1, 12),
+            decided_at: null,
+          }
+        : null,
+    effective_start: first.starts_at,
+    original_start: first.starts_at,
     terms: policy,
     legacy_state: null,
     legacy_needed: false,
-    options: [
-      {
-        id: labId(7, 1),
-        label: "Main D5",
-        paid_minor: 110_000,
-        refund_minor: 88_000,
-        eligible: true,
-        reason: null,
-      },
-      {
-        id: labId(7, 2),
-        label: "Main D6",
-        paid_minor: 110_000,
-        refund_minor: 88_000,
-        eligible: false,
-        reason: "A refund for this ticket is in progress.",
-      },
-    ],
-    refunds: [
-      {
-        id: labId(8, 1),
-        booking_id: labId(6, 0),
-        provider: "demo",
-        amount_minor: 88_000,
-        reason: "voluntary",
-        state: "processing",
-        created_at: at(-1, 14),
-        updated_at: at(-1, 14),
-        items: [{ ticket_id: labId(7, 2), amount_minor: 88_000 }],
-        history: [
+    options: labTickets(kind)
+      .map((ticket, index) => {
+        const paid = ticket.is_numbered ? 110_000 : 55_000;
+        const busy = refunding && index === 1;
+        return {
+          id: ticket.id,
+          label: ticket.is_numbered
+            ? ticket.label
+            : `${ticket.label} · Admission 1`,
+          paid_minor: paid,
+          refund_minor: moved || off ? paid : paid * 0.8,
+          eligible: !busy,
+          reason: busy ? "A refund for this ticket is in progress." : null,
+        };
+      })
+      .filter((_, index) => kind !== "refund" || index < 2),
+    refunds: refunding
+      ? [
           {
-            id: 1,
-            state: "processing",
+            id: labId(8, 1),
+            booking_id: labId(6, 0),
+            provider: "demo",
+            amount_minor: 88_000,
+            reason: "voluntary",
+            state,
             created_at: at(-1, 14),
-            detail: null,
-            provider_reference: null,
+            updated_at: at(-1, 14),
+            items: [{ ticket_id: labId(7, 2), amount_minor: 88_000 }],
+            history: (["processing", state] as const)
+              .slice(0, kind === "uncertain" ? 2 : 1)
+              .map((entry, index) => ({
+                id: index + 1,
+                state: entry,
+                created_at: at(-1, 14 + index),
+                detail: null,
+                provider_reference: null,
+              })),
           },
-        ],
-      },
-    ],
+        ]
+      : [],
   };
 }
+/** Bookings from every part of "My tickets". */
+export function labMyBookings(): MyBooking[] {
+  const [music, , film, comedy, sport, , , talk] = labEvents();
+  const booking = (
+    index: number,
+    event: EventDetail,
+    starts_at: string,
+    tickets?: MyBooking["tickets"],
+  ): MyBooking => ({
+    id: labId(6, index),
+    event_title: event.title,
+    venue_name: event.venue!.name,
+    starts_at,
+    confirmed_at: at(-1, 12),
+    tickets,
+  });
+  const seats = (...labels: string[]) =>
+    labels.map((label) => ({ label, status: "valid" as const }));
+  return [
+    booking(0, music, at(2, 19), seats("Main D5", "Main D6", "Standing floor")),
+    booking(1, film, at(4, 18), seats("Main F7", "Main F8")),
+    booking(2, comedy, at(9, 20), [{ label: "Seat", status: "canceled" }]),
+    booking(3, talk, at(16, 17)),
+    booking(4, sport, at(-3, 15)),
+    booking(5, film, at(-12, 18)),
+    booking(6, comedy, at(-40, 20)),
+  ];
+}
 export const labWaitlist = (): WaitlistEntry[] =>
-  (["offered", "queued", "expired"] as const).map((state, index) => ({
-    id: labId(10, index),
-    state,
-    deadline: state === "offered" ? at(0, 23) : null,
-    booking_id: null,
-    event_title: labEvents()[3 - index].title,
-    event_slug: labEvents()[3 - index].slug,
-    category_name: "Seat",
-    starts_at: labEvents()[3 - index].next_session!,
-    quantity: index + 1,
-  }));
+  (
+    ["offered", "queued", "accepted", "expired", "declined", "closed"] as const
+  ).map((state, index) => {
+    const event = labEvents()[[3, 2, 0, 4, 7, 1][index]];
+    const answered = state === "offered" || state === "accepted";
+    return {
+      id: labId(10, index),
+      state,
+      deadline:
+        answered || state === "expired" ? at(answered ? 0 : -1, 23) : null,
+      booking_id: state === "accepted" ? labId(6, 0) : null,
+      event_title: event.title,
+      event_slug: event.slug,
+      category_name: event.tickets[0]?.name ?? "Seat",
+      starts_at: event.sessions[0].starts_at!,
+      quantity: (index % 3) + 1,
+    };
+  });
 export const labNotices = (): Notice[] => [
   {
     id: labId(11, 0),
@@ -644,39 +907,74 @@ export const labNotices = (): Notice[] => [
   },
 ];
 
-/** The same events as a host sees them, one in each status. */
-export function labManaged(): { event: EventDetail; reviews: EventReview[] }[] {
-  const statuses: EventStatus[] = [
-    "changes_requested",
-    "draft",
-    "pending_review",
-    "published",
-  ];
-  return statuses.map((status, index) => {
-    const event = { ...labEvents()[index], status };
-    if (status === "draft") {
-      event.title = "";
-      event.next_session = null;
-    }
-    return {
-      event,
-      reviews:
-        status === "changes_requested"
-          ? [
-              {
-                id: labId(12, index),
-                event_id: event.id,
-                actor_id: labId(9, 1),
-                previous_status: "pending_review",
-                new_status: "changes_requested",
-                feedback: "Please say which entrance guests should use.",
-                created_at: at(-1, 11),
-              },
-            ]
-          : [],
-    };
+const labFeedback = "Please say which entrance guests should use.";
+/** Nearly empty, as after a first save. */
+export const labDraft = (): EventDetail => ({
+  ...labEvents()[8],
+  title: "Paper Lantern Planet",
+  status: "draft",
+  description: "",
+  venue: { name: "Riverside Cinema", address: "", city: "" },
+  sessions: [{ ...labEvents()[8].sessions[0], starts_at: null, ends_at: null }],
+  poster: null,
+  next_session: null,
+});
+/** A host's events, by status. */
+export function labHostGroups(): HostGroup[] {
+  const [music, bangla, , comedy, sport, fair, , bass] = labEvents();
+  const group = (
+    status: EventStatus,
+    events: EventDetail[],
+    total = events.length,
+  ): HostGroup => ({
+    status,
+    events: events.map((event) => ({ ...event, status })),
+    total,
+    feedback:
+      status === "changes_requested" ? { [events[0].id]: labFeedback } : {},
   });
+  return [
+    group("changes_requested", [bass]),
+    group("draft", [labDraft(), { ...fair, poster: null }]),
+    group("pending_review", [bangla]),
+    group(
+      "published",
+      [music, { ...comedy, next_session: at(0, 20) }, labClosed(sport)],
+      24,
+    ),
+  ];
 }
+export const labHost = {
+  organizer_name: "Rooftop Sessions",
+  contact_email: "hello@example.com",
+  contact_phone: "+8801700000000",
+  description:
+    "We run small acoustic nights on rooftops and in borrowed halls, usually for under two hundred people.",
+  approved_at: "2026-11-02T08:00:00Z",
+};
+/** What happened to an event that was sent back once and then approved. */
+export const labHistory = (last: EventStatus): EventReview[] => {
+  const steps: [EventStatus, EventStatus | null, number][] = [
+    ["draft", null, -9],
+    ["pending_review", "draft", -7],
+    ["changes_requested", "pending_review", -6],
+    ["pending_review", "changes_requested", -5],
+    ["published", "pending_review", -4],
+  ];
+  const end = steps.findLastIndex(([status]) => status === last);
+  return steps
+    .slice(0, end + 1)
+    .map(([status, before, days], index) => ({
+      id: labId(12, index),
+      event_id: labEvents()[0].id,
+      actor_id: labId(9, index === 2 || index === 4 ? 1 : 0),
+      previous_status: before,
+      new_status: status,
+      feedback: status === "changes_requested" ? labFeedback : null,
+      created_at: at(days, 11),
+    }))
+    .reverse();
+};
 export const labOperations = (): EventOperations => ({
   title: labEvents()[0].title,
   policy,
@@ -705,7 +1003,41 @@ export const labOperations = (): EventOperations => ({
     },
   ],
 });
+/** A host's events at the door: one tonight, others later, one without a date. */
+export const labDoor = (): AdmissionEvent[] => {
+  const [tonight, ...others] = labEvents();
+  return [
+    {
+      id: tonight.id,
+      title: tonight.title,
+      sessions: [15, 19].map((hours, index) => ({
+        id: tonight.sessions[index].id,
+        starts_at: at(0, hours),
+      })),
+    },
+    ...others.slice(0, 3).map(({ id, title, sessions }) => ({
+      id,
+      title,
+      sessions: sessions.map((s) => ({ id: s.id, starts_at: s.starts_at! })),
+    })),
+    { id: labDraft().id, title: "", sessions: [] },
+  ];
+};
 export const labPromos = (): PromoCampaign[] => [
+  {
+    id: labId(14, 1),
+    event_id: labEvents()[0].id,
+    version: 1,
+    code: "EARLY-BIRD-2027",
+    kind: "percent",
+    value: 15,
+    starts_at: at(3, 0),
+    ends_at: at(9, 0),
+    minimum_subtotal_minor: 0,
+    usage_limit: null,
+    per_customer_limit: null,
+    enabled: true,
+  },
   {
     id: labId(14, 0),
     event_id: labEvents()[0].id,
@@ -747,3 +1079,83 @@ export const labReviews: Review[] = [
     created_at: "2026-11-02T08:00:00Z",
   },
 ];
+/** Events waiting for a decision. The last one has little to go on. */
+export function labQueue() {
+  const [music, bangla, , , , fair, , bass] = labEvents();
+  const events: EventDetail[] = [
+    music,
+    bangla,
+    bass,
+    {
+      ...fair,
+      title: "Pop-up",
+      description: "A small fair.",
+      sessions: [
+        { ...fair.sessions[0], starts_at: at(1, 9), ends_at: at(2, 1) },
+      ],
+      next_session: at(1, 9),
+    },
+  ];
+  return {
+    events: events.map((event, index) => ({
+      ...event,
+      status: "pending_review" as const,
+      updated_at: at(index - 6, 10 + index),
+    })),
+    total: events.length,
+  };
+}
+export const labApplications = (): HostApplication[] =>
+  ["Rooftop Sessions", "মঞ্চকথা", "Northside League"].map(
+    (organizer_name, index) => ({
+      ...labApplication,
+      id: labId(15, index + 1),
+      previous_application_id: index ? null : labApplication.id,
+      organizer_name,
+      status: "pending",
+      reviewed_by: null,
+      reviewed_at: null,
+      feedback: null,
+      created_at: at(index - 4, 12),
+    }),
+  );
+export const labPayments = (): ReconciliationEntry[] =>
+  (["amount_mismatch", "hold_expired", "currency_mismatch"] as const).map(
+    (reason, index) => ({
+      reference: labId(17, index),
+      reason,
+      received_at: at(-index, 13),
+      booking_id: labId(6, index),
+      booking_state: (["pending", "expired", "confirmed"] as const)[index],
+      event_title: labEvents()[index].title,
+      attempt_id: labId(18, index),
+      outcome: "succeeded",
+      amount_minor: index ? 110_000 : 100_000,
+      currency: index === 2 ? "USD" : "BDT",
+      expected_amount_minor: 110_000,
+      expected_currency: "BDT",
+    }),
+  );
+export const labReviewQueues = (): ReviewQueues => ({
+  refunds: labCare("uncertain").refunds,
+  legacy_reviews: [
+    {
+      booking_id: labId(6, 1),
+      event_title: labEvents()[2].title,
+      requested_at: at(-2, 9),
+      confirmed_at: at(-30, 18),
+      confirmed_starts_at: at(3, 18),
+      amount_minor: 90_000,
+    },
+  ],
+  notification_failures: [
+    {
+      id: labId(19, 0),
+      kind: "reschedule",
+      channel: "in_app",
+      attempts: 5,
+      completed_at: at(-1, 4),
+      error_code: "23503",
+    },
+  ],
+});
