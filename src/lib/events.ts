@@ -44,7 +44,10 @@ export type EventDetail = EventRecord & {
   poster: string | null;
   next_session: string | null;
   starting_price: number | null;
+  /** Only the catalogue sends this, and only from browse_events. */
+  booking?: "open" | "sold_out" | "closed";
 };
+export type EventSession = EventDetail["sessions"][number];
 export type EventReview = {
   id: string;
   event_id: string;
@@ -131,23 +134,44 @@ export const submissionSchema = draftSchema.superRefine((v, ctx) => {
 });
 export type EventInput = z.infer<typeof draftSchema>;
 export const versionSchema = z.number().int().positive();
-export const catalogueSchema = z.object({
-  q: z.string().trim().max(160).default(""),
-  category: z.union([z.enum(categories), z.literal("")]).default(""),
-  location: z.string().trim().max(100).default(""),
-  date: z
-    .string()
-    .default("")
-    .refine(
-      (v) =>
-        !v ||
-        (/^\d{4}-\d{2}-\d{2}$/.test(v) &&
-          Number.isFinite(Date.parse(v)) &&
-          new Date(v).toISOString().slice(0, 10) === v),
-      "Enter a valid date.",
-    ),
-  page: z.coerce.number().int().min(1).max(1000).default(1),
-});
+const cataloguePrice = optionalNumber(z.number().finite().min(0).max(10000000));
+export const catalogueSchema = z
+  .object({
+    q: z.string().trim().max(160).default(""),
+    category: z.union([z.enum(categories), z.literal("")]).default(""),
+    location: z.string().trim().max(100).default(""),
+    date: z
+      .string()
+      .default("")
+      .refine(
+        (v) =>
+          !v ||
+          (/^\d{4}-\d{2}-\d{2}$/.test(v) &&
+            Number.isFinite(Date.parse(v)) &&
+            new Date(v).toISOString().slice(0, 10) === v),
+        "Enter a valid date.",
+      ),
+    when: z.enum(["today", "weekend", "week", ""]).default(""),
+    /** Whole prices in BDT, as people type them. */
+    min: cataloguePrice,
+    max: cataloguePrice,
+    available: z
+      .enum(["1", ""])
+      .default("")
+      .transform((v) => v === "1"),
+    sort: z.enum(["soonest", "price", "newest"]).default("soonest"),
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+  })
+  .refine((v) => v.min === null || v.max === null || v.min <= v.max, {
+    path: ["max"],
+    message: "The highest price must not be below the lowest.",
+  });
+export const posterWidths = [320, 640, 960, 1280] as const;
+/** `v` lets the browser keep its copy until the event changes. */
+export const posterUrl = (
+  event: Pick<EventDetail, "id" | "version">,
+  width: (typeof posterWidths)[number],
+) => `/api/event-posters/${event.id}?v=${event.version}&w=${width}`;
 export type CatalogueFilters = z.infer<typeof catalogueSchema>;
 export const dhakaInput = (value?: string | null) =>
   value
@@ -161,10 +185,62 @@ export const dhakaDate = (value: string | null) =>
         timeStyle: "short",
       }).format(new Date(value))
     : "Schedule not set";
+const dhakaParts = (value: string, options: Intl.DateTimeFormatOptions) =>
+  Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", ...options })
+      .formatToParts(new Date(value))
+      .map(({ type, value: text }) => [type, text]),
+  );
+/** "Thu 24 Dec", with the year only when it is not this one. Built from parts,
+    because browsers and Node.js punctuate the ready-made format differently. */
+export function dhakaDay(value: string | null) {
+  if (!value) return "Date not set";
+  const part = dhakaParts(value, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  const year = dhakaParts(new Date().toISOString(), { year: "numeric" }).year;
+  return `${part.weekday} ${part.day} ${part.month}${part.year === year ? "" : ` ${part.year}`}`;
+}
+/** "19:00" */
+export function dhakaTime(value: string | null) {
+  if (!value) return "Time not set";
+  const { hour, minute } = dhakaParts(value, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  return `${hour}:${minute}`;
+}
+/** Why a session cannot be booked, or null when it can. */
+export const sessionClosed = (session: EventSession, now: number) =>
+  session.canceled_at
+    ? "Canceled"
+    : !session.starts_at
+      ? "Not scheduled"
+      : session.ends_at && Date.parse(session.ends_at) <= now
+        ? "Ended"
+        : Date.parse(session.starts_at) <= now
+          ? "Started"
+          : null;
 export const bdt = (minor: number | null) =>
   minor === null
     ? "Price not set"
     : `BDT ${(minor / 100).toLocaleString("en-BD", { maximumFractionDigits: 2 })}`;
+/** The lowest price, for a card. "Free" only when no ticket costs anything. */
+export const fromPrice = (
+  event: Pick<EventDetail, "starting_price" | "tickets">,
+) =>
+  event.tickets.length && event.tickets.every((t) => t.price_minor === 0)
+    ? "Free"
+    : event.starting_price === null
+      ? "Price not set"
+      : `From ${bdt(event.starting_price)}`;
+/** Marks Bangla text so browsers and screen readers handle it as Bangla. */
+export const textLang = (text: string) =>
+  /[\u0980-\u09ff]/.test(text) ? "bn" : undefined;
 export function eventInput(event: EventDetail): EventInput {
   return {
     title: event.title,

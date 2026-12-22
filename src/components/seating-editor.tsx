@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { EventDetail } from "@/lib/events";
@@ -9,7 +11,7 @@ export function SeatingEditor({ event }: { event: EventDetail }) {
   const router = useRouter();
   return (
     <section className="panel mt-6">
-      <h2 className="text-xl font-bold">Demo concert hall seating</h2>
+      <h2 className="text-xl">Demo concert hall seating</h2>
       <p className="my-3">
         Assign numbered seats to one ticket category. Other categories remain
         general admission. Saving a published layout returns the event to draft
@@ -49,22 +51,22 @@ export function SeatingEditor({ event }: { event: EventDetail }) {
       >
         <fieldset
           disabled={busy || event.status === "pending_review"}
-          className="flex flex-wrap items-end gap-4"
+          className="flex flex-wrap items-end gap-4 text-sm font-medium"
         >
           <label>
             Ticket category
-            <select name="category" className="block rounded border p-2">
+            <Select name="category" className="mt-1.5 min-w-56">
               {event.tickets.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name} (capacity {t.capacity})
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             Rows
-            <input
-              className="block w-20 rounded border p-2"
+            <Input
+              className="mt-1.5 w-24"
               name="rows"
               type="number"
               min={1}
@@ -75,8 +77,8 @@ export function SeatingEditor({ event }: { event: EventDetail }) {
           </label>
           <label>
             Seats per row
-            <input
-              className="block w-20 rounded border p-2"
+            <Input
+              className="mt-1.5 w-24"
               name="columns"
               type="number"
               min={1}

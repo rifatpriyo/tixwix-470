@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { protectedPage } from "@/services/context";
 import { EventRepository } from "@/repositories/events";
 import { EventEditor } from "@/components/event-editor";
-import { EventHistory, EventPoster } from "@/components/event-info";
+import { EventHistory } from "@/components/event-info";
+import { EventPoster } from "@/components/event-poster";
 import { z } from "zod";
 export default async function EditEvent({
   params,
@@ -32,8 +33,8 @@ export default async function EditEvent({
         </Link>
       </div>
       {event.poster && (
-        <div className="mt-6 max-w-md">
-          <EventPoster event={event} />
+        <div className="mt-6 max-w-64">
+          <EventPoster event={event} fit="contain" alt="Current poster" />
         </div>
       )}
       <EventEditor key={`${event.id}:${event.version}`} event={event} />

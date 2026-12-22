@@ -8,6 +8,7 @@ test("landing and authentication screens are usable without horizontal overflow"
   await expect(
     page.getByRole("link", { name: "Become a host", exact: true }),
   ).toBeVisible();
+  await expect(page.getByText(/later release/)).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -106,6 +107,23 @@ test("event filters are labelled and preserved in the URL", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+test("an event the public cannot see is a real 404 everywhere", async ({
+  page,
+  request,
+}) => {
+  const response = await page.goto("/events/no-such-event");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("link", { name: /events/i })).not.toHaveCount(0);
+  for (const path of [
+    "/events/no-such-event/opengraph-image",
+    "/api/events/no-such-event/calendar",
+  ]) {
+    const hidden = await request.get(path);
+    // 503 only when Supabase is not configured at all.
+    expect([404, 503]).toContain(hidden.status());
+    expect(hidden.headers()["cache-control"]).toContain("private");
+  }
 });
 test("registration rejects forged roles and cross-origin requests", async ({
   request,

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { z } from "zod";
 import { body, endpoint, json, mutationGuard } from "@/controllers/http";
 import { requestContext } from "@/services/context";
@@ -9,8 +10,10 @@ import {
   catalogueSchema,
   draftSchema,
   eventStatuses,
+  posterWidths,
   versionSchema,
 } from "@/lib/events";
+import { calendarFile } from "@/lib/calendar";
 import { AppError } from "@/lib/errors";
 import { appOrigin } from "@/lib/config";
 const uuid = z.string().uuid();
@@ -118,6 +121,41 @@ export function publicDetail(slug: string) {
     return json({ event });
   });
 }
+/** `?session=` picks one; otherwise the next session that has not started. */
+export function eventCalendar(request: Request, slug: string) {
+  return endpoint(async () => {
+    const wanted = uuid
+      .nullable()
+      .parse(new URL(request.url).searchParams.get("session"));
+    const event = await publicEvents().find(slug, true);
+    const session = event?.sessions
+      .filter((s) => !s.canceled_at && s.starts_at && s.ends_at)
+      .sort((a, b) => Date.parse(a.starts_at!) - Date.parse(b.starts_at!))
+      .find((s) =>
+        wanted ? s.id === wanted : Date.parse(s.starts_at!) > Date.now(),
+      );
+    if (!event || !session) throw new AppError(404, "Session unavailable.");
+    const url = new URL(`/events/${event.slug}`, appOrigin(request.url)).href;
+    return new Response(
+      calendarFile(
+        event,
+        {
+          id: session.id,
+          starts_at: session.starts_at!,
+          ends_at: session.ends_at!,
+        },
+        url,
+      ),
+      {
+        headers: {
+          "Content-Type": "text/calendar; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="tixwix-event.ics"',
+          "Cache-Control": "private, no-store",
+        },
+      },
+    );
+  });
+}
 export function uploadPoster(request: Request, id: string) {
   return endpoint(async () => {
     if (
@@ -181,21 +219,46 @@ export function uploadPoster(request: Request, id: string) {
     return json({ path }, 201);
   });
 }
+async function resizePoster(original: Blob, width: number) {
+  try {
+    const image = await sharp(Buffer.from(await original.arrayBuffer()), {
+      // A 5 MB file can decode to far more pixels than a poster needs.
+      limitInputPixels: 50_000_000,
+    })
+      .rotate()
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+    return new Blob([new Uint8Array(image)], { type: "image/webp" });
+  } catch {
+    // An image sharp cannot read is still worth showing at its own size.
+    return original;
+  }
+}
 export function posterImage(request: Request, id: string) {
   return endpoint(async () => {
     uuid.parse(id);
+    const params = new URL(request.url).searchParams;
+    const width = z.coerce
+      .number()
+      .refine((n) => (posterWidths as readonly number[]).includes(n))
+      .nullable()
+      .parse(params.get("w"));
     const context = await requestContext(request);
     const repo = context ? new EventRepository(context.db) : publicEvents();
     const event = await repo.find(id);
     if (!event?.poster) throw new AppError(404, "Poster unavailable.");
-    const { data, error } = await repo.db.storage
-      .from("event-posters")
-      .download(event.poster);
-    if (error || !data) throw new AppError(404, "Poster unavailable.");
-    return new Response(data, {
+    const data = await repo.posterFile(event.poster);
+    if (!data) throw new AppError(404, "Poster unavailable.");
+    const image = width ? await resizePoster(data, width) : data;
+    return new Response(image, {
       headers: {
-        "Content-Type": data.type,
-        "Cache-Control": "private, no-store, max-age=0",
+        "Content-Type": image.type,
+        // Never public: a published event can be withdrawn at any time.
+        "Cache-Control":
+          params.get("v") === String(event.version)
+            ? "private, max-age=86400"
+            : "private, no-store, max-age=0",
         Vary: "Cookie, Authorization",
         "X-Content-Type-Options": "nosniff",
       },

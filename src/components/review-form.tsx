@@ -61,7 +61,7 @@ export function ReviewForm({ id }: { id: string }) {
                 value={value}
                 checked={decision === value}
                 onChange={() => setDecision(value)}
-                className="accent-primary"
+                className="size-5 accent-primary"
               />
               {label}
             </label>

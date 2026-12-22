@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/field";
@@ -32,7 +33,6 @@ export function CheckInPanel({
   const [error, setError] = useState("");
   const inFlight = useRef(false);
   const sessions = events.find((event) => event.id === eventId)?.sessions ?? [];
-  const selectClass = "mt-2 block w-full rounded-md border bg-white p-3";
 
   const verify = useCallback(
     async (credential: string) => {
@@ -111,9 +111,9 @@ export function CheckInPanel({
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium">
           Event
-          <select
+          <Select
             value={eventId}
-            className={selectClass}
+            className="mt-2"
             disabled={busy}
             onChange={(e) => {
               const event = events.find((event) => event.id === e.target.value);
@@ -126,13 +126,13 @@ export function CheckInPanel({
                 {event.title || "Untitled event"}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="text-sm font-medium">
           Session (Asia/Dhaka)
-          <select
+          <Select
             value={sessionId}
-            className={selectClass}
+            className="mt-2"
             disabled={busy || !sessions.length}
             onChange={(event) => selectSession(event.target.value)}
           >
@@ -145,7 +145,7 @@ export function CheckInPanel({
             ) : (
               <option value="">No scheduled sessions</option>
             )}
-          </select>
+          </Select>
         </label>
       </div>
       <form onSubmit={manual} className="flex flex-wrap items-start gap-3">
@@ -163,7 +163,7 @@ export function CheckInPanel({
             disabled={busy || !sessionId}
           />
         </div>
-        <div className="flex flex-wrap gap-2 pt-7">
+        <div className="flex flex-wrap gap-2 sm:pt-5.5">
           <Button disabled={busy || !sessionId}>
             {busy ? "Checking…" : "Check in"}
           </Button>
@@ -187,7 +187,7 @@ export function CheckInPanel({
         aria-live="polite"
         className={
           result?.status === "accepted"
-            ? "rounded-md border bg-secondary p-3 text-primary"
+            ? "rounded-lg bg-success-soft p-4 text-success-soft-foreground"
             : "text-sm"
         }
       >

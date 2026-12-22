@@ -1,15 +1,20 @@
 import Link from "next/link";
+import { CalendarIcon } from "@radix-ui/react-icons";
+import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 export default function UnavailableEvent() {
   return (
     <div className="page">
-      <h1 className="page-title">Event unavailable</h1>
-      <p className="my-5 text-muted-foreground">
-        This event is not currently published. Explore other upcoming
-        experiences.
-      </p>
-      <Link href="/events" className="text-link">
-        Back to events
-      </Link>
+      <EmptyState
+        heading="h1"
+        icon={<CalendarIcon />}
+        title="Event unavailable"
+        description="This event is not published right now. The organizer may be updating it."
+      >
+        <Link href="/events" className={buttonVariants()}>
+          Back to events
+        </Link>
+      </EmptyState>
     </div>
   );
 }

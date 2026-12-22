@@ -1,8 +1,12 @@
 "use client";
+import { Notice } from "@/components/ui/notice";
+import { Select } from "@/components/ui/select";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   categories,
   eventInput,
@@ -89,17 +93,17 @@ export function EventEditor({ event }: { event?: EventDetail }) {
         Status: {record?.status.replaceAll("_", " ") ?? "New draft"}
       </p>
       {record?.status === "published" && (
-        <p className="mb-6 rounded-lg bg-amber-50 p-4 text-amber-950">
+        <Notice tone="warning" className="mb-6">
           Saving any changes, including the poster, schedule or price, returns
           this event to draft and removes it from public pages until approved
           again. Opening this editor does not withdraw it.
-        </p>
+        </Notice>
       )}
       {locked && (
-        <p className="mb-6">
+        <Notice className="mb-6">
           Your submission is being reviewed. Editing is paused until the
           administrator decides.
-        </p>
+        </Notice>
       )}
       <form
         onSubmit={(e) => {
@@ -134,18 +138,12 @@ export function EventEditor({ event }: { event?: EventDetail }) {
               error={errors.description}
             />
           </div>
-          <div>
-            <label
-              htmlFor="category"
-              className="mb-2 block text-sm font-medium"
-            >
-              Category
-            </label>
-            <select
+          <div className="space-y-2">
+            <Label htmlFor="category">Category</Label>
+            <Select
               id="category"
               name="category"
               defaultValue={initial?.category ?? ""}
-              className="h-11 w-full rounded-md border bg-white px-3"
               aria-describedby="category-error"
             >
               <option value="">Choose a category</option>
@@ -154,10 +152,12 @@ export function EventEditor({ event }: { event?: EventDetail }) {
                   {c}
                 </option>
               ))}
-            </select>
-            <p id="category-error" className="text-sm text-destructive">
-              {errors.category?.[0]}
-            </p>
+            </Select>
+            {errors.category && (
+              <p id="category-error" className="text-sm text-destructive">
+                {errors.category[0]}
+              </p>
+            )}
           </div>
           <Field
             name="venue_name"
@@ -234,12 +234,12 @@ export function EventEditor({ event }: { event?: EventDetail }) {
           JPEG, PNG or WebP, up to 5 MB. Save your first draft before uploading.
           After uploading, save the draft to apply the poster.
         </p>
-        <input
+        <Input
           id="poster"
           type="file"
           accept="image/png,image/jpeg,image/webp"
           disabled={busy || locked || !record}
-          className="my-3 block max-w-full"
+          className="my-3 max-w-md py-1.5"
           onChange={async (e) => {
             const file = e.target.files?.[0];
             if (!file || !record) return;

@@ -18,7 +18,7 @@ The Sprint 1 migrations were applied to development Supabase project `euuastddgh
 - Customer cancellations and refunds, operational session changes, timed waitlist offers, and an in-app inbox. See the [Sprint 3 handoff](docs/sprint-3-division-1.md) for demo and worker setup.
 - JSON APIs shared by the website and a future Flutter client.
 
-**F1 and the Division 2 F17 event moderation workflow are implemented. F5 remains partial** because price and availability filters and full sorting remain. Separate venue, session, and ticket records provide the **F2–F4 foundations**. The first editor handles one session and ticket category. Sprint 2 Division 2 implements F8 and F10–F12, with signed demo payments for F9. A real gateway remains outstanding under F9. See the [checkout and admission handoff](docs/sprint-2-division-2.md) for setup, verification, and a faculty demo.
+**F1 and the Division 2 F17 event moderation workflow are implemented. F5 is complete in this code** but its price, availability, date range and sort controls stay hidden until the project owner applies `supabase/migrations/20261222140000_catalogue_filters.sql`. Without it the older search keeps working. Separate venue, session, and ticket records provide the **F2–F4 foundations**. The first editor handles one session and ticket category. Sprint 2 Division 2 implements F8 and F10–F12, with signed demo payments for F9. A real gateway remains outstanding under F9. See the [checkout and admission handoff](docs/sprint-2-division-2.md) for setup, verification, and a faculty demo.
 
 ## Architecture
 
@@ -74,6 +74,10 @@ npm run test:e2e -- --workers=2
 
 The [Division 2 report](docs/sprint-1-division-2.md) records actual results and opt-in hosted integration/browser commands. Mocked identity and embedded PostgreSQL tests are distinguished from real Supabase tests; skipped suites are not passes. Run a production build before browser checks and free port 3000 first. Reports, credentials and local configuration remain ignored.
 
+## Design lab
+
+`npm run dev` also serves [/lab](http://127.0.0.1:3000/lab): every interface component and main screen, drawn from fixtures in `src/app/lab`. It sends nothing to the API, and production builds leave it out. With the development server running, `npm run lab:shots` saves every screen in both themes to `.qa/lab` and fails on sideways scrolling, browser errors or a request that leaves the lab. `npm run test:lab` tests how the Home, Explore and event screens behave there, with an accessibility scan. It needs no database, and starts the development server if none is running. `npm run lab:hall` photographs the 3D hall in every room, size and view to `.qa/hall`, and prints its draw calls and frame times with the graphics card they came from.
+
 ## Faculty demonstration
 
 Use separate approved-host and admin browser profiles, plus an incognito visitor.
@@ -91,8 +95,8 @@ Full instructions: [Division 2 handoff](docs/sprint-1-division-2.md).
 
 | Document                                           | Purpose                                                        |
 | -------------------------------------------------- | -------------------------------------------------------------- |
-| [Sprint 2 Division 2](docs/sprint-2-division-2.md) | Demo payments, promos, tickets, check-in, and API contracts      |
-| [Sprint 2 Division 1](docs/sprint-2-division-1.md) | Seating, preview, and reservation handoff                       |
+| [Sprint 2 Division 2](docs/sprint-2-division-2.md) | Demo payments, promos, tickets, check-in, and API contracts    |
+| [Sprint 2 Division 1](docs/sprint-2-division-1.md) | Seating, preview, and reservation handoff                      |
 | [Division 2 progress](docs/sprint-1-division-2.md) | Scope, migrations, verification and faculty demo               |
 | [Event JSON API](docs/division-2-api.md)           | Endpoints, payloads, errors, permissions and publication rules |
 | [Division 1 handoff](docs/sprint-1-division-1.md)  | Historical account and host-verification record                |
@@ -112,7 +116,7 @@ The image in `docs/images/homepage.png` is the historical Division 1 interface, 
 Implemented by [mercyous14](https://github.com/mercyous14), extending the team's existing event creation, moderation and discovery workflows:
 
 - Session-specific numbered seats and general-admission inventory, with host controls for assigning a small concert-hall layout.
-- Keyboard-accessible seat selection and an on-demand Three.js audience-view preview, including different front/rear viewpoints and a fallback when 3D is unavailable.
+- Keyboard-accessible seat selection and an on-demand 3D hall built with Three.js from the event's own seats: a concert hall, cinema, comedy club, sports stand or auditorium by category. Visitors can look round it, take a tour, pick seats, see the approximate view from any seat and compare two. The seat map keeps working when 3D is unavailable.
 - Atomic 10-minute reservations with pending checkout, stored BDT price breakdowns, retry protection, refresh recovery, cancellation and database-clock expiry.
 - Availability updates, owner-only reservation access, and safeguards against host edits that would invalidate allocated inventory.
 - JSON APIs for future Flutter/payment integration, an additive migration, reproducible local demo data, and database/browser verification.

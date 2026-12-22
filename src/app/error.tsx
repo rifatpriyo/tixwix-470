@@ -1,15 +1,23 @@
 "use client";
-import { Button } from "@/components/ui/button";
-export default function ErrorPage({ reset }: { reset: () => void }) {
+import Link from "next/link";
+import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+// `retry` fetches the page again; `reset` would only redraw the same failure.
+export default function ErrorPage({ retry }: { retry: () => void }) {
   return (
-    <div className="page">
-      <section className="panel max-w-xl" role="alert">
-        <h1 className="text-2xl font-semibold">We couldn’t load this page.</h1>
-        <p className="my-5 text-muted-foreground">
-          Your data may be temporarily unavailable. Try again in a moment.
-        </p>
-        <Button onClick={() => reset()}>Try again</Button>
-      </section>
+    <div className="page" role="alert">
+      <EmptyState
+        heading="h1"
+        icon={<ExclamationTriangleIcon />}
+        title="We couldn’t load this page"
+        description="The service may be busy or your connection may have dropped. Nothing you booked has changed."
+      >
+        <Button onClick={() => retry()}>Try again</Button>
+        <Link href="/" className={buttonVariants({ variant: "outline" })}>
+          Go to the home page
+        </Link>
+      </EmptyState>
     </div>
   );
 }

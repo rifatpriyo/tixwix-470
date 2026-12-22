@@ -2,7 +2,13 @@
 
 ## Current scope
 
-This repository implements **Sprint 1, Divisions 1 and 2**. The next division must be requested separately. F17 includes host verification and the Division 2 event correction/publication workflow. F5 remains partial; F2–F4 have data foundations only. Do not label all Sprint 1 requirements complete.
+This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) and Sprint 3 Division 1: accounts and host verification, event drafts and moderation, public discovery, numbered and general admission seating with timed reservations, promo codes, signed **demo** payments, QR tickets and check-in, refunds, reschedules, waitlists and an in-app inbox. The handoffs in `docs/` record what was verified and how.
+
+F5 (price and availability filters, full sorting) works only where the owner has applied `20261222140000_catalogue_filters.sql`. Elsewhere the site falls back to the older search and hides those controls; keep that fallback.
+
+Still partial, so do not call them complete: F2 (one mapped category, at most 8 rows of 12 seats), and F9 (no real payment gateway).
+
+The interface is being redesigned in parts. `docs/ui-overhaul/PLAN.md` is the owner's request for that work and describes the design direction. Do one part at a time, when asked.
 
 Preserve existing work and unrelated changes. Never reset a shared/production database. Do not commit credentials, `.env.local`, generated browser reports, or privileged keys.
 
@@ -25,3 +31,13 @@ Do not use it for general programming concepts, business logic debugging, code r
 2. Pick by name, relevance, snippet coverage, source reputation and benchmark score. Use a version-specific ID when the user specified a version.
 3. Call `query-docs` with the selected ID and a specific full question.
 4. Use the fetched documentation.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

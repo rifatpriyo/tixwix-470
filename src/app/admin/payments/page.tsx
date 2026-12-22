@@ -34,7 +34,7 @@ export default async function Payments({
         <ul className="mt-6 grid gap-4 md:grid-cols-2">
           {entries.slice(0, pageSize).map((entry) => (
             <li key={entry.reference} className="panel space-y-2">
-              <h2 className="text-lg font-semibold">{entry.event_title}</h2>
+              <h2 className="text-lg">{entry.event_title}</h2>
               <p>{reconciliationMessages[entry.reason]}</p>
               <p className="subtle">
                 {dhakaDate(entry.received_at)} (Asia/Dhaka) · Reported{" "}

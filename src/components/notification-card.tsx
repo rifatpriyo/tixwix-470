@@ -11,7 +11,7 @@ export function NotificationCard({ notice }: { notice: Notice }) {
   return (
     <article className="panel space-y-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="text-lg font-semibold">{notice.title}</h2>
+        <h2 className="text-lg">{notice.title}</h2>
         <p className="subtle">
           {notice.read_at ? "Read" : "Unread"} ·{" "}
           {dhakaDate(notice.delivered_at)} (Asia/Dhaka)

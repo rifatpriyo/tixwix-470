@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,7 +27,7 @@ export function OverallRefundReview({ refund }: { refund: RefundRecord }) {
         });
       }}
     >
-      <h3 className="font-semibold capitalize">
+      <h3 className="capitalize text-lg">
         {refund.state} · {bdt(refund.amount_minor)}
       </h3>
       <p className="subtle break-all">
@@ -40,15 +41,11 @@ export function OverallRefundReview({ refund }: { refund: RefundRecord }) {
       ))}
       <label className="grid gap-1">
         Verified provider outcome
-        <select
-          name="outcome"
-          required
-          className="rounded-md border bg-background p-2"
-        >
+        <Select name="outcome" required>
           <option value="">Choose outcome</option>
           <option value="succeeded">Succeeded</option>
           <option value="failed">Failed</option>
-        </select>
+        </Select>
       </label>
       <label className="grid gap-1">
         Final provider reference (UUID)
@@ -94,7 +91,7 @@ export function LegacyPolicyReview({
         });
       }}
     >
-      <h3 className="font-semibold">{review.event_title}</h3>
+      <h3 className="text-lg">{review.event_title}</h3>
       <p className="subtle break-all">
         Booking {review.booking_id} · {bdt(review.amount_minor)}
       </p>
@@ -104,15 +101,11 @@ export function LegacyPolicyReview({
       </p>
       <label className="grid gap-1">
         Decision
-        <select
-          name="decision"
-          required
-          className="rounded-md border bg-background p-2"
-        >
+        <Select name="decision" required>
           <option value="">Choose decision</option>
           <option value="approved">Approve reviewed policy</option>
           <option value="rejected">Reject review</option>
-        </select>
+        </Select>
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1">

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { Field } from "@/components/field";
@@ -80,7 +81,7 @@ function CampaignForm({
 
   return (
     <section className="panel">
-      <h2 className="text-xl font-semibold">
+      <h2 className="text-xl">
         {campaign ? `Edit ${campaign.code}` : "Create a campaign"}
       </h2>
       <form className="mt-5 space-y-4" onSubmit={submit}>
@@ -96,10 +97,10 @@ function CampaignForm({
             required
             hint="Use letters, digits, hyphens or underscores."
           />
-          <label className="space-y-2 text-sm font-medium">
-            Discount type
-            <select
-              className="block h-11 w-full rounded-md border bg-white px-3"
+          <div className="space-y-2">
+            <Label htmlFor="kind">Discount type</Label>
+            <Select
+              id="kind"
               value={kind}
               onChange={(event) =>
                 setKind(event.target.value === "percent" ? "percent" : "fixed")
@@ -107,8 +108,8 @@ function CampaignForm({
             >
               <option value="fixed">Fixed BDT amount</option>
               <option value="percent">Percentage</option>
-            </select>
-          </label>
+            </Select>
+          </div>
           <Field
             name="value"
             label={kind === "fixed" ? "Discount (BDT)" : "Discount (%)"}
@@ -172,7 +173,7 @@ function CampaignForm({
               id="promo-enabled"
               name="enabled"
               type="checkbox"
-              className="size-4 accent-primary"
+              className="size-5 accent-primary"
               defaultChecked={campaign?.enabled ?? true}
             />
             <Label htmlFor="promo-enabled">Campaign enabled</Label>
@@ -207,7 +208,7 @@ export function PromoManager({
     <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)]">
       <section className="panel space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xl font-semibold">Campaigns</h2>
+          <h2 className="text-xl">Campaigns</h2>
           {edited && (
             <Button variant="outline" onClick={() => setSelected(undefined)}>
               New campaign

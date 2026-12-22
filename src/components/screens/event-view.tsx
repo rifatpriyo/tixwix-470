@@ -1,0 +1,203 @@
+/* eslint-disable @next/next/no-img-element -- The poster endpoint checks access and resizes. */
+import {
+  CalendarIcon,
+  ExternalLinkIcon,
+  PersonIcon,
+  SewingPinIcon,
+} from "@radix-ui/react-icons";
+import { EventPoster } from "@/components/event-poster";
+import { PosterAccent } from "@/components/poster-accent";
+import { SeatBooking } from "@/components/seat-booking";
+import { ShareButton } from "@/components/share-button";
+import { TicketBar } from "@/components/ticket-bar";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  bdt,
+  dhakaDay,
+  dhakaTime,
+  fromPrice,
+  posterUrl,
+  sessionClosed,
+  textLang,
+  type EventDetail,
+} from "@/lib/events";
+
+function Fact({
+  icon,
+  children,
+}: {
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="flex gap-3">
+      <span
+        aria-hidden
+        className="mt-1 shrink-0 text-event [&_svg]:size-[1.1rem]"
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">{children}</div>
+    </li>
+  );
+}
+
+export function EventView({
+  event,
+  seated,
+  now,
+}: {
+  event: EventDetail;
+  /** True when the event has numbered seats to choose from. */
+  seated: boolean;
+  now: number;
+}) {
+  const open = event.sessions
+    .filter((session) => !sessionClosed(session, now))
+    .sort((a, b) => Date.parse(a.starts_at!) - Date.parse(b.starts_at!));
+  const next = open[0];
+  const action = seated ? "Choose seats" : "Choose tickets";
+  const price = fromPrice(event);
+  const { venue } = event;
+  const address =
+    venue && [venue.address, venue.city].filter(Boolean).join(", ");
+  return (
+    <>
+      <PosterAccent
+        category={event.category}
+        className="relative isolate overflow-hidden bg-background text-foreground"
+      >
+        {event.poster && (
+          <div aria-hidden className="poster-backdrop">
+            <img src={posterUrl(event, 320)} alt="" />
+          </div>
+        )}
+        <div className="mx-auto grid max-w-6xl items-center gap-x-12 gap-y-6 px-4 pt-6 pb-10 sm:px-8 md:grid-cols-[minmax(0,20rem)_1fr] md:py-14">
+          <EventPoster
+            event={event}
+            morph
+            priority
+            fit="contain"
+            alt={`${event.title || "Event"} poster`}
+            sizes="(max-width: 768px) 208px, 320px"
+            className="mx-auto w-52 shadow-overlay md:w-full"
+          />
+          <div className="min-w-0">
+            {event.category !== "other" && (
+              <p className="font-semibold capitalize text-event">
+                {event.category}
+              </p>
+            )}
+            <h1
+              lang={textLang(event.title)}
+              className="page-title mt-1 break-words lg:text-6xl"
+            >
+              {event.title}
+            </h1>
+            <ul className="mt-6 space-y-4">
+              <Fact icon={<CalendarIcon />}>
+                {next ? (
+                  <>
+                    <p className="font-semibold tabular-nums">
+                      {dhakaDay(next.starts_at)}, {dhakaTime(next.starts_at)} to{" "}
+                      {dhakaTime(next.ends_at)}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Dhaka time
+                      {open.length > 1 &&
+                        `. ${open.length - 1} more ${open.length === 2 ? "session" : "sessions"} to choose from`}
+                    </p>
+                  </>
+                ) : (
+                  <p className="font-semibold">
+                    No session is open for booking.
+                  </p>
+                )}
+              </Fact>
+              {venue && (
+                <Fact icon={<SewingPinIcon />}>
+                  <p lang={textLang(venue.name)} className="font-semibold">
+                    {venue.name}
+                  </p>
+                  <p
+                    lang={textLang(address!)}
+                    className="text-sm text-muted-foreground"
+                  >
+                    {address}
+                  </p>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${address}`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-link inline-flex min-h-9 items-center gap-1.5 text-sm"
+                  >
+                    Get directions
+                    <ExternalLinkIcon aria-label="(opens Google Maps in a new tab)" />
+                  </a>
+                </Fact>
+              )}
+              <Fact icon={<PersonIcon />}>
+                <p>
+                  <span className="text-muted-foreground">Organized by</span>{" "}
+                  <span lang={textLang(event.organizer_name)}>
+                    {event.organizer_name}
+                  </span>
+                </p>
+              </Fact>
+            </ul>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              {next && (
+                <a
+                  href="#tickets"
+                  className={buttonVariants({
+                    size: "lg",
+                    className: "max-md:hidden",
+                  })}
+                >
+                  {action}
+                </a>
+              )}
+              <ShareButton title={event.title} />
+              <p className="font-semibold tabular-nums max-md:hidden">
+                {price}
+              </p>
+            </div>
+          </div>
+        </div>
+      </PosterAccent>
+      <div className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-8">
+        <div className="grid gap-10 py-10 md:grid-cols-[1.7fr_1fr] md:gap-14">
+          <section aria-labelledby="about">
+            <h2 id="about" className="mb-3 text-3xl">
+              About
+            </h2>
+            <p
+              className="max-w-prose whitespace-pre-wrap break-words"
+              lang={textLang(event.description)}
+            >
+              {event.description || "No description yet."}
+            </p>
+          </section>
+          <section aria-labelledby="prices">
+            <h2 id="prices" className="mb-3 text-3xl">
+              Tickets
+            </h2>
+            <ul className="divide-y border-y">
+              {event.tickets.map((ticket) => (
+                <li
+                  key={ticket.id}
+                  lang={textLang(ticket.name)}
+                  className="py-3 font-medium tabular-nums"
+                >
+                  {ticket.name} · {bdt(ticket.price_minor)}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+        <SeatBooking event={event} now={now} />
+      </div>
+      {next && <TicketBar price={price} action={action} />}
+    </>
+  );
+}

@@ -1,4 +1,5 @@
 "use client";
+import { Notice } from "@/components/ui/notice";
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -42,13 +43,10 @@ export function AuthForm({
   if (result.message)
     return (
       <div className="space-y-6">
-        <div
-          role="status"
-          className="rounded-lg border border-primary/30 bg-secondary p-5"
-        >
-          <h2 className="mb-2 text-xl font-semibold">Check your inbox</h2>
+        <Notice tone="success" role="status">
+          <h2 className="text-xl">Check your inbox</h2>
           <p>{result.message}</p>
-        </div>
+        </Notice>
         <Link href="/login" className="text-link">
           Back to sign in
         </Link>
@@ -62,10 +60,10 @@ export function AuthForm({
       noValidate
     >
       {!configured && (
-        <p role="status" className="rounded-lg border bg-muted p-4 text-sm">
+        <Notice role="status">
           Account services are awaiting setup. Registration and sign in will be
           available once Supabase is connected.
-        </p>
+        </Notice>
       )}
       {register && (
         <Field
@@ -99,16 +97,13 @@ export function AuthForm({
         }
       />
       {result.error && (
-        <p
-          role="alert"
-          className="rounded-lg bg-red-50 p-3 text-sm text-destructive"
-        >
+        <Notice tone="danger" role="alert">
           {result.error}
-        </p>
+        </Notice>
       )}
       <Button
         type="submit"
-        className="h-11 w-full"
+        className="w-full"
         disabled={pending || !configured}
       >
         {pending

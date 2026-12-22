@@ -82,6 +82,11 @@ export type Database = {
       host_application_reviews: Table<Review>;
       events: Table<EventRecord>;
       event_reviews: Table<EventReview>;
+      event_ticket_categories: Table<{
+        id: string;
+        event_id: string;
+        inventory_kind: "numbered" | "general_admission";
+      }>;
     };
     Views: { event_details: { Row: EventDetail; Relationships: [] } };
     Functions: {
@@ -282,6 +287,26 @@ export type Database = {
           p_feedback: string | null;
         };
         Returns: EventRecord;
+      };
+      browse_events: {
+        Args: {
+          p_query: string;
+          p_category: string;
+          p_location: string;
+          p_from: string | null;
+          p_to: string | null;
+          p_min: number | null;
+          p_max: number | null;
+          p_available: boolean;
+          p_sort: string;
+          p_page: number;
+        };
+        Returns: {
+          events: EventDetail[];
+          total: number;
+          page: number;
+          pageSize: number;
+        };
       };
       search_events: {
         Args: {

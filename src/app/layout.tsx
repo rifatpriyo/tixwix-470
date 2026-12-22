@@ -1,12 +1,21 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import "@fontsource/geist/400.css";
 import "@fontsource/geist/500.css";
 import "@fontsource/geist/600.css";
 import "@fontsource/geist/700.css";
+// Split by script: browsers fetch the 440 KB Bangla file only on pages that
+// contain Bangla text.
+import "@fontsource-variable/anek-bangla/wdth.css";
 import "./globals.css";
+import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
+import { appOrigin } from "@/lib/config";
+import { parseTheme, themeColor, themeCookie } from "@/lib/theme";
 
 export const metadata: Metadata = {
+  // Share images need a whole address.
+  metadataBase: new URL(appOrigin("http://localhost:3000")),
   title: {
     default: "TixWix | Good things happen together",
     template: "%s | TixWix",
@@ -14,30 +23,31 @@ export const metadata: Metadata = {
   description:
     "Discover upcoming events in Dhaka and beyond, or create and publish your next event as an approved organizer.",
 };
+const currentTheme = async () =>
+  parseTheme((await cookies()).get(themeCookie)?.value);
+export async function generateViewport(): Promise<Viewport> {
+  return { themeColor: themeColor[await currentTheme()] };
+}
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const theme = await currentTheme();
   return (
-    <html lang="en">
+    <html lang="en" data-theme={theme}>
       <body className="flex min-h-dvh flex-col">
         <a
           href="#main"
-          className="sr-only fixed left-4 top-4 z-50 rounded-md bg-white p-3 focus:not-sr-only"
+          className="fixed top-3 left-4 z-60 -translate-y-20 rounded-md bg-primary px-4 py-3 font-medium text-primary-foreground focus:translate-y-0"
         >
           Skip to content
         </a>
-        <Navigation />
+        <Navigation theme={theme} />
         <main id="main" className="flex-1">
           {children}
         </main>
-        <footer className="border-t">
-          <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 px-5 py-6 text-xs text-muted-foreground sm:px-8">
-            <span>© TixWix · Made for shared experiences.</span>
-            <span>Discover events. Share experiences.</span>
-          </div>
-        </footer>
+        <Footer />
       </body>
     </html>
   );

@@ -31,7 +31,7 @@ export default async function PostPurchaseReview({
         <h1 className="page-title mt-4">Refund and notification review</h1>
       </div>
       <section className="grid gap-3">
-        <h2 className="text-xl font-semibold">Refund reconciliation</h2>
+        <h2 className="text-xl">Refund reconciliation</h2>
         {review.refunds.length ? (
           review.refunds
             .slice(0, pageSize)
@@ -43,7 +43,7 @@ export default async function PostPurchaseReview({
         )}
       </section>
       <section className="grid gap-3">
-        <h2 className="text-xl font-semibold">Legacy purchase policies</h2>
+        <h2 className="text-xl">Legacy purchase policies</h2>
         {review.legacy_reviews.length ? (
           review.legacy_reviews
             .slice(0, pageSize)
@@ -55,7 +55,7 @@ export default async function PostPurchaseReview({
         )}
       </section>
       <section className="grid gap-3">
-        <h2 className="text-xl font-semibold">Failed notifications</h2>
+        <h2 className="text-xl">Failed notifications</h2>
         {review.notification_failures.length ? (
           review.notification_failures.slice(0, pageSize).map((item) => (
             <article key={item.id} className="panel">

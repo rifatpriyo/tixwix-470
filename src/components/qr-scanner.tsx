@@ -102,7 +102,7 @@ export function QrScanner({
         ref={video}
         muted
         playsInline
-        className="aspect-video w-full max-w-lg rounded-lg bg-foreground object-contain"
+        className="aspect-video w-full max-w-lg rounded-lg bg-black object-contain"
         aria-label="QR scanner camera preview"
       />
     </div>

@@ -1,12 +1,17 @@
 "use client";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
+import { CalendarIcon } from "@radix-ui/react-icons";
 import { PreviewBoundary } from "@/components/preview-boundary";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { SessionPicker } from "@/components/session-picker";
 import { WaitlistJoin } from "@/components/waitlist";
-import { bdt, dhakaDate, type EventDetail } from "@/lib/events";
+import { bdt, posterUrl, sessionClosed, type EventDetail } from "@/lib/events";
+import { roomFor } from "@/lib/hall/layout";
 import {
   checkoutSchema,
   type Inventory,
@@ -15,7 +20,12 @@ import {
 } from "@/lib/reservations";
 const Preview = dynamic(() => import("@/components/seat-preview"), {
   ssr: false,
-  loading: () => <p>Loading 3D preview…</p>,
+  // As tall as the hall, so the page does not jump when it arrives.
+  loading: () => (
+    <p className="grid h-[clamp(300px,min(62vh,105vw),600px)] place-items-center rounded-xl border">
+      Loading 3D preview…
+    </p>
+  ),
 });
 function readRetry(key: string) {
   try {
@@ -24,7 +34,14 @@ function readRetry(key: string) {
     return null;
   }
 }
-export function SeatBooking({ event }: { event: EventDetail }) {
+export function SeatBooking({
+  event,
+  now,
+}: {
+  event: EventDetail;
+  /** The server's clock, so both sides draw the same sessions as open. */
+  now: number;
+}) {
   const sessions = [...event.sessions].sort(
     (a, b) =>
       Date.parse(a.starts_at ?? "") - Date.parse(b.starts_at ?? "") ||
@@ -33,8 +50,11 @@ export function SeatBooking({ event }: { event: EventDetail }) {
   );
   const [session, setSession] = useState(
     () =>
-      (sessions.find((candidate) => !candidate.canceled_at) ?? sessions[0])
-        ?.id ?? "",
+      (
+        sessions.find((candidate) => !sessionClosed(candidate, now)) ??
+        sessions.find((candidate) => !candidate.canceled_at) ??
+        sessions[0]
+      )?.id ?? "",
   );
   const [inventory, setInventory] = useState<Inventory | null>(null),
     [selected, setSelected] = useState<string[]>([]),
@@ -66,6 +86,15 @@ export function SeatBooking({ event }: { event: EventDetail }) {
     }, 0);
     return () => clearTimeout(restore);
   }, [event.id, event.sessions]);
+  const hall = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!preview) return;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    hall.current?.scrollIntoView({
+      block: "nearest",
+      behavior: calm ? "auto" : "smooth",
+    });
+  }, [preview]);
   const request = useRef<CheckoutInput | null>(null);
   const router = useRouter();
   const refresh = useCallback(async () => {
@@ -103,6 +132,19 @@ export function SeatBooking({ event }: { event: EventDetail }) {
   function reset() {
     request.current = null;
     setMessage("");
+  }
+  /** The seat map and the 3D hall pick seats the same way. Answers whether
+      that changed the choice. */
+  function pick(seat: Seat) {
+    setFocused(seat);
+    if (!seat.available || busy) return false;
+    reset();
+    setSelected((prev) =>
+      prev.includes(seat.id)
+        ? prev.filter((id) => id !== seat.id)
+        : [...prev, seat.id],
+    );
+    return true;
   }
   async function checkout() {
     if (busy) return;
@@ -170,6 +212,9 @@ export function SeatBooking({ event }: { event: EventDetail }) {
     }
   }
   const current = inventory?.session_id === session ? inventory : null;
+  const picked = sessions.find(
+    (candidate) => candidate.id === session && !sessionClosed(candidate, now),
+  );
   const chosen = current?.seats.filter((s) => selected.includes(s.id)) ?? [];
   const total =
     chosen.reduce(
@@ -184,40 +229,41 @@ export function SeatBooking({ event }: { event: EventDetail }) {
       0,
     ) ?? 0);
   return (
-    <section className="panel mt-8" aria-labelledby="tickets-title">
-      <h2 id="tickets-title" className="text-2xl font-bold">
+    <section id="tickets" className="panel" aria-labelledby="tickets-title">
+      <h2 id="tickets-title" className="mb-6 text-3xl">
         Choose your tickets
       </h2>
-      <label className="my-4 block">
-        Session (Asia/Dhaka)
-        <select
-          className="mt-2 block w-full rounded border p-3"
-          value={session}
-          disabled={busy}
-          onChange={(e) => {
-            setSession(e.target.value);
-            setSelected([]);
-            setQuantities({});
-            setFocused(null);
-            reset();
-          }}
+      <SessionPicker
+        sessions={sessions}
+        value={session}
+        disabled={busy}
+        now={now}
+        onChange={(id) => {
+          setSession(id);
+          setSelected([]);
+          setQuantities({});
+          setFocused(null);
+          reset();
+        }}
+      />
+      {picked && (
+        <a
+          href={`/api/events/${event.slug}/calendar?session=${picked.id}`}
+          className="text-link mt-1 mb-4 inline-flex min-h-11 items-center gap-2 text-sm"
         >
-          {sessions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {dhakaDate(s.starts_at)}
-              {s.canceled_at && " · Canceled"}
-            </option>
-          ))}
-        </select>
-      </label>
+          <CalendarIcon aria-hidden />
+          Add to calendar
+        </a>
+      )}
       {current ? (
         <>
-          <p className="text-sm">
-            Availability refreshes every 3 seconds. Your tickets are reserved
-            when checkout succeeds.
-          </p>
-          {!current.eligible && (
-            <p role="status">
+          {current.eligible ? (
+            <p className="subtle">
+              Availability refreshes every 3 seconds. Your tickets are reserved
+              when checkout succeeds.
+            </p>
+          ) : (
+            <p role="status" className="mt-4 font-medium">
               {current.canceled
                 ? "This session has been canceled."
                 : "This session is no longer accepting reservations."}
@@ -225,7 +271,7 @@ export function SeatBooking({ event }: { event: EventDetail }) {
           )}
           {current.seats.length > 0 ? (
             <>
-              <div className="my-5 rounded bg-secondary p-3 text-center font-semibold">
+              <div className="my-5 rounded-md bg-secondary p-3 text-center text-sm font-semibold">
                 STAGE
               </div>
               <div className="overflow-x-auto pb-3" aria-label="Seat map">
@@ -242,18 +288,16 @@ export function SeatBooking({ event }: { event: EventDetail }) {
                             aria-pressed={selected.includes(s.id)}
                             aria-label={`${s.label}, ${s.available ? "available" : "unavailable"}`}
                             aria-disabled={!s.available || busy}
-                            className={`h-11 min-w-11 rounded border text-sm ${!s.available ? "bg-gray-200 text-gray-500" : selected.includes(s.id) ? "bg-primary text-primary-foreground" : "bg-white"}`}
+                            className={cn(
+                              "h-11 min-w-11 rounded-t-lg rounded-b-sm border text-sm font-medium tabular-nums transition-colors",
+                              !s.available
+                                ? "border-dashed text-muted-foreground line-through"
+                                : selected.includes(s.id)
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-input bg-field hover:border-primary",
+                            )}
                             onFocus={() => setFocused(s)}
-                            onClick={() => {
-                              setFocused(s);
-                              if (!s.available || busy) return;
-                              reset();
-                              setSelected((prev) =>
-                                prev.includes(s.id)
-                                  ? prev.filter((id) => id !== s.id)
-                                  : [...prev, s.id],
-                              );
-                            }}
+                            onClick={() => pick(s)}
                           >
                             {s.label}
                           </button>
@@ -262,7 +306,7 @@ export function SeatBooking({ event }: { event: EventDetail }) {
                   ),
                 )}
               </div>
-              <p className="text-sm">
+              <p className="subtle mb-4">
                 Tab between seats; press Enter or Space to select. Unavailable
                 seats can still be previewed.
               </p>
@@ -288,15 +332,28 @@ export function SeatBooking({ event }: { event: EventDetail }) {
                 <>
                   <Button
                     variant="outline"
-                    disabled={!focused}
+                    aria-expanded={preview}
                     onClick={() => setPreview((v) => !v)}
                   >
                     {preview ? "Hide 3D preview" : "Explore 3D seat view"}
                   </Button>
-                  {preview && focused && (
-                    <PreviewBoundary>
-                      <Preview seat={focused} seats={current.seats} />
-                    </PreviewBoundary>
+                  {preview && (
+                    <div ref={hall} className="mt-4 scroll-my-24">
+                      <PreviewBoundary>
+                        <Preview
+                          key={current.session_id}
+                          seat={focused}
+                          seats={current.seats}
+                          room={roomFor(event.category)}
+                          categories={current.categories}
+                          chosen={chosen
+                            .filter((seat) => seat.available)
+                            .map((seat) => seat.id)}
+                          onPick={pick}
+                          poster={event.poster ? posterUrl(event, 960) : null}
+                        />
+                      </PreviewBoundary>
+                    </div>
                   )}
                 </>
               ) : (
@@ -314,16 +371,16 @@ export function SeatBooking({ event }: { event: EventDetail }) {
           {current.categories
             .filter((c) => c.kind === "general_admission")
             .map((c) => (
-              <label key={c.id} className="my-4 block">
+              <label key={c.id} className="my-5 block text-sm font-medium">
                 {c.name} · {bdt(c.price_minor)} · {c.remaining} remaining
-                <input
+                <Input
                   aria-label={`${c.name} quantity`}
                   type="number"
                   min={0}
                   max={Math.min(20, c.remaining ?? 0)}
                   value={quantities[c.id] ?? 0}
                   disabled={busy}
-                  className="ml-3 w-20 rounded border p-2"
+                  className="mt-2 w-28"
                   onChange={(e) => {
                     reset();
                     setQuantities((q) => ({

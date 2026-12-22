@@ -57,12 +57,12 @@ export function BookingCare({
 
   return (
     <section className="panel mt-6 space-y-4" aria-labelledby="booking-options">
-      <h2 id="booking-options" className="text-xl font-semibold">
+      <h2 id="booking-options" className="text-xl">
         Changes and refunds
       </h2>
       {care.schedule && (
-        <div className="space-y-1 rounded-md border bg-secondary p-3">
-          <h3 className="font-semibold">
+        <div className="space-y-1 rounded-lg bg-warning-soft p-4 text-warning-soft-foreground">
+          <h3 className="text-lg">
             {care.schedule.action === "cancel"
               ? "Session canceled"
               : "Session rescheduled"}
@@ -84,7 +84,6 @@ export function BookingCare({
           {pendingChoice && (
             <Button
               className="mt-2"
-              variant="outline"
               disabled={busy}
               onClick={() =>
                 run({ action: "accept", change_id: care.schedule?.id })
@@ -145,7 +144,7 @@ export function BookingCare({
           >
             <input
               type="checkbox"
-              className="mt-1"
+              className="mt-0.5 size-5 accent-primary"
               disabled={!option.eligible || pendingChoice}
               checked={
                 option.eligible && (pendingChoice || picked.includes(option.id))
@@ -205,7 +204,7 @@ export function BookingCare({
       )}
       {care.refunds.length > 0 && (
         <div className="space-y-2">
-          <h3 className="font-semibold">Refund history</h3>
+          <h3 className="text-lg">Refund history</h3>
           {care.refunds.map((refund) => (
             <article
               key={refund.id}

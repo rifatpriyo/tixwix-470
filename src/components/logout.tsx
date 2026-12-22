@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef } from "react";
+import { ExitIcon } from "@radix-ui/react-icons";
 import { Button } from "@/components/ui/button";
 import { mutate } from "@/lib/client-api";
 export function Logout() {
@@ -10,7 +11,7 @@ export function Logout() {
     <div>
       <Button
         variant="ghost"
-        size="sm"
+        className="w-full justify-start px-3 font-medium has-[>svg]:px-3"
         disabled={pending}
         onClick={async () => {
           if (lock.current) return;
@@ -29,10 +30,11 @@ export function Logout() {
           }
         }}
       >
+        <ExitIcon aria-hidden />
         {pending ? "Signing out…" : "Sign out"}
       </Button>
       {error && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="px-3 py-1 text-sm text-destructive">
           {error}
         </p>
       )}

@@ -26,7 +26,7 @@ export default async function Register() {
         </div>
       </div>
       <section className="panel w-full max-w-lg">
-        <h2 className="mb-6 text-2xl font-semibold">Create your account</h2>
+        <h2 className="mb-6 text-2xl">Create your account</h2>
         <AuthForm mode="register" configured={supabaseConfigured()} />
       </section>
     </div>

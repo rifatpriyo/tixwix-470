@@ -28,7 +28,7 @@ export default async function MyTickets({
         <ul className="mt-6 grid gap-4 md:grid-cols-2">
           {bookings.slice(0, pageSize).map((booking) => (
             <li key={booking.id} className="panel">
-              <h2 className="text-xl font-semibold">{booking.event_title}</h2>
+              <h2 className="text-xl">{booking.event_title}</h2>
               <p className="subtle mt-2">
                 {booking.venue_name} · {dhakaDate(booking.starts_at)}{" "}
                 (Asia/Dhaka)
