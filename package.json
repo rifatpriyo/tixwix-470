@@ -18,6 +18,7 @@
     "test:postgres": "node tests/native/reservations.mjs",
     "worker:post-purchase": "node --env-file-if-exists=.env.local scripts/post-purchase-worker.mjs",
     "test:preview": "node scripts/verify-preview.mjs",
+    "test:lab": "playwright test --config playwright.lab.config.ts",
     "lab:shots": "node scripts/lab-shots.mjs"
   },
   "dependencies": {
@@ -41,6 +42,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "^0.5.15",
     "@eslint/js": "^10.0.1",
     "@next/eslint-plugin-next": "16.4.5",
