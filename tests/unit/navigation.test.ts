@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Role } from "@/lib/domain";
-import { accountGroups } from "@/lib/navigation";
+import { accountGroups, currentHref, workspaceGroups } from "@/lib/navigation";
 
 const hrefs = (...roles: Role[]) =>
   accountGroups(roles).flatMap((group) => group.links.map((link) => link.href));
@@ -27,5 +27,37 @@ describe("account menu", () => {
       ...hrefs("admin"),
     ]))
       expect(existsSync(`src/app${href}/page.tsx`), href).toBe(true);
+  });
+});
+
+describe("workspace menu", () => {
+  it("has the same places as the account menu, without the action", () => {
+    const places = workspaceGroups(["customer", "host", "admin"]).flatMap(
+      ({ links }) => links.map(({ href }) => href),
+    );
+    expect(places).toEqual(
+      hrefs("customer", "host", "admin").filter(
+        (href) => href !== "/host/events/new",
+      ),
+    );
+  });
+  it("marks the place a page belongs to", () => {
+    const host = workspaceGroups(["customer", "host"]);
+    const admin = workspaceGroups(["customer", "admin"]);
+    const marked: [string, typeof host, string | null][] = [
+      ["/dashboard", host, "/dashboard"],
+      ["/dashboard/tickets", host, "/dashboard/tickets"],
+      ["/dashboard/unknown", host, "/dashboard"],
+      ["/host/events/new", host, "/host"],
+      ["/host/events/1/operations", host, "/host"],
+      ["/manage/events/1/promos", host, "/host"],
+      ["/manage/events/1/promos", admin, "/admin/events"],
+      ["/admin/events/1", admin, "/admin/events"],
+      ["/admin", admin, null],
+      ["/check-in", admin, "/check-in"],
+      ["/hosting", host, null],
+    ];
+    for (const [path, groups, href] of marked)
+      expect(currentHref(path, groups), path).toBe(href);
   });
 });

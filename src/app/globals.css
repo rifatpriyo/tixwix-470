@@ -151,6 +151,14 @@
   --event-accent: var(--category-sports);
 }
 
+:root {
+  --site-width: 72rem;
+}
+/* Work needs more room than reading. The header and footer go along. */
+body:has([data-workspace]) {
+  --site-width: 80rem;
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -263,6 +271,48 @@
     inset: 0 calc(var(--notch) + 7px) auto;
     border-top: 2px dashed var(--border-strong);
     opacity: 0.7;
+  }
+}
+
+/* A table for work. In a narrow place every row becomes a small card, with the
+   column names beside the values. */
+@layer components {
+  .record-table {
+    @apply w-full border-separate border-spacing-0 text-left text-sm;
+  }
+  .record-table thead th {
+    @apply border-b pr-6 pb-2 font-medium text-muted-foreground;
+  }
+  .record-table tbody :is(th, td) {
+    @apply border-b py-3.5 pr-6 align-top font-normal break-words;
+  }
+  .record-table :is(th, td):last-child {
+    @apply pr-0;
+  }
+  .record-table [data-end] {
+    @apply text-right tabular-nums;
+  }
+  @container (width < 40rem) {
+    .record-table,
+    .record-table tbody {
+      display: block;
+    }
+    .record-table thead {
+      @apply sr-only;
+    }
+    .record-table tbody tr {
+      @apply mb-3 grid gap-2.5 rounded-xl border bg-card p-4;
+    }
+    .record-table tbody :is(th, td) {
+      @apply border-0 p-0 text-left;
+    }
+    .record-table tbody td[data-label] {
+      @apply grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-left;
+    }
+    .record-table tbody td[data-label]::before {
+      content: attr(data-label);
+      @apply text-muted-foreground;
+    }
   }
 }
 

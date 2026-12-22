@@ -29,7 +29,7 @@ const columns = [
 export function Footer() {
   return (
     <footer className="mt-10 border-t bg-card">
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
+      <div className="mx-auto max-w-(--site-width) px-4 py-10 sm:px-8">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="col-span-2 sm:col-span-1">
             <Logo />
