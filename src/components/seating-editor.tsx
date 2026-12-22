@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import { CubeIcon } from "@radix-ui/react-icons";
+import { EventWork } from "@/components/event-work";
 import { PreviewBoundary } from "@/components/preview-boundary";
 import { SeatMap } from "@/components/seat-map";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ export function SeatingEditor({
   event: EventDetail;
   current: SeatingNow | null;
 }) {
-  const router = useRouter();
+  const work = use(EventWork)!;
   const [category, setCategory] = useState(
     current?.category ?? event.tickets[0]?.id ?? "",
   );
@@ -50,10 +50,14 @@ export function SeatingEditor({
   const [built, setBuilt] = useState(size);
   const [room, setRoom] = useState(false);
   const [seat, setSeat] = useState<Seat | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const busy = saving || work.refreshing;
   const [message, setMessage] = useState<{ text: string; bad: boolean }>();
   const box = useRef<HTMLDivElement>(null);
   const engine = useRef<Hall | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  /** The button cannot be used while it works, so it loses the focus. */
+  const back = useRef(false);
   const { rows, columns } = size;
   const seats = useMemo(
     () => draftSeats(rows, columns, category),
@@ -66,13 +70,18 @@ export function SeatingEditor({
   const ticket = event.tickets.find(({ id }) => id === category);
   const total = rows * columns;
   const over = ticket?.capacity != null && total > ticket.capacity;
-  const locked = event.status === "pending_review";
+  const locked = work.status === "pending_review";
   const kind = roomFor(event.category || "other");
 
   useEffect(() => {
     const later = setTimeout(() => setBuilt({ rows, columns }), 250);
     return () => clearTimeout(later);
   }, [rows, columns]);
+  useEffect(() => {
+    if (busy || !back.current) return;
+    back.current = false;
+    if (document.activeElement === document.body) button.current?.focus();
+  }, [busy]);
   // The room loads once the section is in view, on a device that can draw it.
   useEffect(() => {
     const target = box.current;
@@ -95,14 +104,15 @@ export function SeatingEditor({
     setMessage(undefined);
   };
   async function save() {
-    setBusy(true);
+    back.current = true;
+    setSaving(true);
     setMessage(undefined);
     try {
       const response = await fetch(`/api/host/events/${event.id}/seating`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          version: event.version,
+          version: work.version,
           category_id: category,
           rows,
           columns,
@@ -114,11 +124,11 @@ export function SeatingEditor({
       setMessage({
         bad: false,
         text:
-          event.status === "published"
+          work.status === "published"
             ? "Seating saved. The event is a draft again: submit it for review."
             : "Seating saved.",
       });
-      router.refresh();
+      work.refresh();
     } catch (error) {
       setMessage({
         bad: true,
@@ -128,7 +138,7 @@ export function SeatingEditor({
             : "Could not reach TixWix. Try again.",
       });
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
   const last = String.fromCharCode(64 + rows);
@@ -212,6 +222,7 @@ export function SeatingEditor({
               />
             </div>
             <Button
+              ref={button}
               type="button"
               variant="outline"
               disabled={busy || locked || over}
@@ -246,7 +257,7 @@ export function SeatingEditor({
             )
           )}
           <div aria-live="polite">
-            {message && (
+            {message && !busy && (
               <p
                 className={cn(
                   "mt-3 text-sm font-medium",

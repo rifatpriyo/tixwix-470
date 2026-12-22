@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import {
   CheckCircledIcon,
   CircleIcon,
@@ -11,6 +11,7 @@ import { CardPreview } from "@/components/event-card";
 import { described, Field, FieldHelp } from "@/components/field";
 import { LeaveGuard } from "@/components/leave-guard";
 import { PosterFallback } from "@/components/event-poster";
+import { EventWork } from "@/components/event-work";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -109,6 +110,8 @@ export function EventEditor({
     event && justSaved === event.id ? { text: saved } : null,
   );
   const [errors, setErrors] = useState<Errors>({});
+  /** The seating was saved, and this page does not have the new version yet. */
+  const [refreshing, refresh] = useTransition();
   const [now] = useState(() => Date.now());
   const locked = record?.status === "pending_review";
 
@@ -536,7 +539,18 @@ export function EventEditor({
           </fieldset>
         </form>
         <div className="mt-8 border-t pt-7">
-          {children ?? (
+          {children && record ? (
+            <EventWork
+              value={{
+                version: record.version,
+                status: record.status,
+                refreshing,
+                refresh: () => refresh(() => router.refresh()),
+              }}
+            >
+              {children}
+            </EventWork>
+          ) : (
             <section aria-labelledby="seating">
               <h2 id="seating" className="text-2xl">
                 Seating
@@ -604,7 +618,7 @@ export function EventEditor({
                 type="submit"
                 form="event-form"
                 variant={dirty || !record ? "default" : "outline"}
-                disabled={!!busy}
+                disabled={!!busy || refreshing}
                 className="flex-1 px-4 sm:px-5"
               >
                 {busy === "save" ? "Saving…" : "Save draft"}
@@ -612,7 +626,11 @@ export function EventEditor({
               <Button
                 variant={dirty || !record ? "outline" : "default"}
                 disabled={
-                  !!busy || dirty || !record || record.status === "published"
+                  !!busy ||
+                  refreshing ||
+                  dirty ||
+                  !record ||
+                  record.status === "published"
                 }
                 className="flex-1 px-4 sm:px-5"
                 onClick={submit}

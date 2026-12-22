@@ -163,6 +163,35 @@ test.describe("the event editor", () => {
     await expect(text).toContainText("rows A to H");
     await expect(text).toContainText("The most is 8 rows of 12.");
   });
+
+  test("the draft and its seating can be saved right after each other", async ({
+    page,
+  }) => {
+    await open(page, "/lab/editor-draft");
+    const seating = page.getByRole("region", { name: "Seating" });
+    const assign = seating.getByRole("button", { name: "Assign seating" });
+    const submit = page.getByRole("button", { name: "Submit for review" });
+    await page.getByLabel("City", { exact: true }).fill("Dhaka");
+
+    // The page is slow to come back with what was saved.
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route(/[?&]_rsc=/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByRole("status")).toContainText("Draft saved");
+    await assign.focus();
+    await page.keyboard.press("Enter");
+    // Submitting now would name a version that no longer exists.
+    await expect(submit).toBeDisabled();
+    await expect(seating.getByText("Seating saved.")).toHaveCount(0);
+    release();
+    await expect(seating.getByText("Seating saved.")).toBeVisible();
+    await expect(submit).toBeEnabled();
+    await expect(assign).toBeFocused();
+  });
 });
 
 test("shows what a cancellation does before it can be confirmed", async ({

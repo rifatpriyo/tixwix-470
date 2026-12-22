@@ -7,10 +7,13 @@ const json = (data: unknown, status = 200) =>
 
 /** What the editor saved last on this screen. */
 let draft: EventInput | null = null;
+/** The version that save led to. Asking with an older one is refused. */
+let newest = 0;
 /** Tickets that the lab's door has let in, and when. */
 let inside = new Map<string, string>();
 export function resetWork() {
   draft = null;
+  newest = 0;
   inside = new Map();
 }
 
@@ -59,9 +62,13 @@ export function work(
   const event = path.match(/^\/api\/host\/events\/([^/]+)(\/\w+)?$/);
   if (!event) return json({ ok: true });
   const [, id, step] = event;
-  const saved = (version: number, status = "draft") =>
-    json({ event: { id, version: version + 1, status } });
+  const saved = (version: number, status = "draft") => {
+    newest = version + 1;
+    return json({ event: { id, version: newest, status } });
+  };
   if (step === "/poster") return json({ path: `lab/${id}/poster.webp` });
+  if (sent().version < newest)
+    return json({ error: "This event has changed. Refresh first." }, 409);
   if (step === "/submit") {
     const input =
       draft ??
