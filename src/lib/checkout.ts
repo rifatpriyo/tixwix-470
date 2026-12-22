@@ -76,6 +76,29 @@ export type PromoCampaign = z.infer<typeof promoCampaignSchema> & {
   event_id: string;
   version: number;
 };
+/** What a campaign is doing now. */
+export const promoState = (
+  campaign: Pick<PromoCampaign, "enabled" | "starts_at" | "ends_at">,
+  now: number,
+) =>
+  !campaign.enabled
+    ? "off"
+    : Date.parse(campaign.ends_at) <= now
+      ? "ended"
+      : Date.parse(campaign.starts_at) > now
+        ? "scheduled"
+        : "running";
+/** What is left to pay, counted as apply_checkout_promo counts it. Only for an
+    example: the database works out what a customer pays. */
+export const afterPromo = (
+  { kind, value }: Pick<PromoCampaign, "kind" | "value">,
+  subtotal: number,
+) =>
+  subtotal -
+  Math.min(
+    subtotal,
+    kind === "percent" ? Math.floor((subtotal * value) / 100) : value,
+  );
 export type PaymentAttempt = {
   id: string;
   booking_id: string;
