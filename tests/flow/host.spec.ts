@@ -60,7 +60,7 @@ test("a host creates an event, corrects it and sees it published", async ({
   const hall = host.getByRole("region", { name: "Seating" });
   await hall.getByRole("spinbutton", { name: "Rows", exact: true }).fill("2");
   await hall.getByRole("spinbutton", { name: "Seats per row" }).fill("3");
-  await expect(hall.getByText(/^6 seats, rows A to B/)).toBeVisible();
+  await expect(hall.getByText("6 seats. The most is 600.")).toBeVisible();
   await button(host, "Assign seating").click();
   await expect(hall.getByText("Seating saved.")).toBeVisible();
   await button(host, "Submit for review").click();
