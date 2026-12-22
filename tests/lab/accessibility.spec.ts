@@ -75,12 +75,21 @@ const screens = [
   "work-error",
   "work-missing",
 ];
+/** Halls of 400 to 600 seats. The page is quick, but the scan looks at each seat. */
+const bigHalls = [
+  "event-theatre",
+  "event-full",
+  "editor-hall",
+  "editor-booked",
+  "admin-event-hall",
+];
 for (const theme of ["dark", "light"])
   for (const screen of screens)
     test(`${screen} has no accessibility faults with the lights ${theme === "dark" ? "down" : "up"}`, async ({
       page,
       baseURL,
     }) => {
+      test.slow(bigHalls.includes(screen), "many seats to scan");
       await page
         .context()
         .addCookies([{ name: "tixwix-lights", value: theme, url: baseURL! }]);
