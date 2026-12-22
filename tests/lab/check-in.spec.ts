@@ -23,6 +23,21 @@ const heard = (page: Page) =>
     (window as unknown as { heard: string[] }).heard.splice(0),
   );
 
+test("says where the person sits", async ({ page }) => {
+  await open(page, "/lab/check-in");
+  const code = page.getByLabel("Ticket code");
+  await code.fill("AB-balcony");
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
+  await expect(answer(page)).toContainText("Entry accepted.");
+  await expect(answer(page)).toContainText("Balcony B7");
+  await expect(answer(page)).toContainText("Balcony seat");
+  await expect(answer(page)).toHaveCount(0);
+  // The list of the last tickets names the seat too.
+  await expect(
+    page.getByRole("complementary", { name: "This device" }),
+  ).toContainText("Balcony B7");
+});
+
 test("scans one ticket after another without a tap in between", async ({
   page,
 }) => {

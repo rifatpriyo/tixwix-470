@@ -32,7 +32,9 @@ import {
   letIn,
   outcomes,
   sessionNow,
+  placeOf,
   type Outcome,
+  type Place,
 } from "@/lib/check-in";
 import type { AdmissionEvent, CheckInResult } from "@/lib/checkout";
 import { doorMemory, useDoorMemory } from "@/lib/door-memory";
@@ -44,6 +46,7 @@ type Checked = {
   code: string;
   outcome: Outcome;
   detail: string;
+  place: Place | null;
   at: string;
 };
 
@@ -177,6 +180,7 @@ export function CheckInPanel({
       setBusy(true);
       let outcome: Outcome = "unchecked";
       let detail = noAnswer;
+      let place: Place | null = null;
       let answered = true;
       if (!credential.trim() || credential.trim().length > 128) {
         outcome = "invalid";
@@ -196,6 +200,7 @@ export function CheckInPanel({
             await response.json();
           if (response.ok && data.result) {
             outcome = data.result.status;
+            place = placeOf(data.result);
             if ("checked_in_at" in data.result)
               detail = `Let in: ${letIn(data.result.checked_in_at, Date.now())}.`;
           } else if (data.error) detail = data.error;
@@ -214,6 +219,7 @@ export function CheckInPanel({
         code: credential.trim(),
         outcome,
         detail,
+        place,
         at: new Date().toISOString(),
       };
       signal(outcomes[outcome].tone, doorMemory.read());
@@ -417,9 +423,18 @@ export function CheckInPanel({
                   <Badge variant={badge[outcomes[ticket.outcome].tone]}>
                     {outcomes[ticket.outcome].short}
                   </Badge>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    …{ticket.code.slice(-4)}
-                  </span>
+                  {ticket.place ? (
+                    <span
+                      lang={textLang(ticket.place.label)}
+                      className="min-w-0 truncate"
+                    >
+                      {ticket.place.label}
+                    </span>
+                  ) : (
+                    <span className="font-mono text-xs text-muted-foreground">
+                      …{ticket.code.slice(-4)}
+                    </span>
+                  )}
                   <span className="ml-auto">{dhakaTime(ticket.at)}</span>
                 </li>
               ))}
@@ -534,6 +549,7 @@ export function CheckInPanel({
                 <DoorResult
                   key={shown.key}
                   outcome={shown.outcome}
+                  place={shown.place}
                   detail={
                     <DialogPrimitive.Description>
                       {detail}

@@ -141,6 +141,13 @@ export function DoorResultStates() {
           <DoorResult
             still
             outcome={outcome}
+            place={
+              outcome === "accepted"
+                ? { label: "Balcony B7", category: "Balcony seat" }
+                : outcome === "already_checked_in"
+                  ? { label: "Standing floor", category: null }
+                  : null
+            }
             detail={<p>{detail}</p>}
             next={outcome === "unchecked" ? "Skip this ticket" : "Next ticket"}
             onContinue={() => {}}

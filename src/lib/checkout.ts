@@ -175,7 +175,14 @@ export type AdmissionEvent = {
   sessions: { id: string; starts_at: string }[];
 };
 export type CheckInResult =
-  | { status: "accepted" | "already_checked_in"; checked_in_at: string }
+  | {
+      status: "accepted" | "already_checked_in";
+      checked_in_at: string;
+      /** The seat, or the category's name for a ticket without one. Both of
+          these are missing in databases without sections. */
+      label?: string;
+      category_name?: string;
+    }
   | { status: "invalid" | "wrong_session" };
 
 export const ticketCode = (code: string) =>

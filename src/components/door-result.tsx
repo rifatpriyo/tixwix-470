@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { outcomes, type Outcome, type Tone } from "@/lib/check-in";
+import { outcomes, type Outcome, type Place, type Tone } from "@/lib/check-in";
+import { textLang } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
 const fills: Record<Tone, string> = {
@@ -24,12 +25,15 @@ const button =
 export function DoorResult({
   outcome,
   detail,
+  place,
   onContinue,
   onRetry,
   next,
   still,
 }: {
   outcome: Outcome;
+  /** Where the person sits, when the answer says so. */
+  place?: Place | null;
   detail: React.ReactNode;
   onContinue: () => void;
   /** Asks about the same ticket again. */
@@ -74,6 +78,24 @@ export function DoorResult({
           <path d={signs[tone]} />
         </svg>
         <h2 className="max-w-xl text-4xl sm:text-6xl">{title}</h2>
+        {place && (
+          <p className="max-w-xl">
+            <span
+              lang={textLang(place.label)}
+              className="block font-display text-3xl leading-tight font-bold break-words tabular-nums sm:text-4xl"
+            >
+              {place.label}
+            </span>
+            {place.category && (
+              <span
+                lang={textLang(place.category)}
+                className="block text-lg font-medium"
+              >
+                {place.category}
+              </span>
+            )}
+          </p>
+        )}
         <div className="max-w-md text-lg font-medium">{detail}</div>
       </div>
       <div className="mx-auto grid w-full max-w-md gap-3">

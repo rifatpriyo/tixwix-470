@@ -43,6 +43,14 @@ export const outcomes: Record<
   },
 };
 
+/** Where to send somebody: the seat, and its ticket category in small. */
+export function placeOf(result: CheckInResult) {
+  if (!("label" in result) || !result.label) return null;
+  const { label, category_name: category } = result;
+  return { label, category: category && category !== label ? category : null };
+}
+export type Place = NonNullable<ReturnType<typeof placeOf>>;
+
 const hour = 3_600_000;
 const start = (session: { starts_at: string }) =>
   new Date(session.starts_at).getTime();
