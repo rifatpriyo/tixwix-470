@@ -34,10 +34,12 @@ function picture(width: number, height: number, ratio = 16 / 9) {
 
 export function measure(layout: Layout, room: RoomKind): Dims {
   const edge = edges[room];
-  const top = layout.heights.at(-1)!;
-  // A cross aisle behind the last row, where the overview camera stands.
+  const { top, balcony } = layout;
+  // A cross aisle behind the last row, where the overview camera stands. Above
+  // a balcony it stands higher, and needs none.
   const back =
-    layout.back + (room === "sports" ? 1.5 : room === "comedy" ? 2.5 : 3);
+    layout.back +
+    (room === "sports" || balcony ? 1.5 : room === "comedy" ? 2.5 : 3);
   const halfWidth = Math.max(
     layout.halfWidth + (room === "sports" ? 0.9 : 1.5),
     room === "comedy" ? 3.6 : 4.2,
@@ -60,15 +62,22 @@ export function measure(layout: Layout, room: RoomKind): Dims {
       focus: { x: 0, y: 0.6, z: edge.z - depth * 0.42 },
       space: {
         min: { x: -halfWidth - 3, y: 0.4, z: far + 1 },
-        max: { x: halfWidth + 3, y: height + 30, z: back + 3.5 },
+        max: {
+          x: halfWidth + 3,
+          y: height + 50,
+          z: back + (balcony ? (back - edge.z) * 0.35 : 3.5),
+        },
       },
     };
   }
   const small = room === "comedy";
   const height = clamp(
-    Math.max(top + (small ? 3.4 : 4.6), halfWidth * (small ? 0.78 : 1.2)),
+    Math.max(
+      top + (small || balcony ? 3.4 : 4.6),
+      halfWidth * (small ? 0.78 : 1.2),
+    ),
     small ? 4.2 : 6.2,
-    15,
+    Math.max(15, top + 3.4),
   );
   const depth =
     room === "cinema"
@@ -117,13 +126,13 @@ export function measure(layout: Layout, room: RoomKind): Dims {
         z: room === "cinema" ? 0.9 : front + 1.2,
       },
       // Rooms are open above the lamps, so the top view needs no hole.
-      max: { x: halfWidth - 0.5, y: height + 30, z: back - 0.35 },
+      // Behind a balcony the camera goes back over the wall, which is only
+      // drawn from inside, to see the seats before it.
+      max: {
+        x: halfWidth - 0.5,
+        y: height + 50,
+        z: balcony ? back + (back - front) * 0.35 : back - 0.35,
+      },
     },
   };
-}
-/** Floor height below a point in the seating. */
-export function floorAt(layout: Layout, x: number, z: number) {
-  // Rows are arcs around (0, -9); see layout.ts.
-  const row = Math.round((Math.hypot(x, z + 9) - 14) / 0.95);
-  return row < 0 ? 0 : layout.heights[Math.min(row, layout.heights.length - 1)];
 }

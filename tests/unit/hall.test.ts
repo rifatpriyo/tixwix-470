@@ -6,6 +6,7 @@ import {
   flight,
   presetPose,
   seatPose,
+  sectionPose,
   tourStops,
   type Pose,
 } from "@/lib/hall/camera";
@@ -23,6 +24,13 @@ import {
 import { accents, clothFor, ink } from "@/lib/hall/palette";
 import { Governor } from "@/lib/hall/quality";
 import { seatTriangles } from "@/lib/hall/seats";
+import {
+  hallLimits,
+  section,
+  seatsOf,
+  templates,
+  type PlannedSection,
+} from "@/lib/seating";
 
 const rooms = Object.keys(edges) as RoomKind[];
 const sizes = [
@@ -110,7 +118,8 @@ describe("hall layout", () => {
 
   it("never steps down towards the back, and never steps too high", () => {
     for (const room of rooms) {
-      const { heights } = layoutHall(hallSeats(25, 24), room);
+      const { floor } = layoutHall(hallSeats(25, 24), room);
+      const heights = floor.map(({ y }) => y);
       heights.slice(1).forEach((height, row) => {
         expect(height - heights[row]).toBeGreaterThan(0);
         expect(height - heights[row]).toBeLessThanOrEqual(0.501);
@@ -155,18 +164,156 @@ describe("hall layout", () => {
   });
 });
 
+/** Halls with sections: the templates, and the largest that can be saved. */
+const upstairs = { level: "balcony" } as const;
+const beside = { beside: true } as const;
+const sectioned: Record<string, PlannedSection[]> = {
+  ...Object.fromEntries(templates.map((t) => [t.key, t.sections])),
+  "one row under a balcony": [
+    section("Stalls", 1, 1),
+    section("Balcony", 1, 40, upstairs),
+  ],
+  "the deepest hall": [
+    section("Stalls", 26, 10),
+    section("Balcony", 12, 20, upstairs),
+  ],
+  "the widest hall": [
+    section("Left", 6, 14),
+    section("Centre", 8, 20, beside),
+    section("Right", 6, 14, beside),
+    section("Balcony", 4, 40, upstairs),
+  ],
+  "four bands": [
+    section("Front", 8, 14),
+    section("Rear", 8, 14),
+    section("Circle", 5, 20, upstairs),
+    section("Gallery", 5, 20, upstairs),
+  ],
+  "600 seats": [
+    section("Left", 9, 12),
+    section("Centre", 16, 14, { ...beside, aisles: [] }),
+    section("Right", 9, 12, beside),
+    section("Balcony", 5, 32, { ...upstairs, aisles: [8, 24] }),
+  ],
+};
+const built = (name: string, room: RoomKind) => {
+  const { seats, sections } = seatsOf({
+    prices: [],
+    sections: sectioned[name],
+  });
+  return { seats, layout: layoutHall(seats, room, sections) };
+};
+
+describe("a hall with sections", () => {
+  it.each(Object.keys(sectioned))(
+    "lets every eye see over heads: %s",
+    (name) => {
+      for (const room of rooms) {
+        const edge = edges[room];
+        const { seats, layout } = built(name, room);
+        const { spots, balcony, curve } = layout;
+        const rows = Map.groupBy(
+          spots.map((spot, index) => ({ spot, seat: seats[index] })),
+          ({ seat }) => `${seat.section} ${seat.row_index}`,
+        );
+        let [heads, rail, nearest] = [Infinity, Infinity, Infinity];
+        for (const spot of spots)
+          for (const x of [0, -2, 2]) {
+            const eye = spot.y + eyeHeight;
+            const [dx, dz] = [x - spot.x, edge.z - spot.z];
+            const long = dx * dx + dz * dz;
+            const line = (t: number) => eye + (edge.height - eye) * t;
+            for (const row of rows.values())
+              for (const { spot: ahead } of row) {
+                if (ahead === spot) continue;
+                const [ax, az] = [ahead.x - spot.x, ahead.z - spot.z];
+                const apart = Math.hypot(ax, az);
+                if (ahead.level === spot.level)
+                  nearest = Math.min(nearest, apart);
+                // Beside you is not in front of you.
+                const t = (ax * dx + az * dz) / long;
+                if (t < 0.02 || apart < 0.7) continue;
+                if (Math.hypot(dx * t - ax, dz * t - az) > 0.28) continue;
+                heads = Math.min(heads, line(t) - (ahead.y + eyeHeight));
+              }
+            if (!balcony || spot.level === "floor") continue;
+            // Where this line passes over the front of the balcony.
+            const t = Array.from({ length: 400 }, (_, i) => i / 400).find(
+              (t) =>
+                Math.hypot(spot.x + dx * t, spot.z + dz * t + curve) <=
+                balcony.front + 0.12,
+            )!;
+            rail = Math.min(rail, line(t) - balcony.rail);
+          }
+        expect(nearest).toBeGreaterThan(0.55);
+        // The rule asks for 12 cm in the middle; far to the side less is left.
+        expect(heads).toBeGreaterThan(0.08);
+        expect(rail).toBeGreaterThan(0.03);
+      }
+    },
+  );
+  it("hangs the balcony over nobody and high enough to walk under", () => {
+    for (const name of Object.keys(sectioned))
+      for (const room of rooms) {
+        const { layout } = built(name, room);
+        const { balcony, spots, floor, curve } = layout;
+        if (!balcony) continue;
+        const below = spots.filter(({ level }) => level === "floor");
+        const furthest = Math.max(
+          ...below.map(({ x, z }) => Math.hypot(x, z + curve)),
+        );
+        expect(balcony.front - furthest).toBeGreaterThan(0.8);
+        expect(balcony.under - floor.at(-1)!.y).toBeGreaterThan(2.2);
+        const steps = balcony.steps.map(({ y }) => y);
+        steps.slice(1).forEach((height, row) => {
+          expect(height - steps[row]).toBeGreaterThan(0);
+          expect(height - steps[row]).toBeLessThanOrEqual(0.721);
+        });
+      }
+  });
+  it("keeps the ends of the first row off the stage", () => {
+    for (const name of Object.keys(sectioned))
+      for (const room of rooms) {
+        const { layout } = built(name, room);
+        const nearest = Math.min(...layout.spots.map(({ z }) => z));
+        expect(nearest).toBeGreaterThan(edges[room].z + 0.8);
+      }
+  });
+  it("has the same places without a word about sections", () => {
+    // What a database from before sections answers.
+    const seats = hallSeats(8, 12);
+    const sections = [
+      { name: "Main", level: "floor", beside: false, aisles: null },
+    ] as const;
+    expect(layoutHall(seats, "concert", [...sections]).spots).toEqual(
+      layoutHall(seats, "concert").spots,
+    );
+  });
+  it("says how high a seat on the balcony is", () => {
+    const { seats, layout } = built("theatre", "auditorium");
+    const last = layout.spots[seats.length - 10];
+    expect(seatFacts(last, "auditorium").text).toBe(
+      "About 22 m from the stage and 10 m up, 0.9 m right of the middle.",
+    );
+  });
+});
+
 describe("hall cameras", () => {
-  const halls = rooms.flatMap((room) =>
-    [
+  const halls = rooms.flatMap((room) => [
+    ...[
       [4, 6],
       [8, 12],
       [20, 24],
-    ].map(([rows, columns]) => ({ room, rows, columns })),
-  );
+    ].map(([rows, columns]) => ({ room, name: `${rows}×${columns}` })),
+    ...Object.keys(sectioned).map((name) => ({ room, name })),
+  ]);
   it.each(halls)(
-    "stay in the $room at $rows×$columns and clear of seats",
-    ({ room, rows, columns }) => {
-      const layout = layoutHall(hallSeats(rows, columns), room);
+    "stay in the $room and clear of seats: $name",
+    ({ room, name }) => {
+      const [rows, columns] = name.split("×").map(Number);
+      const layout = columns
+        ? layoutHall(hallSeats(rows, columns), room)
+        : built(name, room).layout;
       const dims = measure(layout, room);
       const { min, max } = dims.space;
       const inside = ({ x, y, z }: Pose["eye"]) =>
@@ -182,12 +329,32 @@ describe("hall cameras", () => {
         presetPose(preset, dims, layout, 1.6),
       );
       const last = layout.spots.length - 1;
-      const seated = [0, columns - 1, Math.floor(last / 2), last].map((index) =>
-        seatPose(layout.spots[index], dims, 1.6),
+      const seated = [
+        0,
+        (columns || 6) - 1,
+        Math.floor(last / 2),
+        // The row below the front of the balcony, and the one behind it.
+        layout.spots.findLastIndex(({ level }) => level === "floor"),
+        layout.spots.findIndex(({ level }) => level === "balcony"),
+        last,
+      ]
+        .filter((index, at, all) => index >= 0 && all.indexOf(index) === at)
+        .map((index) =>
+          seatPose(layout.spots[Math.min(index, last)], dims, 1.6),
+        );
+      const sections = layout.zones.map((zone) =>
+        sectionPose(zone, dims, layout, 1.6),
       );
-      for (const { eye } of [...presets, ...tourStops(dims, layout, 1.6)])
-        expect(inside(eye) && !blocked(eye, dims, layout)).toBe(true);
-      const eyes = [...presets, ...seated].map(({ eye }) => eye);
+      for (const pose of [
+        ...presets,
+        ...sections,
+        ...tourStops(dims, layout, 1.6),
+      ])
+        if (!inside(pose.eye) || blocked(pose.eye, dims, layout))
+          expect.fail(`${room} ${name}: ${JSON.stringify(pose)}`);
+      const eyes = [...presets, ...seated, ...sections.slice(-2)].map(
+        ({ eye }) => eye,
+      );
       for (const from of eyes)
         for (const to of eyes) {
           if (from === to) continue;
@@ -243,8 +410,8 @@ describe("hall details", () => {
     });
   });
   it("gives each price category its own colour", () => {
-    const colors = clothFor(["a", "b", "c", "d", "e"]);
-    expect(new Set(colors.values()).size).toBe(5);
+    const colors = clothFor([..."abcdefgh"]);
+    expect(new Set(colors.values()).size).toBe(hallLimits.prices);
     expect([...colors.values()]).not.toContain(ink.chosen);
   });
 });

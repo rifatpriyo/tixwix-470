@@ -96,6 +96,32 @@ export type Inventory = {
     remaining: number | null;
   }[];
 };
+/** The newest answer, with the seats that did not change taken from the one
+    before. The site asks every 3 seconds, and usually nothing has to be drawn
+    again. */
+export function keepSeats(before: Inventory | null, next: Inventory) {
+  if (before?.session_id !== next.session_id) return next;
+  const same = (a: object, b: object) =>
+    JSON.stringify(a) === JSON.stringify(b);
+  const known = new Map(before.seats.map((seat) => [seat.id, seat]));
+  const seats = next.seats.map((seat) => {
+    const old = known.get(seat.id);
+    return old && same(old, seat) ? old : seat;
+  });
+  const still =
+    seats.length === before.seats.length &&
+    seats.every((seat, index) => seat === before.seats[index]);
+  return {
+    ...next,
+    seats: still ? before.seats : seats,
+    ...(next.sections && {
+      sections:
+        before.sections && same(before.sections, next.sections)
+          ? before.sections
+          : next.sections,
+    }),
+  };
+}
 export type Reservation = {
   id: string;
   event_id: string;

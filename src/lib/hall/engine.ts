@@ -7,14 +7,16 @@ import {
   keepInside,
   presetPose,
   seatPose,
+  sectionPose,
   tourStops,
   type Path,
   type Pose,
   type Preset,
 } from "./camera";
+import type { Section } from "@/lib/reservations";
 import { measure, type Dims } from "./dims";
 import { Bin, Kit } from "./kit";
-import { Labels, type Label } from "./labels";
+import { accessLabel, Labels, type Label } from "./labels";
 import {
   chosenRuns,
   layoutHall,
@@ -35,10 +37,15 @@ import {
 import { SeatField } from "./seats";
 
 export type HallView =
-  { kind: Preset } | { kind: "seat"; id: string } | { kind: "tour" };
+  | { kind: Preset }
+  | { kind: "seat"; id: string }
+  | { kind: "section"; name: string }
+  | { kind: "tour" };
 export type HallOptions = {
   room: RoomKind;
   seats: HallSeat[];
+  /** How the sections stand to each other. Without them, behind each other. */
+  sections?: Section[];
   /** Seat colour by category id. */
   colors: Map<string, string>;
   chosen: ReadonlySet<string>;
@@ -166,7 +173,7 @@ export class Hall {
 
     this.seats = options.seats;
     this.seats.forEach((seat, index) => this.index.set(seat.id, index));
-    this.layout = layoutHall(this.seats, options.room);
+    this.layout = layoutHall(this.seats, options.room, options.sections);
     this.dims = measure(this.layout, options.room);
 
     const kit = new Kit(this.bin);
@@ -175,8 +182,15 @@ export class Hall {
     this.overhead = overhead;
     this.scene.add(room, overhead);
     this.scene.background = new THREE.Color(this.lights.background);
-    if (options.room === "sports")
-      this.scene.fog = new THREE.Fog(this.lights.background, 34, 78);
+    if (options.room === "sports") {
+      // Seen from behind a deep stand, the pitch is further away.
+      const deep = Math.max(0, this.layout.back - 20);
+      this.scene.fog = new THREE.Fog(
+        this.lights.background,
+        34 + deep,
+        78 + deep,
+      );
+    }
     if (options.room === "sports") this.addSky();
     this.addScreen();
     if (options.room === "sports") this.addPitch();
@@ -203,9 +217,7 @@ export class Hall {
       onTag: options.ink.onChosen,
     });
     this.scene.add(this.labels.mesh);
-    const letters: string[] = [];
-    for (const seat of this.seats) letters[seat.row_index] = seat.row_label;
-    this.signs = rowSigns(this.layout, letters);
+    this.signs = rowSigns(this.layout);
     this.write();
 
     this.view = options.view;
@@ -371,8 +383,16 @@ export class Hall {
         };
       },
     );
-    // Labels first: if there were ever too many, a letter should go missing.
-    this.labels.set([...tags, ...this.signs]);
+    // Free ones only: the mark says where somebody can still sit.
+    const marks = this.seats.flatMap((seat, index): Label[] => {
+      if (!seat.accessible || !seat.available) return [];
+      if (this.options.chosen.has(seat.id)) return [];
+      const { x, y, z } = this.layout.spots[index];
+      return [{ text: accessLabel, x, y: y + 1.32, z, size: 0.36 }];
+    });
+    // The chosen seats first: if there were ever too many labels, a letter or a
+    // mark should go missing.
+    this.labels.set([...tags, ...this.signs, ...marks]);
   }
   private addScreen() {
     const { screen, room } = this.dims;
@@ -730,6 +750,12 @@ export class Hall {
       const spot = this.layout.spots[this.index.get(view.id) ?? 0];
       return seatPose(spot, this.dims, this.aspect);
     }
+    if (view.kind === "section") {
+      const zone =
+        this.layout.zones.find(({ name }) => name === view.name) ??
+        this.layout.zones[0];
+      return sectionPose(zone, this.dims, this.layout, this.aspect);
+    }
     return presetPose(
       view.kind === "tour" ? "overview" : view.kind,
       this.dims,
@@ -755,8 +781,8 @@ export class Hall {
     this.look = this.lookOf(pose);
     this.aim = { ...this.look };
     if (view.kind === "overview" || view.kind === "tour") {
-      const { back, heights } = this.layout;
-      this.pivot.set(0, heights.at(-1)! * 0.45 + 0.5, (back + 3.5) / 2);
+      const { back, top } = this.layout;
+      this.pivot.set(0, top * 0.45 + 0.5, (back + 3.5) / 2);
     }
     this.place();
   }

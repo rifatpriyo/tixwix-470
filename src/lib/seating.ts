@@ -1,0 +1,371 @@
+import type { RoomKind } from "@/lib/hall/layout";
+import type { Level, Seat, Section } from "@/lib/reservations";
+
+/** What the seating editor knows about a hall. No React and no requests here.
+    The database checks everything again in `save_seating` and has the last word. */
+
+/** The same numbers as in `save_seating`. */
+export const hallLimits = {
+  seats: 600,
+  sections: 8,
+  prices: 8,
+  rows: 26,
+  columns: 40,
+  aisles: 6,
+  /** Seats from one wall to the other, over sections beside each other. */
+  across: 48,
+  /** Rows behind each other, by level. */
+  deep: { floor: 30, balcony: 12 },
+};
+
+export type PlannedPrice = {
+  /** The event's ticket category, or null for one that does not exist yet. */
+  id: string | null;
+  name: string;
+  /** Taka, as people type them. */
+  price: string;
+};
+export type PlannedSection = {
+  name: string;
+  /** Which price, counted from 0. */
+  price: number;
+  level: Level;
+  beside: boolean;
+  rows: number;
+  columns: number;
+  aisles: number[];
+  /** Labels such as "C4". */
+  accessible: string[];
+  blocked: string[];
+};
+export type HallPlan = {
+  /** Null follows the event's category. */
+  room: RoomKind | null;
+  prices: PlannedPrice[];
+  sections: PlannedSection[];
+};
+/** What `seating_layout` and `save_seating` answer. */
+export type SeatingLayout = {
+  event_id: string;
+  version: number;
+  room: RoomKind | null;
+  preview: RoomKind;
+  /** Somebody has held or booked a seat, so the hall stays as it is. */
+  locked: boolean;
+  categories: {
+    id: string;
+    name: string;
+    price_minor: number | null;
+    kind: "numbered" | "general_admission";
+    capacity: number | null;
+  }[];
+  sections: {
+    name: string;
+    category_id: string;
+    level: Level;
+    beside: boolean;
+    rows: number;
+    columns: number;
+    aisles: number[] | null;
+    accessible: string[];
+    blocked: string[];
+  }[];
+};
+
+export const rowLetter = (row: number) => String.fromCharCode(65 + row);
+/** One aisle in the middle of rows of ten or more. */
+export const usualAisles = (columns: number) =>
+  columns < 10 ? [] : [Math.ceil(columns / 2)];
+/** This many aisles at even distances. */
+export const evenAisles = (columns: number, count: number) =>
+  [
+    ...new Set(
+      Array.from({ length: count }, (_, i) =>
+        Math.round((columns * (i + 1)) / (count + 1)),
+      ),
+    ),
+  ].filter((after) => after > 0 && after < columns);
+
+export const section = (
+  name: string,
+  rows: number,
+  columns: number,
+  more: Partial<PlannedSection> = {},
+): PlannedSection => ({
+  name,
+  price: 0,
+  level: "floor",
+  beside: false,
+  rows,
+  columns,
+  aisles: usualAisles(columns),
+  accessible: [],
+  blocked: [],
+  ...more,
+});
+
+/** Takes away what no longer fits after a section became smaller. */
+export function trimmed(one: PlannedSection): PlannedSection {
+  const fits = (label: string) =>
+    label.charCodeAt(0) - 64 <= one.rows &&
+    Number(label.slice(1)) <= one.columns;
+  return {
+    ...one,
+    aisles: one.aisles.filter((after) => after < one.columns),
+    accessible: one.accessible.filter(fits),
+    blocked: one.blocked.filter(fits),
+  };
+}
+export const seatCount = (plan: HallPlan) =>
+  plan.sections.reduce((sum, { rows, columns }) => sum + rows * columns, 0);
+/** Seats for sale at each price. */
+export const capacities = ({ prices, sections }: HallPlan) =>
+  prices.map((_, index) =>
+    sections
+      .filter(({ price }) => price === index)
+      .reduce((n, s) => n + s.rows * s.columns - s.blocked.length, 0),
+  );
+/** The plan with only the prices that a section has. */
+export function usedPrices(plan: HallPlan): HallPlan {
+  const used = plan.prices
+    .map((_, index) => index)
+    .filter((index) => plan.sections.some(({ price }) => price === index));
+  return {
+    ...plan,
+    prices: used.map((index) => plan.prices[index]),
+    sections: plan.sections.map((one) => ({
+      ...one,
+      price: used.indexOf(one.price),
+    })),
+  };
+}
+
+/** The seats and sections as a buyer's browser would get them. */
+export function seatsOf({
+  prices,
+  sections,
+}: Pick<HallPlan, "prices" | "sections">): {
+  seats: Seat[];
+  sections: Section[];
+} {
+  const category = (index: number) => prices[index]?.id ?? `new-${index}`;
+  return {
+    sections: sections.map(({ name, level, beside, aisles }) => ({
+      name,
+      level,
+      beside,
+      aisles,
+    })),
+    seats: sections.flatMap((one, index) => {
+      const [accessible, blocked] = [
+        new Set(one.accessible),
+        new Set(one.blocked),
+      ];
+      return Array.from({ length: one.rows * one.columns }, (_, at): Seat => {
+        const row = Math.floor(at / one.columns);
+        const number = (at % one.columns) + 1;
+        const label = `${rowLetter(row)}${number}`;
+        return {
+          id: `${index}-${label}`,
+          category_id: category(one.price),
+          section: one.name,
+          row_label: rowLetter(row),
+          row_index: row,
+          seat_number: number,
+          columns: one.columns,
+          label,
+          available: !blocked.has(label),
+          ...(one.level === "balcony" && { level: one.level }),
+          ...(accessible.has(label) && { accessible: true }),
+          ...(blocked.has(label) && { blocked: true }),
+        };
+      });
+    }),
+  };
+}
+
+/** The plan of a saved hall, or null when the event has no numbered seats. */
+export function planOf(saved: SeatingLayout): HallPlan | null {
+  if (!saved.sections.length) return null;
+  return {
+    room: saved.room,
+    prices: saved.categories.map(({ id, name, price_minor }) => ({
+      id,
+      name,
+      price: price_minor === null ? "" : String(price_minor / 100),
+    })),
+    sections: saved.sections.map(({ category_id, aisles, ...one }) => ({
+      ...one,
+      price: saved.categories.findIndex(({ id }) => id === category_id),
+      aisles: aisles ?? usualAisles(one.columns),
+    })),
+  };
+}
+const minor = (price: string) =>
+  /^\d{1,8}(\.\d{1,2})?$/.test(price.trim())
+    ? Math.round(Number(price) * 100)
+    : null;
+/** What `save_seating` takes. */
+export function layoutBody(plan: HallPlan) {
+  const { room, prices, sections } = usedPrices(plan);
+  return {
+    room,
+    categories: prices.map(({ id, name, price }) => ({
+      id,
+      name: name.trim(),
+      price_minor: minor(price),
+    })),
+    sections: sections.map(({ price, name, ...one }) => ({
+      ...one,
+      name: name.trim(),
+      category: price,
+    })),
+  };
+}
+
+/** What stands in the way of saving, in the order a host would mend it. */
+export function planProblems(plan: HallPlan): string[] {
+  const { prices, sections } = usedPrices(plan);
+  const found: string[] = [];
+  const twice = (names: string[]) => {
+    const seen = new Set<string>();
+    return names
+      .map((name) => name.trim().toLowerCase())
+      .find((name) => name && (seen.has(name) || !seen.add(name)));
+  };
+  const total = seatCount(plan);
+  if (total > hallLimits.seats)
+    found.push(
+      `This hall has ${total} seats. The most is ${hallLimits.seats}.`,
+    );
+  let across = 0;
+  let band = 0;
+  let deep = 0;
+  sections.forEach((one, index) => {
+    const before = sections[index - 1];
+    if (one.beside) {
+      across += one.columns;
+      deep += Math.max(0, one.rows - band);
+      band = Math.max(band, one.rows);
+    } else {
+      across = one.columns;
+      if (before?.level !== one.level) deep = 0;
+      deep += one.rows;
+      band = one.rows;
+    }
+    // Said once, for the section that no longer fits.
+    if (across > hallLimits.across && across - one.columns <= hallLimits.across)
+      found.push(
+        `${one.name} does not fit beside the others: ${hallLimits.across} seats is the most from wall to wall.`,
+      );
+    const most = hallLimits.deep[one.level];
+    if (deep > most && deep - one.rows <= most)
+      found.push(
+        `${one.name} does not fit behind the others: ${most} rows is the most on the ${one.level}.`,
+      );
+  });
+  if (sections[0]?.level === "balcony")
+    found.push("A balcony needs a section on the floor below it.");
+  if (sections.some(({ name }) => !name.trim()))
+    found.push("Give every section a name.");
+  if (twice(sections.map(({ name }) => name)))
+    found.push("Give every section its own name.");
+  if (prices.some(({ name }) => !name.trim()))
+    found.push("Give every price a name.");
+  if (twice(prices.map(({ name }) => name)))
+    found.push("Give every price its own name.");
+  for (const { name, price } of prices)
+    if (name.trim() && minor(price) === null)
+      found.push(`Set a price for ${name.trim()}. 0 makes it free.`);
+  capacities({ ...plan, prices, sections }).forEach((seats, index) => {
+    if (!seats)
+      found.push(
+        `Every seat at ${prices[index].name.trim() || "one price"} is blocked. Leave at least one for sale.`,
+      );
+  });
+  return found;
+}
+
+/** Halls to start from. The first price is the event's own ticket category. */
+export const templates: {
+  key: string;
+  name: string;
+  about: string;
+  room: RoomKind;
+  /** Names of prices after the first. */
+  prices: string[];
+  sections: PlannedSection[];
+}[] = [
+  {
+    key: "club",
+    name: "Small club",
+    about: "Two short sections close to a low stage",
+    room: "comedy",
+    prices: [],
+    sections: [
+      section("Front", 3, 10, { accessible: ["A1", "A10"] }),
+      section("Back", 4, 12),
+    ],
+  },
+  {
+    key: "theatre",
+    name: "Theatre with balcony",
+    about: "Stalls with two aisles and a balcony behind them",
+    room: "auditorium",
+    prices: ["Balcony seat"],
+    sections: [
+      section("Stalls", 14, 20, {
+        aisles: [5, 15],
+        accessible: ["A1", "A2", "A19", "A20"],
+      }),
+      section("Balcony", 6, 20, { price: 1, level: "balcony" }),
+    ],
+  },
+  {
+    key: "cinema",
+    name: "Cinema",
+    about: "Regular rows, and premium rows further back",
+    room: "cinema",
+    prices: ["Premium seat"],
+    sections: [
+      section("Regular", 6, 16, {
+        aisles: [4, 12],
+        accessible: ["A1", "A16"],
+      }),
+      section("Premium", 4, 16, { price: 1, aisles: [4, 12] }),
+    ],
+  },
+  {
+    key: "stand",
+    name: "Sports stand",
+    about: "Three blocks side by side along the pitch",
+    room: "sports",
+    prices: ["Side seat"],
+    sections: [
+      section("West", 12, 12, { price: 1, aisles: [] }),
+      section("Centre", 12, 16, {
+        beside: true,
+        aisles: [8],
+        accessible: ["A1", "A16"],
+      }),
+      section("East", 12, 12, { price: 1, beside: true, aisles: [] }),
+    ],
+  },
+];
+export function fromTemplate(
+  key: string,
+  first: PlannedPrice,
+): HallPlan | null {
+  const found = templates.find((one) => one.key === key);
+  return (
+    (found && {
+      room: found.room,
+      prices: [
+        first,
+        ...found.prices.map((name) => ({ id: null, name, price: "" })),
+      ],
+      sections: structuredClone(found.sections),
+    }) ??
+    null
+  );
+}

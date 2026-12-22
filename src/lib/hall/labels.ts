@@ -1,10 +1,11 @@
 import * as THREE from "three";
+import { accessMark } from "@/lib/access-mark";
 import type { Bin } from "./kit";
 
 const columns = 8;
 const rows = 8;
 const cell = 128;
-const most = 160;
+const most = 480;
 export type Label = {
   text: string;
   x: number;
@@ -15,6 +16,8 @@ export type Label = {
   /** A chosen seat's label is a filled tag. */
   tag?: boolean;
 };
+/** The text of a label that is the mark of an accessible seat instead. */
+export const accessLabel = " ";
 
 /** All the writing in the hall: one draw call that always faces the camera. */
 export class Labels {
@@ -96,6 +99,25 @@ export class Labels {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
   }
+  private mark(draw: CanvasRenderingContext2D, x: number, y: number) {
+    const { head, lines } = accessMark;
+    draw.save();
+    draw.translate(x, y);
+    draw.fillStyle = this.colors.text;
+    draw.beginPath();
+    draw.arc(0, 0, cell / 4 - 3, 0, Math.PI * 2);
+    draw.fill();
+    draw.scale(1.75, 1.75);
+    draw.translate(-12.4, -12.4);
+    draw.fillStyle = draw.strokeStyle = this.colors.onTag;
+    draw.lineWidth = 2.4;
+    draw.lineCap = draw.lineJoin = "round";
+    draw.beginPath();
+    draw.arc(head.x, head.y, head.r, 0, Math.PI * 2);
+    draw.fill();
+    draw.stroke(new Path2D(lines));
+    draw.restore();
+  }
   /** Tags would hide part of the stage from someone in a seat. */
   showTags(shown: boolean) {
     this.mesh.material.uniforms.tags.value = shown ? 1 : 0;
@@ -122,10 +144,14 @@ export class Labels {
           draw.roundRect(x + 14, y + 5, cell - 28, cell / 2 - 10, 14);
           draw.fill();
         }
-        draw.fillStyle = label.tag ? this.colors.onTag : this.colors.text;
-        const size = label.text.length > 4 ? 30 : 40;
-        draw.font = `700 ${size}px Geist, Arial, sans-serif`;
-        draw.fillText(label.text, x + cell / 2, y + cell / 4 + 2, cell - 34);
+        if (label.text === accessLabel)
+          this.mark(draw, x + cell / 2, y + cell / 4);
+        else {
+          draw.fillStyle = label.tag ? this.colors.onTag : this.colors.text;
+          const size = label.text.length > 4 ? 30 : 40;
+          draw.font = `700 ${size}px Geist, Arial, sans-serif`;
+          draw.fillText(label.text, x + cell / 2, y + cell / 4 + 2, cell - 34);
+        }
       }
       this.places.setXYZW(count, label.x, label.y, label.z, label.size);
       this.cells.setXYZ(
