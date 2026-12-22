@@ -4,7 +4,10 @@ import { supabaseConfig, supabaseConfigured } from "@/lib/config";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
-  response.headers.set("Cache-Control", "private, no-store");
+  // Next.js appends a route's headers to these, so a poster could never be
+  // cached if this were set here. That route sends its own private policy.
+  if (!request.nextUrl.pathname.startsWith("/api/event-posters/"))
+    response.headers.set("Cache-Control", "private, no-store");
   // API handlers persist their own cookie updates; avoid parallel token refreshes.
   if (
     !supabaseConfigured() ||

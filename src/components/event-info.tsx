@@ -1,15 +1,23 @@
-/* eslint-disable @next/next/no-img-element -- Authenticated, uncached poster endpoint. */
+/* eslint-disable @next/next/no-img-element -- The poster endpoint checks access and resizes. */
 import Link from "next/link";
 import {
   bdt,
   dhakaDate,
+  posterUrl,
+  posterWidths,
   type EventDetail,
   type EventReview,
 } from "@/lib/events";
 export function EventPoster({ event }: { event: EventDetail }) {
   return event.poster ? (
     <img
-      src={`/api/event-posters/${event.id}?v=${event.version}`}
+      src={posterUrl(event, 640)}
+      srcSet={posterWidths
+        .map((width) => `${posterUrl(event, width)} ${width}w`)
+        .join(", ")}
+      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 560px"
+      loading="lazy"
+      decoding="async"
       alt={`${event.title || "Event"} poster`}
       className="aspect-[16/10] w-full rounded-xl bg-secondary object-cover"
     />

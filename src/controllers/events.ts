@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { z } from "zod";
 import { body, endpoint, json, mutationGuard } from "@/controllers/http";
 import { requestContext } from "@/services/context";
@@ -9,6 +10,7 @@ import {
   catalogueSchema,
   draftSchema,
   eventStatuses,
+  posterWidths,
   versionSchema,
 } from "@/lib/events";
 import { AppError } from "@/lib/errors";
@@ -181,9 +183,31 @@ export function uploadPoster(request: Request, id: string) {
     return json({ path }, 201);
   });
 }
+async function resizePoster(original: Blob, width: number) {
+  try {
+    const image = await sharp(Buffer.from(await original.arrayBuffer()), {
+      // A 5 MB file can decode to far more pixels than a poster needs.
+      limitInputPixels: 50_000_000,
+    })
+      .rotate()
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+    return new Blob([new Uint8Array(image)], { type: "image/webp" });
+  } catch {
+    // An image sharp cannot read is still worth showing at its own size.
+    return original;
+  }
+}
 export function posterImage(request: Request, id: string) {
   return endpoint(async () => {
     uuid.parse(id);
+    const params = new URL(request.url).searchParams;
+    const width = z.coerce
+      .number()
+      .refine((n) => (posterWidths as readonly number[]).includes(n))
+      .nullable()
+      .parse(params.get("w"));
     const context = await requestContext(request);
     const repo = context ? new EventRepository(context.db) : publicEvents();
     const event = await repo.find(id);
@@ -192,10 +216,15 @@ export function posterImage(request: Request, id: string) {
       .from("event-posters")
       .download(event.poster);
     if (error || !data) throw new AppError(404, "Poster unavailable.");
-    return new Response(data, {
+    const image = width ? await resizePoster(data, width) : data;
+    return new Response(image, {
       headers: {
-        "Content-Type": data.type,
-        "Cache-Control": "private, no-store, max-age=0",
+        "Content-Type": image.type,
+        // Never public: a published event can be withdrawn at any time.
+        "Cache-Control":
+          params.get("v") === String(event.version)
+            ? "private, max-age=86400"
+            : "private, no-store, max-age=0",
         Vary: "Cookie, Authorization",
         "X-Content-Type-Options": "nosniff",
       },

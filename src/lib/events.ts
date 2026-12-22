@@ -148,6 +148,12 @@ export const catalogueSchema = z.object({
     ),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
+export const posterWidths = [320, 640, 960, 1280] as const;
+/** `v` lets the browser keep its copy until the event changes. */
+export const posterUrl = (
+  event: Pick<EventDetail, "id" | "version">,
+  width: (typeof posterWidths)[number],
+) => `/api/event-posters/${event.id}?v=${event.version}&w=${width}`;
 export type CatalogueFilters = z.infer<typeof catalogueSchema>;
 export const dhakaInput = (value?: string | null) =>
   value
