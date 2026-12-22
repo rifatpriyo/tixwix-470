@@ -47,6 +47,7 @@ export function EventView({
   seated,
   now,
   session,
+  preview,
 }: {
   event: EventDetail;
   /** True when the event has numbered seats to choose from. */
@@ -54,7 +55,12 @@ export function EventView({
   now: number;
   /** The session to start with, as the address gives it. */
   session?: string;
+  /** For a reviewer: what stands where the public page sells tickets. Nothing
+      on a preview leads anywhere or can be bought. */
+  preview?: React.ReactNode;
 }) {
+  const Title = preview ? "h2" : "h1";
+  const Heading = preview ? "h3" : "h2";
   const open = event.sessions
     .filter((session) => !sessionClosed(session, now))
     .sort((a, b) => Date.parse(a.starts_at!) - Date.parse(b.starts_at!));
@@ -68,22 +74,22 @@ export function EventView({
     <>
       <PosterAccent
         category={event.category}
-        className="relative isolate overflow-hidden bg-background text-foreground"
+        className="@container relative isolate overflow-hidden bg-background text-foreground"
       >
         {event.poster && (
           <div aria-hidden className="poster-backdrop">
             <img src={posterUrl(event, 320)} alt="" />
           </div>
         )}
-        <div className="mx-auto grid max-w-6xl items-center gap-x-12 gap-y-6 px-4 pt-6 pb-10 sm:px-8 md:grid-cols-[minmax(0,20rem)_1fr] md:py-14">
+        <div className="mx-auto grid max-w-6xl items-center gap-x-12 gap-y-6 px-4 pt-6 pb-10 @lg:px-8 @xl:grid-cols-[minmax(0,14rem)_1fr] @3xl:grid-cols-[minmax(0,20rem)_1fr] @3xl:py-14">
           <EventPoster
             event={event}
-            morph
+            morph={!preview}
             priority
             fit="contain"
             alt={`${event.title || "Event"} poster`}
             sizes="(max-width: 768px) 208px, 320px"
-            className="mx-auto w-52 shadow-overlay md:w-full"
+            className="mx-auto w-52 shadow-overlay @xl:w-full"
           />
           <div className="min-w-0">
             {event.category !== "other" && (
@@ -91,12 +97,12 @@ export function EventView({
                 {event.category}
               </p>
             )}
-            <h1
+            <Title
               lang={textLang(event.title)}
-              className="page-title mt-1 break-words lg:text-6xl"
+              className="page-title mt-1 break-words @5xl:text-6xl"
             >
-              {event.title}
-            </h1>
+              {event.title || "Untitled draft"}
+            </Title>
             <ul className="mt-6 space-y-4">
               <Fact icon={<CalendarIcon />}>
                 {next ? (
@@ -148,7 +154,10 @@ export function EventView({
                 </p>
               </Fact>
             </ul>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div
+              hidden={!!preview}
+              className="mt-7 flex flex-wrap items-center gap-3 [&[hidden]]:hidden"
+            >
               {next && (
                 <a
                   href="#tickets"
@@ -169,38 +178,40 @@ export function EventView({
         </div>
       </PosterAccent>
       <div className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-8">
-        <div className="grid gap-10 py-10 md:grid-cols-[1.7fr_1fr] md:gap-14">
-          <section aria-labelledby="about">
-            <h2 id="about" className="mb-3 text-3xl">
-              About
-            </h2>
-            <p
-              className="max-w-prose whitespace-pre-wrap break-words"
-              lang={textLang(event.description)}
-            >
-              {event.description || "No description yet."}
-            </p>
-          </section>
-          <section aria-labelledby="prices">
-            <h2 id="prices" className="mb-3 text-3xl">
-              Tickets
-            </h2>
-            <ul className="divide-y border-y">
-              {event.tickets.map((ticket) => (
-                <li
-                  key={ticket.id}
-                  lang={textLang(ticket.name)}
-                  className="py-3 font-medium tabular-nums"
-                >
-                  {ticket.name} · {bdt(ticket.price_minor)}
-                </li>
-              ))}
-            </ul>
-          </section>
+        <div className="@container">
+          <div className="grid gap-10 py-10 @2xl:grid-cols-[1.7fr_1fr] @2xl:gap-14">
+            <section aria-labelledby="about">
+              <Heading id="about" className="mb-3 text-3xl">
+                About
+              </Heading>
+              <p
+                className="max-w-prose whitespace-pre-wrap break-words"
+                lang={textLang(event.description)}
+              >
+                {event.description || "No description yet."}
+              </p>
+            </section>
+            <section aria-labelledby="prices">
+              <Heading id="prices" className="mb-3 text-3xl">
+                Tickets
+              </Heading>
+              <ul className="divide-y border-y">
+                {event.tickets.map((ticket) => (
+                  <li
+                    key={ticket.id}
+                    lang={textLang(ticket.name)}
+                    className="py-3 font-medium tabular-nums"
+                  >
+                    {ticket.name} · {bdt(ticket.price_minor)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
         </div>
-        <SeatBooking event={event} now={now} wanted={session} />
+        {preview ?? <SeatBooking event={event} now={now} wanted={session} />}
       </div>
-      {next && <TicketBar price={price} action={action} />}
+      {next && !preview && <TicketBar price={price} action={action} />}
     </>
   );
 }

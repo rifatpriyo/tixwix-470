@@ -19,14 +19,18 @@ export class ApplicationRepository {
     databaseError(error);
     return data ?? [];
   }
-  async list(status: ApplicationStatus | "all", page: number) {
+  async list(
+    status: ApplicationStatus | "all",
+    page: number,
+    oldestFirst = false,
+  ) {
     let query = this.db
       .from("host_applications")
       .select("*", { count: "exact" });
     if (status !== "all") query = query.eq("status", status);
     const { data, error, count } = await query
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
+      .order("created_at", { ascending: oldestFirst })
+      .order("id", { ascending: oldestFirst })
       .range((page - 1) * 20, page * 20 - 1);
     databaseError(error);
     return { applications: data ?? [], total: count ?? 0, page, pageSize: 20 };
