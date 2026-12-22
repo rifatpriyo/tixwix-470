@@ -1,5 +1,7 @@
 import "server-only";
 import type { z } from "zod";
+import { pageSize, type ConfirmedBooking } from "@/lib/checkout";
+import type { MyBooking } from "@/lib/my-tickets";
 import type { Viewer } from "@/lib/domain";
 import type {
   admissionSchema,
@@ -64,6 +66,32 @@ export class CheckoutService {
   confirmedBookings(page: number) {
     requireRole(this.viewer, "customer");
     return this.repository.confirmedBookings(page);
+  }
+  /** Every confirmed booking, up to 500. The database lists them by the day
+      they were bought, so sorting them by date needs all of them. */
+  async allBookings() {
+    const found = new Map<string, ConfirmedBooking>();
+    for (let page = 1; page <= 20; page++) {
+      const rows = await this.confirmedBookings(page);
+      for (const row of rows.slice(0, pageSize)) found.set(row.id, row);
+      if (rows.length <= pageSize) break;
+    }
+    return [...found.values()];
+  }
+  /** Adds the seats of the first few bookings, without their codes. */
+  withTickets(bookings: ConfirmedBooking[]): Promise<MyBooking[]> {
+    return Promise.all(
+      bookings.map(async (booking, index) => {
+        const tickets =
+          index < 6
+            ? await this.bookingTickets(booking.id).catch(() => undefined)
+            : undefined;
+        return {
+          ...booking,
+          tickets: tickets?.map(({ label, status }) => ({ label, status })),
+        };
+      }),
+    );
   }
   admissionEvents() {
     this.requireManager();

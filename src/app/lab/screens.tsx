@@ -14,16 +14,19 @@ import {
   labHall,
   labManaged,
   labManySessions,
+  labMyBookings,
   labNotices,
   labOperations,
   labPromos,
   labReviews,
   labSeated,
   labSlug,
+  labTicketPages,
   labTickets,
   labWaitlist,
   labWhitePoster,
   type LabCheckout as CheckoutState,
+  type LabTickets,
 } from "./fixtures";
 import NotFound from "@/app/not-found";
 import UnavailableEvent from "@/app/events/[slug]/not-found";
@@ -49,10 +52,12 @@ import { BookingTicketsView } from "@/components/screens/booking-tickets-view";
 import { DashboardView } from "@/components/screens/dashboard-view";
 import { ExploreView } from "@/components/screens/explore-view";
 import { HomeView } from "@/components/screens/home-view";
+import { MyTicketsView } from "@/components/screens/my-tickets-view";
+import { WaitlistView } from "@/components/screens/waitlist-view";
 import { SeatingEditor } from "@/components/seating-editor";
-import { WaitlistCard } from "@/components/waitlist";
 import { catalogueSchema, posterUrl, type EventDetail } from "@/lib/events";
 import type { RoomKind } from "@/lib/hall/layout";
+import { splitBookings } from "@/lib/my-tickets";
 import { ticketQr } from "@/lib/ticket-document";
 
 type Params = Record<string, string | undefined>;
@@ -147,9 +152,9 @@ const hall =
       </Page>
     );
   };
-async function Tickets() {
+async function Tickets({ kind }: { kind: LabTickets }) {
   const cards = await Promise.all(
-    labTickets().map(async (ticket) => ({
+    labTickets(kind).map(async (ticket) => ({
       ticket,
       qr: ticket.code ? await ticketQr(ticket.code) : null,
     })),
@@ -158,7 +163,8 @@ async function Tickets() {
     <BookingTicketsView
       id={cards[0].ticket.booking_id}
       cards={cards}
-      care={labCare()}
+      care={labCare(kind)}
+      event={labEvents()[0]}
       demo
     />
   );
@@ -300,9 +306,45 @@ export const screens: Record<string, Screen> = {
       ],
     ),
   ),
-  tickets: {
-    title: "Tickets and refunds",
-    render: () => <Tickets />,
+  ...Object.fromEntries(
+    (Object.entries(labTicketPages) as [LabTickets, string][]).map(
+      ([kind, title]): [string, Screen] => [
+        `tickets-${kind}`,
+        { title: `Tickets, ${title}`, render: () => <Tickets kind={kind} /> },
+      ],
+    ),
+  ),
+  "my-tickets": {
+    title: "My tickets",
+    render: () => {
+      const now = Date.now();
+      return (
+        <MyTicketsView
+          {...splitBookings(labMyBookings(), now)}
+          look={labEvents()[0]}
+          now={now}
+          page={1}
+          pages={2}
+        />
+      );
+    },
+  },
+  "my-tickets-empty": {
+    title: "My tickets, none yet",
+    render: () => (
+      <MyTicketsView
+        upcoming={[]}
+        past={[]}
+        look={null}
+        now={Date.now()}
+        page={1}
+        pages={0}
+      />
+    ),
+  },
+  waitlist: {
+    title: "My waitlist, every state",
+    render: () => <WaitlistView entries={labWaitlist()} />,
   },
   account: {
     title: "Account",
@@ -323,16 +365,12 @@ export const screens: Record<string, Screen> = {
     ),
   },
   inbox: {
-    title: "Notifications and waitlist",
+    title: "Notifications",
     render: () => (
       <Page title="Notifications">
         <div className="grid gap-4">
           {labNotices().map((notice) => (
             <NotificationCard key={notice.id} notice={notice} />
-          ))}
-          <h2 className="mt-6 text-3xl">My waitlist</h2>
-          {labWaitlist().map((entry) => (
-            <WaitlistCard key={entry.id} entry={entry} />
           ))}
         </div>
       </Page>

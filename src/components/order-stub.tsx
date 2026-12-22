@@ -5,16 +5,10 @@ import {
   dhakaDay,
   dhakaTime,
   textLang,
-  type EventDetail,
+  type EventLook,
 } from "@/lib/events";
 import type { Reservation } from "@/lib/reservations";
 import { cn } from "@/lib/utils";
-
-/** What the checkout knows about the event besides the reservation itself. */
-export type CheckoutEvent = Pick<
-  EventDetail,
-  "id" | "slug" | "category" | "poster" | "version"
->;
 
 /** Older databases leave the totals out, so the prices of the tickets stand in
     for them. */
@@ -41,7 +35,7 @@ export function OrderStub({
   className,
 }: {
   booking: Reservation;
-  event: CheckoutEvent | null;
+  event: EventLook | null;
   /** On phones, show only the event and the total. */
   short?: boolean;
   className?: string;
@@ -55,12 +49,12 @@ export function OrderStub({
       tail={
         <dl className="space-y-2 tabular-nums">
           {discount > 0 && (
-            <div className={cn("space-y-2", short && "max-lg:hidden")}>
-              <div className={line}>
+            <>
+              <div className={cn(line, short && "max-lg:hidden")}>
                 <dt>Subtotal</dt>
                 <dd>{bdt(subtotal)}</dd>
               </div>
-              <div className={line}>
+              <div className={cn(line, short && "max-lg:hidden")}>
                 <dt>
                   Discount{" "}
                   {booking.promo_code && (
@@ -69,7 +63,7 @@ export function OrderStub({
                 </dt>
                 <dd>−{bdt(discount)}</dd>
               </div>
-            </div>
+            </>
           )}
           <div className={`${line} font-semibold`}>
             <dt>Total</dt>

@@ -301,6 +301,17 @@
   }
 }
 
+/* A code for a scanner. The picture brings its own quiet margin, and the white
+   around it stays white in both themes. */
+@layer components {
+  .qr {
+    width: 100%;
+    height: auto;
+    background: #fff;
+    image-rendering: pixelated;
+  }
+}
+
 /* The flat seat map. lib/seat-map.ts places every seat in seat widths; here a
    seat gets as wide as the map allows. The whole cell is the button, so a
    finger has more room than the drawn seat shows. */
@@ -395,6 +406,9 @@
     height: 100%;
     place-items: center;
     outline: none;
+  }
+  .seat[data-number]::before {
+    content: attr(data-number);
   }
   .seat {
     position: relative;

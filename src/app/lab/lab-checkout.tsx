@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { LabCheckout as State } from "./fixtures";
 import { CheckoutPanel } from "@/components/checkout-panel";
-import type { CheckoutEvent } from "@/components/order-stub";
+import type { EventLook } from "@/lib/events";
 import type { Reservation } from "@/lib/reservations";
 
 /** The checkout with every state at hand. LabFrame answers its buttons and says
@@ -15,7 +15,7 @@ export function LabCheckout({
 }: {
   bookings: Record<State, Reservation>;
   first: State;
-  event: CheckoutEvent;
+  event: EventLook;
 }) {
   const [state, setState] = useState(first);
   useEffect(() => {

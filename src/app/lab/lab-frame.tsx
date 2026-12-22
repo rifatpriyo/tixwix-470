@@ -87,7 +87,7 @@ function answer(url: URL, init?: RequestInit) {
   }
   if (url.pathname === "/api/reservations") return reserve(init?.body);
   const step = url.pathname.match(/^\/api\/reservations\/[^/]+\/(.+)$/);
-  if (step) return checkout(step[1], init?.body);
+  if (step && step[1] !== "care") return checkout(step[1], init?.body);
   return refuse();
 }
 

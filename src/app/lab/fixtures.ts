@@ -1,4 +1,5 @@
 import type { Ticket } from "@/lib/checkout";
+import type { MyBooking } from "@/lib/my-tickets";
 import type { HostApplication, Review } from "@/lib/domain";
 import { dateRange, sessionToShow } from "@/lib/catalogue";
 import type {
@@ -566,113 +567,174 @@ function labBooking(kind: LabCheckout): Reservation {
   };
 }
 
-export function labTickets(): Ticket[] {
+export const labTicketPages = {
+  valid: "ready for the door",
+  refund: "refund pending",
+  uncertain: "refund under review",
+  rescheduled: "new date to accept or decline",
+  canceled: "canceled by the organizer",
+};
+export type LabTickets = keyof typeof labTicketPages;
+export function labTickets(kind: LabTickets): Ticket[] {
   const event = labEvents()[0];
-  const base = {
+  const status: Ticket["status"][] = {
+    valid: ["valid", "valid", "valid"] as const,
+    refund: ["valid", "refund_pending", "canceled"] as const,
+    uncertain: ["valid", "refund_pending", "valid"] as const,
+    rescheduled: ["schedule_hold", "schedule_hold", "schedule_hold"] as const,
+    canceled: ["canceled", "canceled", "canceled"] as const,
+  }[kind].slice();
+  return (
+    [
+      ["Main D5", "Hall seat", true, "1A2B3C4D5E6F70818293A4B5C6D7E8F9"],
+      ["Main D6", "Hall seat", true, "91F0E2D3C4B5A6978879605142332415"],
+      [
+        "Standing floor",
+        "Standing floor",
+        false,
+        "C0D1E2F30415263748596A7B8C9DAEBF",
+      ],
+    ] as const
+  ).map(([label, category_name, is_numbered, code], index) => ({
+    id: labId(7, index + 1),
     booking_id: labId(6, 0),
     session_id: event.sessions[0].id,
     event_title: event.title,
     venue_name: event.venue!.name,
-    starts_at: event.sessions[0].starts_at!,
+    starts_at: event.sessions[kind === "rescheduled" ? 1 : 0].starts_at!,
     checked_in_at: null,
-  };
-  return [
-    {
-      ...base,
-      id: labId(7, 1),
-      category_name: "Hall seat",
-      label: "Main D5",
-      is_numbered: true,
-      admission_number: 1,
-      code: "1a2b3c4d5e6f70818293a4b5c6d7e8f9",
-      status: "valid",
-    },
-    {
-      ...base,
-      id: labId(7, 2),
-      category_name: "Hall seat",
-      label: "Main D6",
-      is_numbered: true,
-      admission_number: 1,
-      code: "",
-      status: "refund_pending",
-    },
-    {
-      ...base,
-      id: labId(7, 3),
-      category_name: "Standing floor",
-      label: "Standing floor",
-      is_numbered: false,
-      admission_number: 1,
-      code: "",
-      status: "canceled",
-    },
-  ];
+    category_name,
+    label,
+    is_numbered,
+    admission_number: 1,
+    code: status[index] === "valid" ? code : "",
+    status: status[index],
+  }));
 }
-export function labCare(): BookingCare {
-  const starts = labEvents()[0].sessions[0].starts_at;
+export function labCare(kind: LabTickets): BookingCare {
+  const [first, second] = labEvents()[0].sessions;
+  const moved = kind === "rescheduled";
+  const off = kind === "canceled";
+  const refunding = kind === "refund" || kind === "uncertain";
+  const state = kind === "uncertain" ? "uncertain" : "processing";
   return {
-    mode: "voluntary",
-    schedule: null,
-    effective_start: starts,
-    original_start: starts,
+    mode: moved
+      ? "declined_reschedule"
+      : off
+        ? "organizer_cancel"
+        : "voluntary",
+    schedule:
+      moved || off
+        ? {
+            id: labId(13, 1),
+            revision: 1,
+            action: moved ? "reschedule" : "cancel",
+            reason: moved
+              ? "The hall needs one more day for repairs after the storm."
+              : "The band cannot travel this week. We are sorry.",
+            old_start: first.starts_at!,
+            old_end: null,
+            new_start: moved ? second.starts_at : null,
+            new_end: null,
+            decision: moved ? "pending" : null,
+            changed_at: at(-1, 12),
+            decided_at: null,
+          }
+        : null,
+    effective_start: first.starts_at,
+    original_start: first.starts_at,
     terms: policy,
     legacy_state: null,
     legacy_needed: false,
-    options: [
-      {
-        id: labId(7, 1),
-        label: "Main D5",
-        paid_minor: 110_000,
-        refund_minor: 88_000,
-        eligible: true,
-        reason: null,
-      },
-      {
-        id: labId(7, 2),
-        label: "Main D6",
-        paid_minor: 110_000,
-        refund_minor: 88_000,
-        eligible: false,
-        reason: "A refund for this ticket is in progress.",
-      },
-    ],
-    refunds: [
-      {
-        id: labId(8, 1),
-        booking_id: labId(6, 0),
-        provider: "demo",
-        amount_minor: 88_000,
-        reason: "voluntary",
-        state: "processing",
-        created_at: at(-1, 14),
-        updated_at: at(-1, 14),
-        items: [{ ticket_id: labId(7, 2), amount_minor: 88_000 }],
-        history: [
+    options: labTickets(kind)
+      .map((ticket, index) => {
+        const paid = ticket.is_numbered ? 110_000 : 55_000;
+        const busy = refunding && index === 1;
+        return {
+          id: ticket.id,
+          label: ticket.is_numbered
+            ? ticket.label
+            : `${ticket.label} · Admission 1`,
+          paid_minor: paid,
+          refund_minor: moved || off ? paid : paid * 0.8,
+          eligible: !busy,
+          reason: busy ? "A refund for this ticket is in progress." : null,
+        };
+      })
+      .filter((_, index) => kind !== "refund" || index < 2),
+    refunds: refunding
+      ? [
           {
-            id: 1,
-            state: "processing",
+            id: labId(8, 1),
+            booking_id: labId(6, 0),
+            provider: "demo",
+            amount_minor: 88_000,
+            reason: "voluntary",
+            state,
             created_at: at(-1, 14),
-            detail: null,
-            provider_reference: null,
+            updated_at: at(-1, 14),
+            items: [{ ticket_id: labId(7, 2), amount_minor: 88_000 }],
+            history: (["processing", state] as const)
+              .slice(0, kind === "uncertain" ? 2 : 1)
+              .map((entry, index) => ({
+                id: index + 1,
+                state: entry,
+                created_at: at(-1, 14 + index),
+                detail: null,
+                provider_reference: null,
+              })),
           },
-        ],
-      },
-    ],
+        ]
+      : [],
   };
 }
+/** Bookings from every part of "My tickets". */
+export function labMyBookings(): MyBooking[] {
+  const [music, , film, comedy, sport, , , talk] = labEvents();
+  const booking = (
+    index: number,
+    event: EventDetail,
+    starts_at: string,
+    tickets?: MyBooking["tickets"],
+  ): MyBooking => ({
+    id: labId(6, index),
+    event_title: event.title,
+    venue_name: event.venue!.name,
+    starts_at,
+    confirmed_at: at(-1, 12),
+    tickets,
+  });
+  const seats = (...labels: string[]) =>
+    labels.map((label) => ({ label, status: "valid" as const }));
+  return [
+    booking(0, music, at(2, 19), seats("Main D5", "Main D6", "Standing floor")),
+    booking(1, film, at(4, 18), seats("Main F7", "Main F8")),
+    booking(2, comedy, at(9, 20), [{ label: "Seat", status: "canceled" }]),
+    booking(3, talk, at(16, 17)),
+    booking(4, sport, at(-3, 15)),
+    booking(5, film, at(-12, 18)),
+    booking(6, comedy, at(-40, 20)),
+  ];
+}
 export const labWaitlist = (): WaitlistEntry[] =>
-  (["offered", "queued", "expired"] as const).map((state, index) => ({
-    id: labId(10, index),
-    state,
-    deadline: state === "offered" ? at(0, 23) : null,
-    booking_id: null,
-    event_title: labEvents()[3 - index].title,
-    event_slug: labEvents()[3 - index].slug,
-    category_name: "Seat",
-    starts_at: labEvents()[3 - index].next_session!,
-    quantity: index + 1,
-  }));
+  (
+    ["offered", "queued", "accepted", "expired", "declined", "closed"] as const
+  ).map((state, index) => {
+    const event = labEvents()[[3, 2, 0, 4, 7, 1][index]];
+    const answered = state === "offered" || state === "accepted";
+    return {
+      id: labId(10, index),
+      state,
+      deadline:
+        answered || state === "expired" ? at(answered ? 0 : -1, 23) : null,
+      booking_id: state === "accepted" ? labId(6, 0) : null,
+      event_title: event.title,
+      event_slug: event.slug,
+      category_name: event.tickets[0]?.name ?? "Seat",
+      starts_at: event.sessions[0].starts_at!,
+      quantity: (index % 3) + 1,
+    };
+  });
 export const labNotices = (): Notice[] => [
   {
     id: labId(11, 0),

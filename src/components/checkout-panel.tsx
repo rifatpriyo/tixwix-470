@@ -11,11 +11,7 @@ import {
 } from "react";
 import { CheckCircledIcon } from "@radix-ui/react-icons";
 import { HoldTimer } from "@/components/hold-timer";
-import {
-  amounts,
-  OrderStub,
-  type CheckoutEvent,
-} from "@/components/order-stub";
+import { amounts, OrderStub } from "@/components/order-stub";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +22,13 @@ import { StubCard } from "@/components/ui/stub-card";
 import { listed } from "@/lib/best-seats";
 import { reconciliationMessages } from "@/lib/checkout";
 import { mutate } from "@/lib/client-api";
-import { bdt, dhakaDay, dhakaTime, textLang } from "@/lib/events";
+import {
+  bdt,
+  dhakaDay,
+  dhakaTime,
+  textLang,
+  type EventLook,
+} from "@/lib/events";
 import { holdNotice } from "@/lib/hold";
 import { policyTerms } from "@/lib/post-purchase";
 import type { Reservation } from "@/lib/reservations";
@@ -48,7 +50,7 @@ export function CheckoutPanel({
   booking: Reservation;
   demo: boolean;
   /** Null when the event is no longer public. */
-  event?: CheckoutEvent | null;
+  event?: EventLook | null;
 }) {
   const router = useRouter();
   const [acceptedPolicy, setAcceptedPolicy] = useState<string | null>(null);

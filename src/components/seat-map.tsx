@@ -138,7 +138,14 @@ export function SeatMap({
                         onFocus={() => onFocus(seat)}
                         onClick={() => onPick(seat)}
                       >
+                        {/* CSS draws the number: the row letter stands beside
+                            the row, and the button is already called "D6". */}
                         <span
+                          data-number={
+                            seat.available || mine
+                              ? seat.seat_number
+                              : undefined
+                          }
                           className={cn(
                             "seat",
                             mine
@@ -148,9 +155,7 @@ export function SeatMap({
                                 : "border-transparent bg-muted text-muted-foreground",
                           )}
                         >
-                          {seat.available || mine ? (
-                            seat.seat_number
-                          ) : (
+                          {!seat.available && !mine && (
                             <Cross1Icon className="size-[0.7em]" />
                           )}
                           {mixed && seat.available && !mine && (

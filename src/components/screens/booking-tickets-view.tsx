@@ -1,9 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { BookingCare } from "@/components/booking-care";
-import { buttonVariants } from "@/components/ui/button";
-import { admissionLabel, ticketCode, type Ticket } from "@/lib/checkout";
-import { dhakaDate, textLang } from "@/lib/events";
+import { EventPoster } from "@/components/event-poster";
+import { TicketCards, type TicketCard } from "@/components/ticket-cards";
+import { dhakaDay, dhakaTime, textLang, type EventLook } from "@/lib/events";
 import type { BookingCare as Care } from "@/lib/post-purchase";
 
 export function BookingTicketsView({
@@ -11,86 +10,74 @@ export function BookingTicketsView({
   cards,
   care,
   demo,
+  event,
 }: {
   id: string;
-  cards: { ticket: Ticket; qr: string | null }[];
+  cards: TicketCard[];
   care: Care | null;
   demo: boolean;
+  /** Null when the event is no longer public. */
+  event: EventLook | null;
 }) {
-  return (
-    <div className="page">
-      <Link href={`/checkout/${id}`} className="text-link">
-        Back to checkout
-      </Link>
-      <h1 className="page-title mt-4">Booking tickets</h1>
-      {cards.length ? (
-        <>
-          <p
-            className="mt-3 text-lg font-medium"
-            lang={textLang(cards[0].ticket.event_title)}
-          >
-            {cards[0].ticket.event_title}
-          </p>
-          <p className="subtle">
-            {cards[0].ticket.venue_name} ·{" "}
-            {dhakaDate(cards[0].ticket.starts_at)} (Asia/Dhaka)
-          </p>
-          <p className="mt-4 text-sm">
-            Show one QR code per guest. Keep your codes private until admission.
-          </p>
-        </>
-      ) : (
+  if (!cards.length)
+    return (
+      <div className="page">
+        <h1 className="page-title">Booking tickets</h1>
         <p className="mt-4">Tickets appear after payment confirmation.</p>
-      )}
-      {care && <BookingCare id={id} care={care} demo={demo} />}
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map(({ ticket, qr }, index) => (
-          <article
-            key={ticket.id}
-            className="panel flex flex-col items-start gap-2"
-          >
-            <h2 className="text-lg">{admissionLabel(ticket)}</h2>
-            {ticket.is_numbered && (
-              <p className="subtle">{ticket.category_name}</p>
-            )}
-            {ticket.status === "canceled" && (
-              <p className="text-destructive">Canceled</p>
-            )}
-            {ticket.status === "refund_pending" && <p>Refund in progress</p>}
-            {ticket.status === "schedule_hold" && (
-              <p>Admission paused for the schedule change</p>
-            )}
-            {ticket.checked_in_at && (
-              <p className="subtle">
-                Checked in {dhakaDate(ticket.checked_in_at)} (Asia/Dhaka)
-              </p>
-            )}
-            {qr && (
-              <>
-                <Image
-                  src={qr}
-                  unoptimized
-                  alt={`Admission QR for ${admissionLabel(ticket)}`}
-                  width={384}
-                  height={384}
-                  className="mx-auto h-auto w-full max-w-52"
-                />
-                <p className="w-full break-all text-center font-mono text-sm">
-                  {ticketCode(ticket.code)}
-                </p>
-                <a
-                  href={`/api/tickets/${ticket.id}/download`}
-                  download
-                  aria-label={`Download ticket ${index + 1}`}
-                  className={`${buttonVariants({ variant: "outline" })} mt-3`}
-                >
-                  Download ticket
-                </a>
-              </>
-            )}
-          </article>
-        ))}
+        <Link href={`/checkout/${id}`} className="text-link mt-4 inline-block">
+          Back to checkout
+        </Link>
       </div>
+    );
+  const [{ ticket }] = cards;
+  // A decision that is waiting comes before the tickets it holds back.
+  const urgent =
+    care?.schedule?.decision === "pending" ||
+    (care?.mode === "organizer_cancel" &&
+      care.options.some(({ eligible }) => eligible));
+  const options = care && <BookingCare id={id} care={care} demo={demo} />;
+  return (
+    <div className="page" data-category={event?.category}>
+      <Link href="/dashboard/tickets" className="text-link">
+        My tickets
+      </Link>
+      <header className="mt-6 flex items-center gap-5 sm:gap-7">
+        {event && (
+          <EventPoster
+            event={event}
+            sizes="112px"
+            className="w-20 shrink-0 sm:w-28"
+          />
+        )}
+        <div className="min-w-0">
+          <h1
+            lang={textLang(ticket.event_title)}
+            className="page-title break-words"
+          >
+            {ticket.event_title}
+          </h1>
+          <p className="mt-2 font-medium tabular-nums">
+            {dhakaDay(ticket.starts_at)}, {dhakaTime(ticket.starts_at)}{" "}
+            <span className="font-normal text-muted-foreground">
+              (Asia/Dhaka)
+            </span>
+          </p>
+          <p lang={textLang(ticket.venue_name)} className="subtle">
+            {ticket.venue_name}
+          </p>
+        </div>
+      </header>
+      {urgent && <div className="mt-8">{options}</div>}
+      <section aria-label="Tickets" className="mt-8">
+        {cards.some(({ qr }) => qr) && (
+          <p className="mb-5">
+            Each code lets one person in, once. Keep the codes to yourself until
+            you are at the door.
+          </p>
+        )}
+        <TicketCards cards={cards} category={event?.category} />
+      </section>
+      {!urgent && options && <div className="mt-12">{options}</div>}
     </div>
   );
 }

@@ -104,16 +104,16 @@ test("says the time left at 5, 2 and 1 minutes and offers the seats again", asyn
   const spoken = page.getByRole("status").filter({ hasText: "left to pay" });
   await expect(timer).toHaveText(/8:\d\d/);
   await expect(spoken).toHaveCount(0);
-  await page.clock.runFor("03:30");
+  await page.clock.fastForward("03:30");
   await expect(spoken).toHaveText("5 minutes left to pay.");
   await expect(timer).not.toHaveClass(/text-urgent/);
-  await page.clock.runFor("03:00");
+  await page.clock.fastForward("03:00");
   await expect(spoken).toHaveText("2 minutes left to pay.");
   await expect(timer).toHaveClass(/text-urgent/);
-  await page.clock.runFor("01:00");
+  await page.clock.fastForward("01:00");
   await expect(spoken).toHaveText("1 minute left to pay.");
   await page.getByRole("checkbox", { name: /I accept the/ }).focus();
-  await page.clock.runFor("01:00");
+  await page.clock.fastForward("01:00");
 
   await expect(
     page.getByRole("heading", { name: "Your hold has ended" }),
@@ -124,9 +124,11 @@ test("says the time left at 5, 2 and 1 minutes and offers the seats again", asyn
   ).toHaveCount(0);
   const again = page.getByRole("link", { name: "Choose the same seats again" });
   await expect(again).toHaveAttribute("href", /\?session=[^#]+#tickets$/);
-  await page.unrouteAll();
-  await page.clock.resume();
-  await again.click();
+});
+
+test("goes back to the same seats after a hold has ended", async ({ page }) => {
+  await open(page, "/lab/checkout-expired");
+  await page.getByRole("link", { name: "Choose the same seats again" }).click();
   await expect(page).toHaveURL(/\/lab\/event\?/);
   // The hall seats and the standing ticket are still chosen.
   await expect(
