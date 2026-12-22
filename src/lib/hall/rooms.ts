@@ -43,6 +43,8 @@ export type RoomLight = {
   down: number;
   background: string;
   /** Light the picture throws back into the room, in candela. */
+  /** Light the screen throws into the room. It grows slower than the screen,
+      or the front rows of a large hall would lose their own colour. */
   spill: number;
 };
 
@@ -698,6 +700,7 @@ function concert(
     });
   });
   const reachUp = rig - y;
+  const middle = (stage.front + stage.back) / 2;
   return {
     key: {
       from: p(hw * 0.2, rig - 0.2, stage.front + 3.4),
@@ -709,17 +712,19 @@ function concert(
     more: [
       {
         from: p(-stage.half * 0.8, rig - 0.4, stage.back + 1),
-        to: p(0.4, y, stage.front - 0.6),
+        to: p(0.4, y, middle),
         color: accent,
         power: 26 * reachUp * reachUp,
-        angle: 0.7,
+        // Narrow enough to leave the front rows out.
+        angle: 0.42,
       },
       {
         from: p(stage.half * 0.8, rig - 0.4, stage.back + 1),
-        to: p(-0.4, y, stage.front - 0.6),
+        to: p(-0.4, y, middle),
         color: accent,
         power: 26 * reachUp * reachUp,
-        angle: 0.7,
+        // Narrow enough to leave the front rows out.
+        angle: 0.42,
       },
     ],
     beams,
@@ -727,7 +732,7 @@ function concert(
     house: { sky: "#c4d8d4", ground: "#4a4640", power: 3.6 },
     down: 0.13,
     background: "#050908",
-    spill: 3.2 * screen.width * screen.height,
+    spill: 9 * Math.sqrt(screen.width * screen.height),
   };
 }
 
@@ -878,7 +883,7 @@ function cinema(kit: Kit, layout: Layout, dims: Dims): RoomLight {
     house: { sky: "#ecd2c2", ground: "#57424a", power: 3.3 },
     down: 0.1,
     background: "#050406",
-    spill: 4 * screen.width * screen.height,
+    spill: 22 * Math.sqrt(screen.width * screen.height),
   };
 }
 
@@ -1050,7 +1055,7 @@ function comedy(kit: Kit, layout: Layout, dims: Dims): RoomLight {
     house: { sky: "#f2d4b6", ground: "#5a4234", power: 2.9 },
     down: 0.2,
     background: "#070504",
-    spill: 3 * screen.width * screen.height,
+    spill: 4.5 * Math.sqrt(screen.width * screen.height),
   };
 }
 
@@ -1461,7 +1466,7 @@ function auditorium(kit: Kit, layout: Layout, dims: Dims): RoomLight {
     house: { sky: "#ffe8cf", ground: "#6a5648", power: 3 },
     down: 0.18,
     background: "#080605",
-    spill: 2.8 * screen.width * screen.height,
+    spill: 9 * Math.sqrt(screen.width * screen.height),
   };
 }
 

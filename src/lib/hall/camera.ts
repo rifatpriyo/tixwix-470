@@ -148,7 +148,12 @@ export function flight(
   layout: Layout,
 ): Path {
   const far = Math.hypot(to.x - from.x, to.z - from.z);
-  const ceiling = dims.space.max.y;
+  // Above the lamps they are not drawn. Between two places below them they
+  // should not blink.
+  const low = Math.max(from.y, to.y) < dims.rig - 0.15;
+  const ceiling = low
+    ? Math.min(dims.rig - 0.2, dims.space.max.y)
+    : dims.space.max.y;
   for (let lift = 0.25 + far * 0.03; ; lift += 0.35) {
     const high = Math.min(ceiling, Math.max(from.y, to.y) + lift);
     const path = bezier(

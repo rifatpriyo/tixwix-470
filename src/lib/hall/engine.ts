@@ -58,6 +58,8 @@ export type HallOptions = {
   /** A double click: show me the view from there. */
   onSit?: (id: string) => void;
   onView?: (view: HallView) => void;
+  /** The first picture is on the canvas. */
+  onDrawn?: () => void;
   onLost?: () => void;
 };
 type Look = { eye: Point; yaw: number; pitch: number; fov: number };
@@ -120,6 +122,7 @@ export class Hall {
     spill: THREE.PointLight;
     washes: THREE.MeshBasicMaterial[];
   };
+  private ready = false;
   private frame = 0;
   private last = 0;
   private moving = false;
@@ -144,7 +147,7 @@ export class Hall {
     this.canvas.setAttribute("role", "img");
     this.canvas.tabIndex = 0;
     this.canvas.style.cssText =
-      "display:block;width:100%;height:100%;outline-offset:-3px";
+      "display:block;width:100%;height:100%;outline-offset:-3px;visibility:hidden";
     const gl = this.renderer.getContext();
     const names = gl.getExtension("WEBGL_debug_renderer_info");
     const software =
@@ -210,6 +213,7 @@ export class Hall {
     this.setQuality(this.governor.level);
     this.settle(options.view);
     this.listen();
+    this.prepare();
   }
 
   // ---- what others may ask for ----
@@ -233,6 +237,7 @@ export class Hall {
     if (view.kind === "tour") return this.tour();
     if (view.kind === "seat" && !this.index.has(view.id)) return;
     this.view = view;
+    if (view.kind !== "seat") this.labels.showTags(true);
     this.go(this.poseOf(view), () => this.settle(view));
     this.options.onView?.(view);
   }
@@ -280,6 +285,9 @@ export class Hall {
   eye() {
     return this.camera.position.toArray();
   }
+  fov() {
+    return this.camera.fov;
+  }
   idOf(label: string) {
     return this.seats.find((seat) => seat.label === label)?.id;
   }
@@ -288,7 +296,7 @@ export class Hall {
       ...this.counted,
       quality: this.governor.level,
       memory: { ...this.renderer.info.memory },
-      busy: this.moving,
+      busy: this.moving || !this.counted.frames,
     };
   }
   /** For measuring: hold one quality level. */
@@ -316,6 +324,28 @@ export class Hall {
   }
 
   // ---- building ----
+
+  /** Lets the browser compile the shaders beside the page. The first draw would
+      otherwise stop everything for up to a second. */
+  private prepare() {
+    const waiting = this.renderer.compile(this.scene, this.camera);
+    const check = () => {
+      if (this.dead) return;
+      for (const material of waiting) {
+        const { currentProgram } = this.renderer.properties.get(material) as {
+          currentProgram?: { isReady(): boolean };
+        };
+        if (currentProgram?.isReady() ?? true) waiting.delete(material);
+      }
+      if (waiting.size) {
+        setTimeout(check, 16);
+        return;
+      }
+      this.ready = true;
+      this.wake();
+    };
+    check();
+  }
 
   private states(seats: HallSeat[], chosen: ReadonlySet<string>) {
     return seats.map((seat) => ({
@@ -352,7 +382,11 @@ export class Hall {
       material.color.setScalar(room === "comedy" ? 0.8 : 0.94);
       material.needsUpdate = true;
       if (average && this.rig)
-        this.rig.spill.color.copy(average).multiplyScalar(1.6);
+        // Half white, so that seats keep the colour of their price.
+        this.rig.spill.color
+          .set("#ffffff")
+          .multiplyScalar(0.3)
+          .lerp(average.multiplyScalar(1.6), 0.5);
     };
     paint(null);
     const plane = new THREE.Mesh(
@@ -588,7 +622,15 @@ export class Hall {
     more.forEach(spot);
     const sky = new THREE.HemisphereLight(house.sky, house.ground, house.power);
     const { screen } = this.dims;
-    const glow = new THREE.PointLight(this.options.accent, spill, 0, 2);
+    const glow = new THREE.PointLight(
+      new THREE.Color("#ffffff").lerp(
+        new THREE.Color(this.options.accent),
+        0.3,
+      ),
+      spill,
+      0,
+      2,
+    );
     // In front of the picture, so that the first rows are not burnt out.
     glow.position.set(0, screen.y, screen.z + Math.min(3, screen.height * 0.5));
     // Lamps over the seats. They come from behind, so the backs of the seats are
@@ -705,6 +747,7 @@ export class Hall {
   /** The camera has arrived; free movement starts from here. */
   private settle(view: HallView) {
     const pose = this.poseOf(view);
+    this.labels.showTags(view.kind !== "seat");
     this.look = this.lookOf(pose);
     this.aim = { ...this.look };
     if (view.kind === "overview" || view.kind === "tour") {
@@ -740,6 +783,7 @@ export class Hall {
   private tour() {
     if (this.options.still) return;
     this.view = { kind: "tour" };
+    this.labels.showTags(true);
     this.options.onView?.(this.view);
     const stops = tourStops(this.dims, this.layout, this.aspect);
     const leg = (index: number) => {
@@ -885,7 +929,7 @@ export class Hall {
     }
   }
   private wake() {
-    if (this.dead || !this.shown || this.frame) return;
+    if (this.dead || !this.ready || !this.shown || this.frame) return;
     this.frame = requestAnimationFrame(this.step);
   }
   private step = (now: number) => {
@@ -1002,7 +1046,10 @@ export class Hall {
       renderer.render(this.scene, this.camera);
     }
     this.bloom?.render(renderer);
-    this.counted.frames++;
+    if (!this.counted.frames++) {
+      this.canvas.style.visibility = "";
+      this.options.onDrawn?.();
+    }
     this.counted.calls = info.render.calls;
     this.counted.triangles = info.render.triangles;
   }
@@ -1055,6 +1102,7 @@ export class Hall {
     canvas.style.touchAction = "pan-y";
     const fingers = new Map<number, { x: number; y: number }>();
     let moved = 0;
+    let turning = false;
     let before = { index: -1, time: 0, changed: false };
     let hovered = -1;
     const hover = (index: number) => {
@@ -1073,7 +1121,10 @@ export class Hall {
       (event) => {
         if (event.button) return;
         fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        if (fingers.size === 1) moved = 0;
+        if (fingers.size === 1) {
+          moved = 0;
+          turning = false;
+        }
         this.interrupt();
         canvas.setPointerCapture(event.pointerId);
       },
@@ -1091,6 +1142,11 @@ export class Hall {
         const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
         moved += Math.abs(dx) + Math.abs(dy);
         if (moved < 6 && fingers.size === 1) return;
+        // A finger that starts up or down is about to scroll the page.
+        if (event.pointerType === "touch" && fingers.size === 1 && !turning) {
+          if (Math.abs(dx) <= Math.abs(dy)) return;
+          turning = true;
+        }
         hover(-1);
         const others = [...fingers].filter(([id]) => id !== event.pointerId);
         if (others.length) {

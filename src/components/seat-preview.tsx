@@ -56,6 +56,8 @@ export default function SeatPreview({
   const host = useRef<HTMLDivElement>(null);
   const hall = useRef<Hall | null>(null);
   const [failed, setFailed] = useState(false);
+  /** The layout whose first picture has been drawn. */
+  const [drawn, setDrawn] = useState("");
   const [view, setView] = useState<HallView>(
     () =>
       start ?? (seat ? { kind: "seat", id: seat.id } : { kind: "overview" }),
@@ -134,6 +136,7 @@ export default function SeatPreview({
         },
         onSit: (id) => made.show({ kind: "seat", id }),
         onView: setView,
+        onDrawn: () => setDrawn(plan),
         onLost: () => {
           setFailed(true);
           made.dispose();
@@ -299,6 +302,11 @@ export default function SeatPreview({
                 hall.current?.turn(step[0], step[1]);
               }}
             />
+            {drawn !== plan && (
+              <p className="absolute inset-0 grid place-items-center">
+                Loading 3D preview…
+              </p>
+            )}
             {over && hover && (
               <p
                 aria-hidden

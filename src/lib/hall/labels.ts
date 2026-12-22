@@ -54,11 +54,12 @@ export class Labels {
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { map: { value: this.texture } },
+        uniforms: { map: { value: this.texture }, tags: { value: 1 } },
         vertexShader: `
           attribute vec4 place;
           // Column and row in the drawing, and 1 for a tag.
           attribute vec3 cell;
+          uniform float tags;
           varying vec2 spot;
           varying float shown;
           void main() {
@@ -71,10 +72,9 @@ export class Labels {
             vec3 up = normalMatrix * vec3(0.0, 1.0, 0.0);
             float down = abs(dot(up, normalize(middle.xyz)));
             size = mix(min(size, 0.2 + 0.6 * down), size, cell.z);
-            // Nor may a tag right in front of a seat hide the stage.
             float tall = projectionMatrix[1][1] / max(0.1, -middle.z);
             size = min(size, 0.15 / tall);
-            shown = max(cell.z, smoothstep(0.03, 0.042, size * tall));
+            shown = mix(smoothstep(0.03, 0.042, size * tall), tags, cell.z);
             middle.xy += position.xy * size;
             gl_Position = projectionMatrix * middle;
           }`,
@@ -95,6 +95,10 @@ export class Labels {
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
+  }
+  /** Tags would hide part of the stage from someone in a seat. */
+  showTags(shown: boolean) {
+    this.mesh.material.uniforms.tags.value = shown ? 1 : 0;
   }
   set(labels: Label[]) {
     const draw = this.surface.getContext("2d")!;
