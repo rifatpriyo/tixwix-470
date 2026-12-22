@@ -1,7 +1,5 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
-import { Notice } from "@/components/ui/notice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,39 +9,64 @@ import {
   useTransition,
   type FormEvent,
 } from "react";
+import { CheckCircledIcon } from "@radix-ui/react-icons";
+import { HoldTimer } from "@/components/hold-timer";
+import {
+  amounts,
+  OrderStub,
+  type CheckoutEvent,
+} from "@/components/order-stub";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Notice } from "@/components/ui/notice";
+import { Stepper } from "@/components/ui/stepper";
+import { StubCard } from "@/components/ui/stub-card";
+import { listed } from "@/lib/best-seats";
 import { reconciliationMessages } from "@/lib/checkout";
 import { mutate } from "@/lib/client-api";
+import { bdt, dhakaDay, dhakaTime, textLang } from "@/lib/events";
+import { holdNotice } from "@/lib/hold";
 import { policyTerms } from "@/lib/post-purchase";
-import { bdt, dhakaDate } from "@/lib/events";
 import type { Reservation } from "@/lib/reservations";
+import { saveRequest, saveSelection } from "@/lib/saved-selection";
+import { cn } from "@/lib/utils";
 
-const paymentStatus = {
-  pending: "Awaiting demo payment",
-  failed: "Demo payment failed",
-  expired: "Payment attempt closed",
-  succeeded: "Demo payment confirmed",
+const headings = {
+  pending: "Review and pay",
+  expired: "Your hold has ended",
+  canceled: "Reservation released",
+  confirmed: "Your tickets are ready",
 };
 
 export function CheckoutPanel({
   booking,
   demo,
+  event = null,
 }: {
   booking: Reservation;
   demo: boolean;
+  /** Null when the event is no longer public. */
+  event?: CheckoutEvent | null;
 }) {
   const router = useRouter();
   const [acceptedPolicy, setAcceptedPolicy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, refresh] = useTransition();
   const [message, setMessage] = useState("");
+  const [promoError, setPromoError] = useState("");
   const holdDuration =
     Date.parse(booking.expires_at) - Date.parse(booking.server_now);
   const [remaining, setRemaining] = useState(() =>
     Math.max(0, Math.ceil(holdDuration / 1000)),
   );
+  const [spoken, setSpoken] = useState("");
+  const clock = useRef(remaining);
+  const title = useRef<HTMLHeadingElement>(null);
+  const news = useRef<HTMLDivElement & HTMLHeadingElement>(null);
+  const pressed = useRef<Element>(null);
+  const [firstState] = useState(booking.state);
   const retry = useRef<{
     version: number;
     policy: string;
@@ -55,8 +78,12 @@ export function CheckoutPanel({
   const policy = booking.refund_policy;
   const activeAttempt = payment?.state === "pending";
   const pending = booking.state === "pending";
-  const payable = pending && booking.checkout_open && remaining > 0;
+  // The clock on this page runs out a moment before the server says so.
+  const state = pending && remaining === 0 ? "expired" : booking.state;
+  const payable = state === "pending" && booking.checkout_open;
   const locked = busy || refreshing;
+  const { total, discount } = amounts(booking);
+  const paidNow = state === "confirmed" && firstState !== "confirmed";
 
   useEffect(() => {
     const reload = () => router.refresh();
@@ -74,37 +101,77 @@ export function CheckoutPanel({
     if (!pending) return;
     const start = performance.now();
     const timer = window.setInterval(() => {
-      setRemaining(
-        Math.max(
-          0,
-          Math.ceil((holdDuration - (performance.now() - start)) / 1000),
-        ),
+      const next = Math.max(
+        0,
+        Math.ceil((holdDuration - (performance.now() - start)) / 1000),
       );
+      const notice = holdNotice(clock.current, next);
+      clock.current = next;
+      if (notice) setSpoken(notice);
+      setRemaining(next);
     }, 250);
     return () => window.clearInterval(timer);
   }, [holdDuration, pending]);
 
+  // The event page must not ask again with the key of a finished reservation.
+  // The seats themselves stay chosen there, unless they were bought.
   useEffect(() => {
-    if (pending) return;
-    try {
-      sessionStorage.removeItem(`checkout:${booking.event_id}`);
-    } catch {
-      /* Storage may be disabled by browser settings. */
-    }
-  }, [booking.event_id, pending]);
+    if (state === "pending") return;
+    saveRequest(booking.event_id, null);
+    saveSelection(
+      booking.event_id,
+      state === "confirmed"
+        ? null
+        : {
+            session_id: booking.session_id,
+            seat_ids: booking.items.flatMap((i) => i.seat_id ?? []),
+            general_admission: booking.items
+              .filter((i) => !i.seat_id)
+              .map((i) => ({
+                category_id: i.category_id,
+                quantity: i.quantity,
+              })),
+          },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the items of a reservation never change.
+  }, [booking.id, state]);
+
+  // A button that was pressed is switched off while it works, and a step that is
+  // over takes its buttons with it. Both lose the place of someone who uses the
+  // keyboard or a screen reader, so put them back or take them to the news.
+  const step = `${state} ${payment?.id ?? ""} ${payment?.state ?? ""}`;
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (locked) return;
+    const moved = lastStep.current !== step;
+    const button = pressed.current;
+    lastStep.current = step;
+    pressed.current = null;
+    const { activeElement } = document;
+    if (activeElement && activeElement !== document.body) return;
+    if (moved) (news.current ?? title.current)?.focus();
+    else if (button instanceof HTMLElement && button.isConnected)
+      button.focus({ preventScroll: true });
+  }, [locked, step]);
 
   async function action(suffix: string, body: unknown) {
+    pressed.current = document.activeElement;
     setBusy(true);
     setMessage("");
+    setPromoError("");
+    // What went wrong with a code belongs beside the code.
+    const say = suffix === "/promo" ? setPromoError : setMessage;
     try {
       const result = await mutate(path + suffix, body);
-      if (result.error) setMessage(result.fields?.code?.[0] ?? result.error);
-      if (result.redirect) {
+      if (result.error) say(result.fields?.code?.[0] ?? result.error);
+      // A finished payment leads back to this same page. Refreshing it, not
+      // loading it again, is what lets the ticket slide out.
+      if (result.redirect && result.redirect !== window.location.pathname) {
         window.location.assign(result.redirect);
         return;
       }
     } catch {
-      setMessage(
+      say(
         "The request could not be completed. Check the current status and retry.",
       );
     } finally {
@@ -141,58 +208,94 @@ export function CheckoutPanel({
     });
   }
 
+  const seated = booking.items.some((item) => item.seat_id);
+  const sameSeats =
+    event && `/events/${event.slug}?session=${booking.session_id}#tickets`;
+  const count = booking.items.reduce((sum, item) => sum + item.quantity, 0);
+  const toPay = (
+    <p className="flex items-baseline justify-between gap-4 font-semibold">
+      <span>{state === "confirmed" ? "Paid" : "To pay"}</span>
+      <span className="font-display text-2xl font-bold tabular-nums">
+        {bdt(total)}
+      </span>
+    </p>
+  );
+
   return (
     <>
-      <h1 className="page-title">Checkout</h1>
-      <p className="mt-3 text-lg font-medium">
-        {booking.event_title || "Your reservation"}
-      </p>
-      <p className="subtle">
-        {booking.venue_name} · {dhakaDate(booking.starts_at)} (Asia/Dhaka)
-      </p>
+      <h1
+        ref={title}
+        tabIndex={-1}
+        className="page-title outline-none"
+        aria-live="polite"
+      >
+        {booking.session_canceled && state !== "confirmed"
+          ? "This session is canceled"
+          : headings[state]}
+      </h1>
+      <Stepper
+        label="Booking steps"
+        steps={["Seats", "Review and pay", "Tickets"]}
+        current={state === "confirmed" ? 2 : 1}
+        className="mt-6 max-w-2xl"
+      />
       {booking.session_canceled && (
-        <p className="mt-2 font-medium">This session has been canceled.</p>
-      )}
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
-        <section className="panel space-y-5" aria-label="Reservation">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl">Reservation</h2>
-            <Badge
-              variant={booking.state === "confirmed" ? "success" : "secondary"}
-            >
-              Status: {booking.state}
-            </Badge>
-          </div>
-          <ul className="divide-y">
-            {booking.items.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-wrap justify-between gap-2 py-3"
-              >
-                <div>
-                  <p className="font-medium">{item.label}</p>
-                  <p className="subtle">
-                    {item.seat_id && <>{item.category_name} · </>}
-                    {item.quantity} × {bdt(item.unit_price_minor)}
-                  </p>
-                </div>
-                <p>{bdt(item.quantity * item.unit_price_minor)}</p>
-              </li>
-            ))}
-          </ul>
-          <p className="subtle">
-            Original hold deadline {dhakaDate(booking.expires_at)} (Asia/Dhaka)
+        <Notice tone="danger" className="mt-6">
+          <p className="font-semibold">The organizer canceled this session.</p>
+          <p>
+            {state === "confirmed"
+              ? "You can get back the full amount you paid. Open your tickets to ask for it."
+              : booking.reconciliation
+                ? "You cannot pay for it any more."
+                : "You cannot pay for it any more, and nothing was charged."}
           </p>
-          {pending && (
-            <>
-              <p
-                role="timer"
-                aria-label="Reservation time remaining"
-                className="font-medium"
-              >
-                {Math.floor(remaining / 60)}:
-                {String(remaining % 60).padStart(2, "0")} remaining
-              </p>
+        </Notice>
+      )}
+      {booking.reconciliation && (
+        <Notice tone="warning" className="mt-6">
+          <p className="text-base font-semibold">Payment needs review</p>
+          <p>
+            {reconciliationMessages[booking.reconciliation.reason]} Someone has
+            to check it, so please do not pay again. Give support this
+            reference.
+          </p>
+          <p className="mt-2 font-mono text-xs break-all">
+            {booking.reconciliation.reference}
+          </p>
+        </Notice>
+      )}
+      {state === "pending" && !booking.session_canceled && (
+        <HoldTimer
+          remaining={remaining}
+          length={
+            (Date.parse(booking.expires_at) - Date.parse(booking.created_at)) /
+            1000
+          }
+          until={dhakaTime(booking.expires_at)}
+          spoken={spoken}
+          className="mt-6 max-lg:sticky max-lg:top-18 max-lg:z-20"
+        />
+      )}
+      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-12">
+        <section
+          aria-label="Reservation"
+          // Above the ticket that slides out from under it.
+          className="relative z-10 min-w-0 space-y-4"
+        >
+          <OrderStub
+            booking={booking}
+            event={event}
+            short={state === "confirmed"}
+            className={cn(
+              state === "confirmed" && "stub-torn",
+              paidNow && "stub-tearing",
+            )}
+          />
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
+            <Badge variant={state === "confirmed" ? "success" : "secondary"}>
+              Status: {state}
+            </Badge>
+            {state === "pending" && !booking.session_canceled && (
               <Button
                 variant="outline"
                 disabled={locked}
@@ -200,119 +303,184 @@ export function CheckoutPanel({
               >
                 Release reservation
               </Button>
-            </>
-          )}
+            )}
+          </div>
         </section>
-        <section className="panel space-y-5" aria-label="Payment">
-          <h2 className="text-xl">Payment summary</h2>
-          <dl className="space-y-2 tabular-nums">
-            <div className="flex justify-between gap-3">
-              <dt>Subtotal</dt>
-              <dd>{bdt(booking.subtotal_minor)}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt>
-                Discount{" "}
-                {booking.promo_code && (
-                  <span className="subtle">({booking.promo_code})</span>
-                )}
-              </dt>
-              <dd>
-                {booking.discount_minor > 0 ? "−" : ""}
-                {bdt(booking.discount_minor)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3 border-t pt-3 text-lg font-semibold">
-              <dt>Total</dt>
-              <dd>{bdt(booking.total_minor)}</dd>
-            </div>
-          </dl>
-          {policy && (
-            <div className="space-y-1 text-sm">
-              <h3 className="text-lg">
-                {policy.demo_default
-                  ? "Demo default refund policy"
-                  : `Refund policy · Version ${policy.version}`}
-              </h3>
-              <p>{policyTerms(policy)}</p>
-              <p>
-                Organizer cancellations and declined reschedules refund unused
-                admissions at their full paid amount.
-              </p>
-            </div>
-          )}
-          <p className="text-sm font-medium">
-            {payment ? paymentStatus[payment.state] : "No payment attempt yet"}
-          </p>
-          {payable && !activeAttempt && (
-            <form onSubmit={applyPromo} className="space-y-2">
-              <Label htmlFor="checkout-code">Promo code</Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  id="checkout-code"
-                  name="code"
-                  className="min-w-28 flex-1 uppercase"
-                  key={booking.promo_code}
-                  defaultValue={booking.promo_code ?? ""}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  maxLength={32}
-                  required
-                  disabled={locked}
-                />
-                <Button variant="outline" disabled={locked}>
-                  Apply
-                </Button>
-              </div>
-              {booking.promo_code && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={locked}
-                  onClick={() => void action("/promo", { code: null })}
+        <section aria-label="Payment" className="min-w-0 space-y-6">
+          {state === "confirmed" ? (
+            <>
+              <StubCard
+                data-category={event?.category}
+                className={cn(paidNow && "ticket-out")}
+                tail={
+                  <Link
+                    className={buttonVariants({
+                      size: "lg",
+                      className: "w-full",
+                    })}
+                    href={`/checkout/${booking.id}/tickets`}
+                  >
+                    View and download tickets
+                  </Link>
+                }
+              >
+                <p className="font-semibold text-event">
+                  {count === 1 ? "1 ticket" : `${count} tickets`}
+                </p>
+                <p
+                  lang={textLang(booking.event_title)}
+                  className="mt-1 font-display text-3xl leading-tight font-bold break-words [font-stretch:80%]"
                 >
-                  Remove promo
-                </Button>
-              )}
-            </form>
-          )}
-          {payable && demo && (
-            <div className="space-y-3 border-t pt-4">
-              <p className="font-medium">Demo payment</p>
-              <p className="subtle">
-                This test payment uses no real money or card details.
+                  {listed(
+                    booking.items.map(({ label, quantity }) =>
+                      quantity > 1 ? `${quantity} × ${label}` : label,
+                    ),
+                  )}
+                </p>
+                <p className="mt-3 text-sm text-muted-foreground">
+                  See you on {dhakaDay(booking.starts_at)} at{" "}
+                  {dhakaTime(booking.starts_at)}
+                  {booking.venue_name && <>, {booking.venue_name}</>}.
+                </p>
+              </StubCard>
+              <div className="space-y-4">
+                <p className="flex items-center gap-2 font-medium">
+                  <CheckCircledIcon
+                    aria-hidden
+                    className="size-5 shrink-0 text-primary"
+                  />
+                  <span>Demo payment confirmed</span>
+                </p>
+                {toPay}
+              </div>
+            </>
+          ) : state !== "pending" || booking.session_canceled ? (
+            <>
+              <p>
+                {booking.session_canceled
+                  ? "Look for another date of this event, or for something else."
+                  : booking.reconciliation
+                    ? "Your tickets are no longer held. Please wait for the answer before you book them again."
+                    : state === "expired"
+                      ? "Nobody paid for these tickets in time, so they are free for everyone again. Nothing was charged."
+                      : "These tickets are free for everyone again. Nothing was charged."}
               </p>
-              {activeAttempt ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    disabled={locked}
-                    onClick={() =>
-                      void action(`/payment-attempts/${payment.id}/demo`, {
-                        outcome: "succeeded",
-                      })
-                    }
+              <div className="flex flex-wrap items-center gap-4">
+                {event && booking.session_canceled ? (
+                  <Link
+                    href={`/events/${event.slug}`}
+                    className={buttonVariants({ size: "lg" })}
                   >
-                    Simulate success
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={locked}
-                    onClick={() =>
-                      void action(`/payment-attempts/${payment.id}/demo`, {
-                        outcome: "failed",
-                      })
-                    }
+                    See the event
+                  </Link>
+                ) : (
+                  sameSeats &&
+                  !booking.reconciliation && (
+                    <Link
+                      href={sameSeats}
+                      className={buttonVariants({ size: "lg" })}
+                    >
+                      {seated
+                        ? "Choose the same seats again"
+                        : "Choose the same tickets again"}
+                    </Link>
+                  )
+                )}
+                <Link className="text-link" href="/events">
+                  Find available tickets
+                </Link>
+              </div>
+            </>
+          ) : !payable ? (
+            <Notice>
+              <p className="font-medium">
+                This reservation is closed for payment.
+              </p>
+              <p>
+                If it is an offer from the waitlist, accept the offer first.{" "}
+                <Link href="/dashboard/waitlist" className="underline">
+                  My waitlist
+                </Link>
+              </p>
+            </Notice>
+          ) : (
+            <>
+              {payment?.state === "failed" && (
+                <Notice
+                  ref={news}
+                  tabIndex={-1}
+                  tone="danger"
+                  className="outline-none"
+                >
+                  <p className="font-semibold">Demo payment failed</p>
+                  <p>Nothing was charged, and your tickets are still held.</p>
+                </Notice>
+              )}
+              {payment?.state === "expired" && (
+                <Notice role="status">Payment attempt closed</Notice>
+              )}
+              {!activeAttempt && (
+                <form onSubmit={applyPromo} className="space-y-2">
+                  <Label htmlFor="checkout-code">Promo code</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="checkout-code"
+                      name="code"
+                      className="min-w-0 flex-1 uppercase"
+                      key={booking.promo_code}
+                      defaultValue={booking.promo_code ?? ""}
+                      aria-describedby="checkout-code-note"
+                      aria-invalid={!!promoError || undefined}
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      maxLength={32}
+                      required
+                      disabled={locked}
+                    />
+                    <Button variant="outline" disabled={locked}>
+                      Apply
+                    </Button>
+                    {booking.promo_code && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="px-3"
+                        disabled={locked}
+                        onClick={() => void action("/promo", { code: null })}
+                      >
+                        Remove promo
+                      </Button>
+                    )}
+                  </div>
+                  <p
+                    id="checkout-code-note"
+                    role="status"
+                    className={cn("text-sm", promoError && "text-destructive")}
                   >
-                    Simulate failure
-                  </Button>
-                </div>
-              ) : (
-                <>
-                  {policy && (
-                    <label className="flex items-start gap-2 text-sm">
+                    {promoError ||
+                      (booking.promo_code && discount > 0
+                        ? `${booking.promo_code} takes ${bdt(discount)} off.`
+                        : "")}
+                  </p>
+                </form>
+              )}
+              {policy && (
+                <div className="space-y-2 border-t pt-6 text-sm first:border-0 first:pt-0">
+                  <h2 className="text-xl">
+                    {policy.demo_default
+                      ? "Demo default refund policy"
+                      : `Refund policy · Version ${policy.version}`}
+                  </h2>
+                  <p>{policyTerms(policy)}</p>
+                  <p>
+                    Organizer cancellations and declined reschedules refund
+                    unused admissions at their full paid amount.
+                  </p>
+                  {demo && !activeAttempt && (
+                    <label className="mt-4 flex min-h-12 items-center gap-3 rounded-lg border border-input px-4 py-3 text-base has-checked:border-primary">
                       <input
                         type="checkbox"
-                        className="mt-0.5 size-5 accent-primary"
+                        className="size-5 shrink-0 accent-primary"
                         checked={acceptedPolicy === policy.id}
                         onChange={(event) =>
                           setAcceptedPolicy(
@@ -323,55 +491,96 @@ export function CheckoutPanel({
                       <span>I accept the refund policy above.</span>
                     </label>
                   )}
-                  <Button
-                    disabled={locked || !policy || acceptedPolicy !== policy.id}
-                    onClick={startPayment}
-                  >
-                    {payment?.state === "failed"
-                      ? "Retry demo payment"
-                      : "Start demo payment"}
-                  </Button>
-                </>
+                </div>
               )}
-            </div>
-          )}
-          {payable && !demo && (
-            <p className="subtle">
-              Demo payment is unavailable on this deployment.
-            </p>
-          )}
-          {pending && !payable && (
-            <p className="subtle">This reservation is closed for payment.</p>
-          )}
-          {(booking.state === "expired" || booking.state === "canceled") && (
-            <Link className="text-link inline-block" href="/events">
-              Find available tickets
-            </Link>
-          )}
-          {booking.state === "confirmed" && (
-            <Link
-              className={buttonVariants()}
-              href={`/checkout/${booking.id}/tickets`}
-            >
-              View and download tickets
-            </Link>
-          )}
-          {booking.reconciliation && (
-            <Notice tone="warning">
-              <p className="font-semibold">Payment needs review</p>
-              <p>
-                {reconciliationMessages[booking.reconciliation.reason]} Give
-                support this reference.
-              </p>
-              <p className="mt-2 break-all font-mono text-xs">
-                {booking.reconciliation.reference}
-              </p>
-            </Notice>
+              <div className="space-y-4 border-t pt-6">
+                {demo ? (
+                  <>
+                    <div>
+                      <h2
+                        ref={activeAttempt ? news : undefined}
+                        tabIndex={activeAttempt ? -1 : undefined}
+                        className="text-xl outline-none"
+                      >
+                        {activeAttempt
+                          ? "How should the demo payment end?"
+                          : "Demo payment"}
+                      </h2>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {activeAttempt
+                          ? "There is no real payment company here, so you decide what it answers."
+                          : "This is a practice payment. It uses no real money and asks for no card details."}
+                      </p>
+                    </div>
+                    {toPay}
+                    {activeAttempt ? (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Button
+                          size="lg"
+                          disabled={locked}
+                          onClick={() =>
+                            void action(
+                              `/payment-attempts/${payment.id}/demo`,
+                              { outcome: "succeeded" },
+                            )
+                          }
+                        >
+                          Simulate success
+                        </Button>
+                        <Button
+                          size="lg"
+                          variant="outline"
+                          disabled={locked}
+                          onClick={() =>
+                            void action(
+                              `/payment-attempts/${payment.id}/demo`,
+                              { outcome: "failed" },
+                            )
+                          }
+                        >
+                          Simulate failure
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        <Button
+                          size="lg"
+                          className="w-full"
+                          disabled={
+                            locked || !policy || acceptedPolicy !== policy.id
+                          }
+                          onClick={startPayment}
+                        >
+                          {payment?.state === "failed"
+                            ? "Retry demo payment"
+                            : "Start demo payment"}
+                        </Button>
+                        {policy && acceptedPolicy !== policy.id && (
+                          <p className="subtle text-center">
+                            Accept the refund policy to go on.
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {toPay}
+                    <Notice>
+                      Demo payment is unavailable on this deployment.
+                    </Notice>
+                  </>
+                )}
+              </div>
+            </>
           )}
           <p
             role="status"
             aria-live="polite"
-            className={message ? "text-sm text-destructive" : "subtle"}
+            className={cn(
+              "text-sm empty:hidden",
+              message ? "text-destructive" : "text-muted-foreground",
+            )}
           >
             {message || (busy ? "Updating checkout…" : "")}
           </p>

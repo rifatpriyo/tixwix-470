@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 import { ReservationRepository } from "@/repositories/reservations";
 import { ReservationService } from "@/services/reservations";
 import { demoPaymentsEnabled } from "@/services/demo-payments";
+import { publicEvents } from "@/services/events";
 
 export const metadata = { title: "Checkout" };
 export default async function Checkout({
@@ -21,9 +22,28 @@ export default async function Checkout({
     if (error instanceof AppError && error.status === 404) notFound();
     throw error;
   });
+  // Only for the poster and the way back to the seats, so checkout goes on
+  // without it.
+  const event = await publicEvents()
+    .find(booking.event_id)
+    .catch(() => null);
   return (
     <div className="page">
-      <CheckoutPanel booking={booking} demo={demoPaymentsEnabled()} />
+      <CheckoutPanel
+        booking={booking}
+        demo={demoPaymentsEnabled()}
+        event={
+          event?.status === "published"
+            ? {
+                id: event.id,
+                slug: event.slug,
+                category: event.category,
+                poster: event.poster,
+                version: event.version,
+              }
+            : null
+        }
+      />
     </div>
   );
 }

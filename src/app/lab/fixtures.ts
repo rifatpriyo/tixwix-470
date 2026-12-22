@@ -451,14 +451,39 @@ const policy: RefundPolicy = {
   refund_percent: 80,
   demo_default: false,
 };
-export type LabCheckout =
-  "pending" | "failed" | "expired" | "review" | "confirmed";
-export function labBooking(kind: LabCheckout): Reservation {
+export const labCheckouts = {
+  pending: "to pay",
+  "last-minutes": "two minutes left",
+  paying: "waiting for the demo payment",
+  failed: "payment failed",
+  expired: "hold expired",
+  released: "released",
+  review: "payment under review",
+  "session-canceled": "session canceled",
+  confirmed: "paid",
+};
+export type LabCheckout = keyof typeof labCheckouts;
+export const labBookings = () =>
+  Object.fromEntries(
+    (Object.keys(labCheckouts) as LabCheckout[]).map((kind) => [
+      kind,
+      labBooking(kind),
+    ]),
+  ) as Record<LabCheckout, Reservation>;
+function labBooking(kind: LabCheckout): Reservation {
   const event = labEvents()[0];
   const now = Date.now();
-  // The next ten-minute mark, so refreshes do not restart the countdown.
-  const expires = (Math.floor(now / 600_000) + 1) * 600_000;
-  const open = kind === "pending" || kind === "failed";
+  // The page asks again every five seconds, which sets this clock back.
+  const expires = now + (kind === "last-minutes" ? 95_000 : 500_000);
+  const state =
+    kind === "expired" || kind === "review"
+      ? "expired"
+      : kind === "released"
+        ? "canceled"
+        : kind === "confirmed"
+          ? "confirmed"
+          : "pending";
+  const open = state === "pending" && kind !== "session-canceled";
   const payment = {
     id: labId(6, 1),
     booking_id: labId(6, 0),
@@ -479,9 +504,10 @@ export function labBooking(kind: LabCheckout): Reservation {
     event_title: event.title,
     venue_name: event.venue!.name,
     starts_at: event.sessions[0].starts_at,
-    state: open ? "pending" : kind === "confirmed" ? "confirmed" : "expired",
+    state,
     expires_at: new Date(expires).toISOString(),
-    created_at: new Date(now).toISOString(),
+    created_at: new Date(expires - 600_000).toISOString(),
+    session_canceled: kind === "session-canceled",
     confirmed_at: kind === "confirmed" ? new Date(now).toISOString() : null,
     checkout_open: open,
     subtotal_minor: 300_000,
@@ -494,9 +520,11 @@ export function labBooking(kind: LabCheckout): Reservation {
     payment:
       kind === "failed"
         ? { ...payment, state: "failed" }
-        : kind === "confirmed"
-          ? { ...payment, state: "succeeded" }
-          : null,
+        : kind === "paying"
+          ? { ...payment, state: "pending" }
+          : kind === "confirmed"
+            ? { ...payment, state: "succeeded" }
+            : null,
     reconciliation:
       kind === "review"
         ? {

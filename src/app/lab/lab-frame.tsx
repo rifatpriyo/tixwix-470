@@ -2,7 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useLayoutEffect } from "react";
-import { labEvents, labInventory, labSelection } from "./fixtures";
+import {
+  labEvents,
+  labInventory,
+  labSelection,
+  type LabCheckout,
+} from "./fixtures";
 import { saveSelection } from "@/lib/saved-selection";
 
 const json = (data: unknown, status = 200) =>
@@ -36,6 +41,30 @@ function reserve(body: unknown) {
       return refuse();
   }
 }
+/** Moves the checkout screens on to the state that a button leads to. */
+function checkout(step: string, body: unknown) {
+  const sent = JSON.parse(String(body));
+  const next: LabCheckout | null =
+    step === "release"
+      ? "released"
+      : step === "payment-attempts"
+        ? "paying"
+        : step.endsWith("/demo")
+          ? sent.outcome === "succeeded"
+            ? "confirmed"
+            : "failed"
+          : null;
+  if (!next)
+    return json(
+      { error: "This promo code cannot be used for this order." },
+      409,
+    );
+  window.dispatchEvent(new CustomEvent("lab:checkout", { detail: next }));
+  // Like the real answer, which leads back to the same page after a payment.
+  return json({
+    redirect: next === "confirmed" ? window.location.pathname : undefined,
+  });
+}
 const refuse = () =>
   json({ error: "This is the design lab. Nothing was sent or saved." }, 501);
 
@@ -57,6 +86,8 @@ function answer(url: URL, init?: RequestInit) {
     return json({ events, total: events.length, page: 1, pageSize: 12 });
   }
   if (url.pathname === "/api/reservations") return reserve(init?.body);
+  const step = url.pathname.match(/^\/api\/reservations\/[^/]+\/(.+)$/);
+  if (step) return checkout(step[1], init?.body);
   return refuse();
 }
 

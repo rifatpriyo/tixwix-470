@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { AccountMenuStates, ErrorState } from "./gallery";
 import { HallStand } from "./hall-stand";
+import { LabCheckout } from "./lab-checkout";
 import {
   labApplication,
-  labBooking,
+  labBookings,
   labCare,
   labCatalogue,
+  labCheckouts,
   labClosed,
   labEvent,
   labEvents,
@@ -21,6 +23,7 @@ import {
   labTickets,
   labWaitlist,
   labWhitePoster,
+  type LabCheckout as CheckoutState,
 } from "./fixtures";
 import NotFound from "@/app/not-found";
 import UnavailableEvent from "@/app/events/[slug]/not-found";
@@ -32,7 +35,6 @@ import {
 } from "@/components/application-info";
 import { AuthForm } from "@/components/auth-form";
 import { CheckInPanel } from "@/components/check-in-panel";
-import { CheckoutPanel } from "@/components/checkout-panel";
 import { EventEditor } from "@/components/event-editor";
 import { EventHistory, EventInfo } from "@/components/event-info";
 import { EventView } from "@/components/screens/event-view";
@@ -280,14 +282,18 @@ export const screens: Record<string, Screen> = {
     ]),
   ),
   ...Object.fromEntries(
-    (["pending", "failed", "expired", "review", "confirmed"] as const).map(
-      (state): [string, Screen] => [
+    (Object.entries(labCheckouts) as [CheckoutState, string][]).map(
+      ([state, title]): [string, Screen] => [
         `checkout-${state}`,
         {
-          title: `Checkout, ${state}`,
+          title: `Checkout, ${title}`,
           render: () => (
             <div className="page">
-              <CheckoutPanel booking={labBooking(state)} demo />
+              <LabCheckout
+                bookings={labBookings()}
+                first={state}
+                event={labEvents()[0]}
+              />
             </div>
           ),
         },

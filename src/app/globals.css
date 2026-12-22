@@ -266,6 +266,41 @@
   }
 }
 
+/* The one celebration, after a payment: the stub tears along its perforation
+   and the ticket slides out from under it. Without the moving classes both are
+   simply there. */
+@layer components {
+  .stub-torn .stub-tail {
+    transform: translateY(12px) rotate(-1.6deg);
+    transform-origin: 0 0;
+  }
+  .stub-tearing .stub-tail {
+    animation: stub-tear 300ms var(--ease-out) backwards;
+  }
+  .ticket-out {
+    animation: ticket-out 440ms 240ms var(--ease-out) backwards;
+  }
+}
+@keyframes stub-tear {
+  from {
+    transform: none;
+  }
+}
+@keyframes ticket-out {
+  from {
+    opacity: 0;
+    transform: translateY(-5rem) rotate(-2deg);
+  }
+}
+@media (width >= 64rem) {
+  @keyframes ticket-out {
+    from {
+      opacity: 0;
+      transform: translateX(-60%) rotate(-2deg);
+    }
+  }
+}
+
 /* The flat seat map. lib/seat-map.ts places every seat in seat widths; here a
    seat gets as wide as the map allows. The whole cell is the button, so a
    finger has more room than the drawn seat shows. */
@@ -542,6 +577,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
