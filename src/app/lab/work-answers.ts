@@ -1,6 +1,7 @@
 import { eventInput, submissionSchema, type EventInput } from "@/lib/events";
 import type { CheckInResult } from "@/lib/checkout";
 import { labDraft, labEvents } from "./fixtures";
+import type { LayoutInput, SeatingLayout } from "@/lib/seating";
 
 const json = (data: unknown, status = 200) =>
   Promise.resolve(Response.json(data, { status }));
@@ -24,7 +25,13 @@ function door(code: string) {
   const known = code.trim().toUpperCase();
   const answer = (result: CheckInResult) => json({ result });
   const at = inside.get(known);
-  if (at) return answer({ status: "already_checked_in", checked_in_at: at });
+  // A code with B in second place is a ticket for the balcony.
+  const seat = known[1] === "B" && {
+    label: "Balcony B7",
+    category_name: "Balcony seat",
+  };
+  if (at)
+    return answer({ status: "already_checked_in", checked_in_at: at, ...seat });
   if (known.startsWith("S")) return answer({ status: "wrong_session" });
   if (known.startsWith("E"))
     return json({ error: "Session unavailable." }, 404);
@@ -33,7 +40,32 @@ function door(code: string) {
   inside.set(known, now);
   return known.startsWith("N")
     ? Promise.reject(new TypeError("Failed to fetch"))
-    : answer({ status: "accepted", checked_in_at: now });
+    : answer({ status: "accepted", checked_in_at: now, ...seat });
+}
+
+/** What the database makes of a hall: new prices get an id. */
+function seating(id: string, { version, layout }: LayoutInput): SeatingLayout {
+  const ids = layout.categories.map((one, n) => one.id ?? `1ab-new-${n}`);
+  return {
+    event_id: id,
+    version,
+    room: layout.room,
+    preview: layout.room ?? "auditorium",
+    locked: false,
+    categories: layout.categories.map(({ name, price_minor }, index) => ({
+      id: ids[index],
+      name,
+      price_minor,
+      kind: "numbered",
+      capacity: layout.sections
+        .filter(({ category }) => category === index)
+        .reduce((n, s) => n + s.rows * s.columns - s.blocked.length, 0),
+    })),
+    sections: layout.sections.map(({ category, ...one }) => ({
+      ...one,
+      category_id: ids[category],
+    })),
+  };
 }
 
 /** Answers the working pages: the editor, operations, promos, reviews and the
@@ -86,6 +118,8 @@ export function work(
           422,
         );
   }
+  if (step === "/seating" && sent().layout)
+    return json({ message: "Seating saved.", seating: seating(id, sent()) });
   if (step) return json({ ok: true });
   draft = sent().data;
   return saved(sent().version);

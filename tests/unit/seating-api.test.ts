@@ -11,7 +11,7 @@ const event = "11111111-1111-4111-8111-111111111111";
 const category = "22222222-2222-4222-8222-222222222222";
 const saved = { event_id: event, version: 4, sections: [] };
 const layout = layoutBody({
-  ...fromTemplate("club", { id: category, name: "Regular", price: "500" })!,
+  ...fromTemplate("club", [{ id: category, name: "Regular", price: "500" }])!,
 });
 const put = (data: unknown, from = origin) =>
   assignSeating(

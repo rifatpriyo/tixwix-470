@@ -39,6 +39,7 @@ const SeatRow = memo(function SeatRow({
   stop,
   busy,
   mixed,
+  open,
   marked,
   colors,
   called,
@@ -53,6 +54,8 @@ const SeatRow = memo(function SeatRow({
   stop: string | null;
   busy: boolean;
   mixed: boolean;
+  /** Every seat answers, also one that is not for sale. */
+  open: boolean;
   /** Only accessible seats stand out. */
   marked: boolean;
   colors: Map<string, string>;
@@ -110,7 +113,7 @@ const SeatRow = memo(function SeatRow({
               tabIndex={seat.id === stop ? 0 : -1}
               aria-pressed={mine}
               aria-label={`${called(seat)}, ${access ? "accessible, " : ""}${state}`}
-              aria-disabled={!seat.available || busy}
+              aria-disabled={(!seat.available && !open) || busy}
               onFocus={() => onFocus(seat)}
               onClick={() => onPick(seat)}
             >
@@ -129,7 +132,7 @@ const SeatRow = memo(function SeatRow({
                     : seat.available
                       ? "border-input bg-field"
                       : seat.blocked
-                        ? "border-dashed border-border"
+                        ? "border-dashed border-input"
                         : "border-transparent bg-muted text-muted-foreground",
                 )}
               >
@@ -186,8 +189,8 @@ export function SeatMap({
   busy?: boolean;
   /** Smaller, for use under the 3D hall. */
   compact?: boolean;
-  /** Says what choosing a seat does on a map of a hall that is not on sale yet.
-      It then needs no key to what is free. */
+  /** Says what choosing a seat does on a map of a hall that is not on sale here.
+      It then needs no key to what is free, and blocked seats answer too. */
   plan?: string;
   /** Whether only accessible seats stand out. */
   marked?: boolean;
@@ -275,6 +278,12 @@ export function SeatMap({
 
   return (
     <div className="@container">
+      {/* What a click does is worth knowing before the click. */}
+      {hintText && (
+        <p id={hint} className="subtle mb-4 max-w-prose">
+          {hintText}
+        </p>
+      )}
       {many && (
         <div
           role="group"
@@ -365,6 +374,7 @@ export function SeatMap({
                     }
                     busy={busy}
                     mixed={mixed}
+                    open={!!hintText}
                     marked={showing}
                     colors={colors}
                     called={called}
@@ -380,16 +390,22 @@ export function SeatMap({
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <ul
           aria-label="Seat map key"
-          hidden={!!hintText}
-          className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm [&[hidden]]:hidden"
+          className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm empty:hidden"
         >
           {[
-            ["Free", "border-input bg-field"],
-            ["Chosen", "border-primary bg-primary"],
-            ["Taken", "border-transparent bg-muted text-muted-foreground"],
+            ...(hintText
+              ? []
+              : [
+                  ["Free", "border-input bg-field"],
+                  ["Chosen", "border-primary bg-primary"],
+                  [
+                    "Taken",
+                    "border-transparent bg-muted text-muted-foreground",
+                  ],
+                ]),
             ...(access.length ? [["Accessible", "border-input bg-field"]] : []),
             ...(seats.some((seat) => seat.blocked)
-              ? [["Not for sale", "border-dashed border-border"]]
+              ? [["Not for sale", "border-dashed border-input"]]
               : []),
           ].map(([name, look]) => (
             <li key={name} className="flex items-center gap-2">
@@ -475,13 +491,11 @@ export function SeatMap({
           )}
         </div>
       )}
-      <p
-        id={hint}
-        className={cn("subtle mt-2", !hintText && "pointer-coarse:sr-only")}
-      >
-        {hintText ??
-          `Use the arrow keys to move between seats${many ? ", and Page Up and Page Down between sections" : ""}. Press Enter to choose one.`}
-      </p>
+      {!hintText && (
+        <p id={hint} className="subtle mt-2 pointer-coarse:sr-only">
+          {`Use the arrow keys to move between seats${many ? ", and Page Up and Page Down between sections" : ""}. Press Enter to choose one.`}
+        </p>
+      )}
     </div>
   );
 }

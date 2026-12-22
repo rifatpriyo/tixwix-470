@@ -3,6 +3,7 @@ import { EventHistory } from "@/components/event-history";
 import { EventReviewForm } from "@/components/event-review-form";
 import { EventStatusBadge } from "@/components/event-status";
 import { PageHeader } from "@/components/page-header";
+import { HallReview } from "@/components/hall-review";
 import { ReviewSplit, type QueueItem } from "@/components/review-queue";
 import { EventView } from "@/components/screens/event-view";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,7 @@ import {
   type EventDetail,
   type EventReview,
 } from "@/lib/events";
+import type { SeatingLayout } from "@/lib/seating";
 
 export const eventQueueItem = (event: EventDetail): QueueItem => ({
   id: event.id,
@@ -29,6 +31,7 @@ export const eventQueueItem = (event: EventDetail): QueueItem => ({
 export function AdminEventView({
   event,
   numbered,
+  hall = null,
   reviews,
   queue,
   total,
@@ -37,6 +40,8 @@ export function AdminEventView({
   event: EventDetail;
   /** The ticket category with numbered seats, if there is one. */
   numbered: string | null;
+  /** The whole hall, or null where the database has no sections yet. */
+  hall?: SeatingLayout | null;
   reviews: EventReview[];
   queue: EventDetail[];
   total: number;
@@ -45,6 +50,13 @@ export function AdminEventView({
   const pending = event.status === "pending_review";
   const notes = pending ? reviewNotes(event, now) : [];
   const items = queue.map(eventQueueItem);
+  const seated = new Set(
+    hall
+      ? hall.categories
+          .filter(({ kind }) => kind === "numbered")
+          .map(({ id }) => id)
+      : [numbered],
+  );
   const links = [
     [`/manage/events/${event.id}/promos`, "Promo campaigns"],
     ...(event.status === "published"
@@ -89,14 +101,18 @@ export function AdminEventView({
               seated={!!numbered}
               now={now}
               preview={
-                <p className="rounded-lg border border-dashed border-input p-4 text-sm text-muted-foreground">
-                  Customers choose their{" "}
-                  {numbered ? "seats in the hall and on the map" : "tickets"}{" "}
-                  here.
-                  {numbered &&
-                    !(event.status === "published") &&
-                    " The seats cannot be shown before the event is live."}
-                </p>
+                hall?.sections.length ? (
+                  <HallReview hall={hall} category={event.category} />
+                ) : (
+                  <p className="rounded-lg border border-dashed border-input p-4 text-sm text-muted-foreground">
+                    Customers choose their{" "}
+                    {numbered ? "seats in the hall and on the map" : "tickets"}{" "}
+                    here.
+                    {numbered &&
+                      !(event.status === "published") &&
+                      " The seats cannot be shown before the event is live."}
+                  </p>
+                )
               }
             />
           </div>
@@ -157,7 +173,7 @@ export function AdminEventView({
                 {
                   name: "Kind",
                   cell: ({ id }) =>
-                    id === numbered ? "Numbered seats" : "General admission",
+                    seated.has(id) ? "Numbered seats" : "General admission",
                 },
                 {
                   name: "Price",

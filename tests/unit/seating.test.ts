@@ -27,7 +27,7 @@ const plan = (...sections: PlannedSection[]): HallPlan => ({
 });
 /** The template as a host leaves it, with every price filled in. */
 const priced = (key: string) => {
-  const hall = fromTemplate(key, own)!;
+  const hall = fromTemplate(key, [own])!;
   return {
     ...hall,
     prices: hall.prices.map((one) => ({ ...one, price: one.price || "300" })),
@@ -39,24 +39,24 @@ describe("hall templates", () => {
     "%s can be saved once its prices are set",
     (key) => {
       expect(planProblems(priced(key))).toEqual([]);
-      const blank = planProblems(fromTemplate(key, own)!);
+      const blank = planProblems(fromTemplate(key, [own])!);
       expect(blank.every((text) => text.startsWith("Set a price for"))).toBe(
         true,
       );
     },
   );
   it("has a theatre of 400 seats with a balcony", () => {
-    const hall = fromTemplate("theatre", own)!;
+    const hall = fromTemplate("theatre", [own])!;
     expect(seatCount(hall)).toBe(400);
     expect(capacities(hall)).toEqual([280, 120]);
     expect(hall.sections.at(-1)!.level).toBe("balcony");
   });
   it("does not share its sections with the next hall", () => {
-    fromTemplate("club", own)!.sections[0].blocked.push("A1");
-    expect(fromTemplate("club", own)!.sections[0].blocked).toEqual([]);
+    fromTemplate("club", [own])!.sections[0].blocked.push("A1");
+    expect(fromTemplate("club", [own])!.sections[0].blocked).toEqual([]);
   });
   it("knows no other names", () => {
-    expect(fromTemplate("arena", own)).toBeNull();
+    expect(fromTemplate("arena", [own])).toBeNull();
   });
 });
 

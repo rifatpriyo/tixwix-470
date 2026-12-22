@@ -144,10 +144,12 @@ test.describe("the event editor", () => {
     await expect(city).toBeEnabled();
   });
 
+  // Halls with sections have their own file, sections.spec.ts. This editor is
+  // for a database that cannot store them yet.
   test("draws the hall while its size changes, within the limits", async ({
     page,
   }) => {
-    await open(page, "/lab/editor-draft");
+    await open(page, "/lab/editor-basic");
     const seating = page.getByRole("region", { name: "Seating" });
     const more = seating.getByRole("button", { name: "One row more" });
     await more.scrollIntoViewIfNeeded();
@@ -162,6 +164,8 @@ test.describe("the event editor", () => {
     await expect(more).toBeDisabled();
     await expect(text).toContainText("rows A to H");
     await expect(text).toContainText("The most is 8 rows of 12.");
+    await seating.getByRole("button", { name: "Assign seating" }).click();
+    await expect(seating.getByText("Seating saved.")).toBeVisible();
   });
 
   test("the draft and its seating can be saved right after each other", async ({
@@ -190,7 +194,10 @@ test.describe("the event editor", () => {
     release();
     await expect(seating.getByText("Seating saved.")).toBeVisible();
     await expect(submit).toBeEnabled();
-    await expect(assign).toBeFocused();
+    // The saved hall has nothing left to save, so the button rests.
+    await expect(
+      seating.getByRole("button", { name: "Replace seating" }),
+    ).toBeDisabled();
   });
 });
 

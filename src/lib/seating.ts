@@ -186,6 +186,50 @@ export function usedPrices(plan: HallPlan): HallPlan {
   };
 }
 
+/** Puts the balcony behind the floor and lets nothing stand beside a section on
+    another level. Everything else stays in the order it had. */
+export function ordered(sections: PlannedSection[]): PlannedSection[] {
+  const on = (level: Level) => sections.filter((one) => one.level === level);
+  return [...on("floor"), ...on("balcony")].map((one, index, all) =>
+    one.beside && all[index - 1]?.level !== one.level
+      ? { ...one, beside: false }
+      : one,
+  );
+}
+/** Marks a seat of `seatsOf` as accessible or blocked, or takes that mark away
+    again. A seat is never both. */
+export function marked(
+  plan: HallPlan,
+  seat: string,
+  mark: "accessible" | "blocked",
+): HallPlan {
+  const [at, label] = seat.split("-");
+  const without = (list: string[]) => list.filter((one) => one !== label);
+  return {
+    ...plan,
+    sections: plan.sections.map((one, index) => {
+      if (index !== Number(at)) return one;
+      const other = mark === "accessible" ? "blocked" : "accessible";
+      return {
+        ...one,
+        [mark]: one[mark].includes(label)
+          ? without(one[mark])
+          : [...one[mark], label],
+        [other]: without(one[other]),
+      };
+    }),
+  };
+}
+/** "5, 15" as aisles that rows of this length can have. */
+export const readAisles = (text: string, columns: number) =>
+  [...new Set((text.match(/\d+/g) ?? []).map(Number))]
+    .filter((after) => after > 0 && after < columns)
+    .sort((a, b) => a - b)
+    .slice(0, hallLimits.aisles);
+
+/** Stands for the id of a price, also before it has one. */
+export const priceKey = (prices: PlannedPrice[], index: number) =>
+  prices[index]?.id ?? `new-${index}`;
 /** The seats and sections as a buyer's browser would get them. */
 export function seatsOf({
   prices,
@@ -194,10 +238,17 @@ export function seatsOf({
   seats: Seat[];
   sections: Section[];
 } {
-  const category = (index: number) => prices[index]?.id ?? `new-${index}`;
+  // Two sections can have one name while somebody is still typing.
+  const names = sections.map(({ name }, index) => {
+    const own = name.trim() || `Section ${index + 1}`;
+    const taken = sections
+      .slice(0, index)
+      .some((one) => one.name.trim().toLowerCase() === own.toLowerCase());
+    return taken ? `${own} (${index + 1})` : own;
+  });
   return {
-    sections: sections.map(({ name, level, beside, aisles }) => ({
-      name,
+    sections: sections.map(({ level, beside, aisles }, index) => ({
+      name: names[index],
       level,
       beside,
       aisles,
@@ -213,8 +264,8 @@ export function seatsOf({
         const label = `${rowLetter(row)}${number}`;
         return {
           id: `${index}-${label}`,
-          category_id: category(one.price),
-          section: one.name,
+          category_id: priceKey(prices, one.price),
+          section: names[index],
           row_label: rowLetter(row),
           row_index: row,
           seat_number: number,
@@ -230,9 +281,9 @@ export function seatsOf({
   };
 }
 
-/** The plan of a saved hall, or null when the event has no numbered seats. */
-export function planOf(saved: SeatingLayout): HallPlan | null {
-  if (!saved.sections.length) return null;
+/** The plan of a saved hall. An event without numbered seats starts with one
+    small section. */
+export function planOf(saved: SeatingLayout): HallPlan {
   return {
     room: saved.room,
     prices: saved.categories.map(({ id, name, price_minor }) => ({
@@ -240,14 +291,67 @@ export function planOf(saved: SeatingLayout): HallPlan | null {
       name,
       price: price_minor === null ? "" : String(price_minor / 100),
     })),
-    sections: saved.sections.map(({ category_id, aisles, ...one }) => ({
-      ...one,
-      price: saved.categories.findIndex(({ id }) => id === category_id),
-      aisles: aisles ?? usualAisles(one.columns),
-    })),
+    sections: saved.sections.length
+      ? saved.sections.map(({ category_id, aisles, ...one }) => ({
+          ...one,
+          price: saved.categories.findIndex(({ id }) => id === category_id),
+          aisles: aisles ?? usualAisles(one.columns),
+        }))
+      : [section("Main", 4, 6)],
   };
 }
-const minor = (price: string) =>
+/** What makes two plans the same hall. The first price belongs to the event
+    editor, so a change there is no change of the hall. */
+export const planKey = ({ room, prices, sections }: HallPlan) =>
+  JSON.stringify([
+    room,
+    prices.map(({ id, name, price }, index) =>
+      index ? [id, name.trim(), minor(price)] : id,
+    ),
+    sections.map((one) => [
+      one.name.trim(),
+      one.price,
+      one.level,
+      one.beside,
+      one.rows,
+      one.columns,
+      one.aisles,
+      [...one.accessible].sort(),
+      [...one.blocked].sort(),
+    ]),
+  ]);
+/** A plan as this browser tab remembers it. */
+export const planSchema = z.object({
+  room: z.enum(roomKinds).nullable(),
+  prices: z
+    .array(
+      z.object({
+        id: z.string().nullable(),
+        name: z.string(),
+        price: z.string(),
+      }),
+    )
+    .min(1)
+    .max(hallLimits.prices),
+  sections: z
+    .array(
+      z.object({
+        name: z.string(),
+        price: count(0, hallLimits.prices - 1),
+        level: z.enum(["floor", "balcony"]),
+        beside: z.boolean(),
+        rows: count(1, hallLimits.rows),
+        columns: count(1, hallLimits.columns),
+        aisles: z.array(z.number()),
+        accessible: z.array(z.string()),
+        blocked: z.array(z.string()),
+      }),
+    )
+    .min(1)
+    .max(hallLimits.sections),
+});
+/** Taka as typed, in minor units, or null when it is not an amount. */
+export const minor = (price: string) =>
   /^\d{1,8}(\.\d{1,2})?$/.test(price.trim())
     ? Math.round(Number(price) * 100)
     : null;
@@ -269,16 +373,10 @@ export function layoutBody(plan: HallPlan) {
   };
 }
 
-/** What stands in the way of saving, in the order a host would mend it. */
-export function planProblems(plan: HallPlan): string[] {
-  const { prices, sections } = usedPrices(plan);
+/** What keeps this hall from being drawn: it is too large, or hangs in the air. */
+export function sizeProblems(plan: HallPlan): string[] {
+  const { sections } = plan;
   const found: string[] = [];
-  const twice = (names: string[]) => {
-    const seen = new Set<string>();
-    return names
-      .map((name) => name.trim().toLowerCase())
-      .find((name) => name && (seen.has(name) || !seen.add(name)));
-  };
   const total = seatCount(plan);
   if (total > hallLimits.seats)
     found.push(
@@ -312,6 +410,18 @@ export function planProblems(plan: HallPlan): string[] {
   });
   if (sections[0]?.level === "balcony")
     found.push("A balcony needs a section on the floor below it.");
+  return found;
+}
+/** What stands in the way of saving, in the order a host would mend it. */
+export function planProblems(plan: HallPlan): string[] {
+  const { prices, sections } = usedPrices(plan);
+  const found = sizeProblems(plan);
+  const twice = (names: string[]) => {
+    const seen = new Set<string>();
+    return names
+      .map((name) => name.trim().toLowerCase())
+      .find((name) => name && (seen.has(name) || !seen.add(name)));
+  };
   if (sections.some(({ name }) => !name.trim()))
     found.push("Give every section a name.");
   if (twice(sections.map(({ name }) => name)))
@@ -398,20 +508,26 @@ export const templates: {
     ],
   },
 ];
+/** A price that the event has under the same name keeps its amount. */
 export function fromTemplate(
   key: string,
-  first: PlannedPrice,
+  [first, ...others]: PlannedPrice[],
 ): HallPlan | null {
   const found = templates.find((one) => one.key === key);
-  return (
-    (found && {
-      room: found.room,
-      prices: [
-        first,
-        ...found.prices.map((name) => ({ id: null, name, price: "" })),
-      ],
-      sections: structuredClone(found.sections),
-    }) ??
-    null
-  );
+  if (!found) return null;
+  return {
+    room: found.room,
+    prices: [
+      first,
+      ...found.prices.map(
+        (name) =>
+          others.find((one) => one.name === name) ?? {
+            id: null,
+            name,
+            price: "",
+          },
+      ),
+    ],
+    sections: structuredClone(found.sections),
+  };
 }

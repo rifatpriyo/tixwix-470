@@ -28,7 +28,9 @@ import {
   seatsOf,
   templates,
   type PlannedSection,
+  type SeatingLayout,
 } from "@/lib/seating";
+import { roomFor } from "@/lib/hall/layout";
 
 /** Every fixture id starts with "1ab", so the poster rewrite in next.config.ts
     can tell lab events from real ones. */
@@ -493,6 +495,30 @@ export function labGrand(kind: keyof typeof labPlans): EventDetail {
     poster: null,
     next_session: sessions[0].starts_at,
     starting_price: Math.min(...categories.map((c) => c.price_minor)),
+  };
+}
+/** What the database would say about the hall of an event. */
+export function labLayout(
+  event: EventDetail,
+  sections: PlannedSection[],
+  locked = false,
+): SeatingLayout {
+  return {
+    event_id: event.id,
+    version: event.version,
+    room: null,
+    preview: roomFor(event.category),
+    locked,
+    categories: event.tickets.map((ticket, index) => ({
+      ...ticket,
+      kind: sections.some(({ price }) => price === index)
+        ? "numbered"
+        : "general_admission",
+    })),
+    sections: sections.map(({ price, ...one }) => ({
+      ...one,
+      category_id: event.tickets[price].id,
+    })),
   };
 }
 /** A hall of any size for the 3D lab. The back half costs less, so that two seat

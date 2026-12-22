@@ -400,11 +400,9 @@ body:has([data-workspace]) {
 @layer components {
   .seat-frame {
     --letter: 1.25rem;
-    --seat: clamp(
-      1.5rem,
-      calc((100cqi - var(--letter)) / var(--columns)),
-      3rem
-    );
+    /* What the letters take from the width, on one side or on both. */
+    --edges: var(--letter);
+    --seat: clamp(1.5rem, calc((100cqi - var(--edges)) / var(--columns)), 3rem);
     --row: max(2.75rem, calc(var(--seat) * 1.12));
     /* A wide hall scrolls sideways. The space above keeps outlines whole. */
     overflow-x: auto;
@@ -420,7 +418,7 @@ body:has([data-workspace]) {
   .seat-frame[data-size="compact"] {
     --seat: clamp(
       1.5rem,
-      calc((100cqi - var(--letter)) / var(--columns)),
+      calc((100cqi - var(--edges)) / var(--columns)),
       2.375rem
     );
   }
@@ -461,6 +459,7 @@ body:has([data-workspace]) {
   @container (width >= 34rem) {
     .seat-frame {
       --letter: 1.75rem;
+      --edges: 3.5rem;
     }
     .seat-plan {
       width: calc(var(--seat) * var(--columns) + var(--letter) * 2);

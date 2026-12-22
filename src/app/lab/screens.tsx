@@ -23,6 +23,8 @@ import {
   labHall,
   labSections,
   labHistory,
+  labLayout,
+  labPlans,
   labHost,
   labHostGroups,
   labManySessions,
@@ -75,12 +77,14 @@ import { ExploreView } from "@/components/screens/explore-view";
 import { HomeView } from "@/components/screens/home-view";
 import { MyTicketsView } from "@/components/screens/my-tickets-view";
 import { WaitlistView } from "@/components/screens/waitlist-view";
+import { BasicSeating } from "@/components/seating-basic";
 import { SeatingEditor } from "@/components/seating-editor";
 import { catalogueSchema, posterUrl, type EventDetail } from "@/lib/events";
 import type { Role } from "@/lib/domain";
 import type { RoomKind } from "@/lib/hall/layout";
 import { workspaceGroups } from "@/lib/navigation";
 import { splitBookings } from "@/lib/my-tickets";
+import { section, type PlannedSection } from "@/lib/seating";
 import { ticketQr } from "@/lib/ticket-document";
 
 type Params = Record<string, string | undefined>;
@@ -108,8 +112,19 @@ const profile = {
   created_at: labApplication.created_at,
 };
 /** The editor under its event's title, with the seating editor inside. */
-const editor = (event: EventDetail, seated: boolean, feedback?: string) =>
-  work(
+const oneSection = [section("Main", 8, 12)];
+const editor = (
+  event: EventDetail,
+  sections: PlannedSection[],
+  {
+    feedback,
+    booked,
+    basic,
+  }: { feedback?: string; booked?: boolean; basic?: boolean } = {},
+) => {
+  const saved = labLayout(event, sections, booked);
+  const [first] = saved.categories;
+  return work(
     `/host/events/${event.id}`,
     <EventFrame event={event} current="details">
       {feedback && (
@@ -118,21 +133,23 @@ const editor = (event: EventDetail, seated: boolean, feedback?: string) =>
           <p>{feedback}</p>
         </Notice>
       )}
-      <EventEditor event={event} owner="lab">
-        <SeatingEditor
-          event={event}
-          current={
-            seated
-              ? {
-                  category: event.tickets[0].id,
-                  layout:
-                    event.status === "published"
-                      ? { rows: 8, columns: 12 }
-                      : null,
-                }
-              : null
-          }
-        />
+      <EventEditor
+        event={event}
+        owner="lab"
+        seats={!basic && first?.kind === "numbered" ? first.capacity : null}
+      >
+        {basic ? (
+          <BasicSeating
+            event={event}
+            current={
+              sections.length
+                ? { category: first.id, layout: { rows: 8, columns: 12 } }
+                : null
+            }
+          />
+        ) : (
+          <SeatingEditor event={event} saved={saved} owner="lab" />
+        )}
       </EventEditor>
       <div className="mt-14 max-w-2xl">
         <EventHistory
@@ -142,6 +159,7 @@ const editor = (event: EventDetail, seated: boolean, feedback?: string) =>
       </div>
     </EventFrame>,
   );
+};
 
 /** Another page of the same event. */
 const hosted = (current: "promos" | "operations", children: React.ReactNode) =>
@@ -154,10 +172,18 @@ const hosted = (current: "promos" | "operations", children: React.ReactNode) =>
 const admin = (at: string, children: React.ReactNode) =>
   work(at, children, ["customer", "admin"]);
 /** One from the queue, or a live one that is not in it any more. */
-function adminEvent(index: number, status: EventDetail["status"]) {
+function adminEvent(
+  index: number,
+  status: EventDetail["status"],
+  given?: EventDetail,
+  sections: PlannedSection[] = [],
+) {
   const { events, total } = labQueue();
   const event =
-    status === "published" ? { ...labEvents()[index], status } : events[index];
+    given ??
+    (status === "published"
+      ? { ...labEvents()[index], status }
+      : events[index]);
   return admin(
     `/admin/events/${event.id}`,
     <AdminEventView
@@ -165,6 +191,7 @@ function adminEvent(index: number, status: EventDetail["status"]) {
       numbered={
         labSeated().includes(event.id) ? (event.tickets[0]?.id ?? null) : null
       }
+      hall={sections.length ? labLayout(event, sections) : null}
       reviews={labHistory(status)}
       queue={events}
       total={total}
@@ -631,24 +658,47 @@ export const screens: Record<string, Screen> = {
   },
   "editor-draft": {
     title: "Event editor, unfinished draft",
-    render: () => editor(labDraft(), false),
+    render: () => editor(labDraft(), []),
+  },
+  "editor-hall": {
+    title: "Event editor, 400 seats with a balcony",
+    render: () =>
+      editor(
+        { ...labGrand("theatre"), status: "draft" },
+        labPlans.theatre.sections,
+      ),
+  },
+  "editor-booked": {
+    title: "Event editor, a hall with bookings",
+    render: () =>
+      editor(
+        { ...labGrand("theatre"), status: "published" },
+        labPlans.theatre.sections,
+        { booked: true },
+      ),
+  },
+  "editor-basic": {
+    title: "Event editor, before the sections migration",
+    render: () => editor(labDraft(), [], { basic: true }),
+  },
+  "editor-basic-live": {
+    title: "Event editor, live, before the sections migration",
+    render: () => editor(editable("published"), oneSection, { basic: true }),
   },
   editor: {
     title: "Event editor, live event",
-    render: () => editor(editable("published"), true),
+    render: () => editor(editable("published"), oneSection),
   },
   "editor-changes": {
     title: "Event editor, changes requested",
     render: () =>
-      editor(
-        { ...labEvents()[7], status: "changes_requested" },
-        false,
-        "Please say which entrance guests should use.",
-      ),
+      editor({ ...labEvents()[7], status: "changes_requested" }, [], {
+        feedback: "Please say which entrance guests should use.",
+      }),
   },
   "editor-locked": {
     title: "Event editor, in review",
-    render: () => editor(editable("pending_review"), true),
+    render: () => editor(editable("pending_review"), oneSection),
   },
   operations: {
     title: "Schedule and refund policy",
@@ -739,6 +789,16 @@ export const screens: Record<string, Screen> = {
   "admin-event": {
     title: "Admin, reviewing an event",
     render: () => adminEvent(0, "pending_review"),
+  },
+  "admin-event-hall": {
+    title: "Admin, an event with stalls and a balcony",
+    render: () =>
+      adminEvent(
+        0,
+        "pending_review",
+        { ...labGrand("theatre"), status: "pending_review" },
+        labPlans.theatre.sections,
+      ),
   },
   "admin-event-thin": {
     title: "Admin, an event with things to check",

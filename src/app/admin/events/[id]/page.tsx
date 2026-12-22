@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { AdminEventView } from "@/components/screens/admin-event-view";
 import { idSchema } from "@/lib/checkout";
 import { EventRepository } from "@/repositories/events";
+import { ReservationRepository } from "@/repositories/reservations";
 import { protectedPage } from "@/services/context";
 
 export const metadata = { title: "Review event" };
@@ -15,9 +16,10 @@ export default async function ReviewEvent({
   const { data: id } = idSchema.safeParse((await params).id);
   if (!id) notFound();
   const repository = new EventRepository(db);
-  const [event, numbered, reviews, queue] = await Promise.all([
+  const [event, numbered, hall, reviews, queue] = await Promise.all([
     repository.find(id),
     repository.numberedCategory(id),
+    new ReservationRepository(db).layout(id),
     repository.history(id),
     repository.list(null, "pending_review", 1, true),
   ]);
@@ -26,6 +28,7 @@ export default async function ReviewEvent({
     <AdminEventView
       event={event}
       numbered={numbered}
+      hall={hall}
       reviews={reviews}
       queue={queue.events}
       total={queue.total}

@@ -11,4 +11,6 @@ export const EventWork = createContext<{
   /** Fetches the page again. Until it is here, nothing else can be saved. */
   refresh: () => void;
   refreshing: boolean;
+  /** Tells the page that the hall has changes nobody saved yet. */
+  unsaved: (changes: boolean) => void;
 } | null>(null);

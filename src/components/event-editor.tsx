@@ -31,7 +31,7 @@ import {
   type EventDetail,
   type EventRecord,
 } from "@/lib/events";
-import { readDraft, saveDraft } from "@/lib/saved-draft";
+import { readDraft, saveDraft, saveHall } from "@/lib/saved-draft";
 import { cn } from "@/lib/utils";
 
 type Result = {
@@ -78,11 +78,14 @@ function Section({
 export function EventEditor({
   event,
   owner,
+  seats = null,
   children,
 }: {
   event?: EventDetail;
   /** Whose unsaved changes these are. */
   owner: string;
+  /** Seats for sale at the first price, when a hall decides its capacity. */
+  seats?: number | null;
   /** The seating editor, which saves on its own. */
   children?: React.ReactNode;
 }) {
@@ -106,6 +109,8 @@ export function EventEditor({
   const [picture, setPicture] = useState<string | null>(null);
   const [busy, setBusy] = useState<"save" | "submit" | "poster" | null>(null);
   const [dirty, setDirty] = useState(false);
+  /** The hall below has changes that are not saved. */
+  const [hall, setHall] = useState(false);
   const [message, setMessage] = useState<Message | null>(() =>
     event && justSaved === event.id ? { text: saved } : null,
   );
@@ -310,8 +315,10 @@ export function EventEditor({
     }
   }
 
-  const shown = previewEvent(record, values, now);
-  const sections = missingFields(values);
+  const filled =
+    seats === null ? values : { ...values, capacity: String(seats) };
+  const shown = previewEvent(record, filled, now);
+  const sections = missingFields(filled);
   const left = sections.flatMap(({ missing }) => missing).length;
   const image =
     poster &&
@@ -330,10 +337,12 @@ export function EventEditor({
   return (
     <div className="grid items-start gap-x-12 gap-y-12 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
       <LeaveGuard
-        on={dirty}
+        on={dirty || hall}
         onLeave={() => {
           saveDraft(owner, event?.id, null);
+          if (event) saveHall(owner, event.id, null);
           setDirty(false);
+          setHall(false);
         }}
       />
       <div className="@container min-w-0">
@@ -453,7 +462,7 @@ export function EventEditor({
               title="Tickets"
               about={
                 others.tickets > 0 &&
-                `This event has ${others.tickets + 1} ticket categories. The fields below belong to ${record!.tickets[0].name || "the first one"}. The others stay as they are.`
+                `This event has ${others.tickets + 1} ticket categories. The fields below belong to ${record!.tickets[0].name || "the first one"}. ${seats === null ? "The others stay as they are." : "The others are under Seating, below."}`
               }
             >
               <div className="@xl:col-span-2">
@@ -473,13 +482,19 @@ export function EventEditor({
                 hint="Enter 0 for a free event."
               />
               <Field
+                key={seats}
                 {...field("capacity", "Capacity")}
+                {...(seats !== null && { readOnly: true, defaultValue: seats })}
                 type="number"
                 inputMode="numeric"
                 step="1"
                 min="1"
                 max="10000000"
-                hint="The most tickets for each session."
+                hint={
+                  seats === null
+                    ? "The most tickets for each session."
+                    : "The seats for sale in the hall below decide this."
+                }
               />
             </Section>
             <Section title="Poster">
@@ -546,6 +561,7 @@ export function EventEditor({
                 status: record.status,
                 refreshing,
                 refresh: () => refresh(() => router.refresh()),
+                unsaved: setHall,
               }}
             >
               {children}
@@ -592,16 +608,24 @@ export function EventEditor({
                 ? "In review."
                 : dirty
                   ? "Unsaved changes. Save them before you submit."
-                  : !record
-                    ? "Nothing is saved yet."
-                    : record.status === "published"
-                      ? "Live as you see it here."
-                      : left
-                        ? "Saved. "
-                        : "Everything is saved."}
+                  : hall
+                    ? "The hall has unsaved changes. "
+                    : !record
+                      ? "Nothing is saved yet."
+                      : record.status === "published"
+                        ? "Live as you see it here."
+                        : left
+                          ? "Saved. "
+                          : "Everything is saved."}
+              {!locked && !dirty && hall && (
+                <a href="#save-seating" className="text-link">
+                  Save it before you submit
+                </a>
+              )}
               {/* On a phone the list is far below. */}
               {record &&
                 !dirty &&
+                !hall &&
                 !locked &&
                 record.status !== "published" &&
                 left > 0 && (
@@ -629,6 +653,7 @@ export function EventEditor({
                   !!busy ||
                   refreshing ||
                   dirty ||
+                  hall ||
                   !record ||
                   record.status === "published"
                 }

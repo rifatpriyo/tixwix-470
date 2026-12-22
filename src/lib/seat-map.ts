@@ -5,11 +5,17 @@ import type { Level, Seat, Section } from "@/lib/reservations";
     seat is. Rows curve the same way as in the 3D hall. */
 
 const aisle = 0.7;
+/** Browsers and Node disagree about the last digits of a sine, and React
+    compares what both of them drew. */
+const round = (value: number) => Math.round(value * 1e4) / 1e4;
 /** Most halls have one section, and there its name says nothing. */
 export const seatName = (
   { section, label }: Pick<Seat, "section" | "label">,
   sections?: Section[],
 ) => ((sections?.length ?? 0) > 1 ? `${section} ${label}` : label);
+
+export const counted = (seats: number) =>
+  seats === 1 ? "1 seat" : `${seats} seats`;
 
 export type PlacedSeat = {
   seat: Seat;
@@ -40,15 +46,15 @@ export function seatPlan(seats: Seat[], sections?: Section[]) {
   const curve = (index: number, x: number) => {
     const around = radius / pitch + (index * rowDepth) / pitch;
     return {
-      rise: around - Math.sqrt(around ** 2 - x ** 2),
-      turn: Math.asin(x / around),
+      rise: round(around - Math.sqrt(around ** 2 - x ** 2)),
+      turn: round(Math.asin(x / around)),
     };
   };
   for (const seat of seats) {
     const block = byName.get(seat.section)!;
     const key = `${block.band} ${seat.row_index}`;
     const row = rows.get(key) ?? { key, label: seat.row_label, seats: [] };
-    const x = along(block, seat.seat_number) / pitch;
+    const x = round(along(block, seat.seat_number) / pitch);
     row.seats.push({
       seat,
       x,
@@ -65,7 +71,7 @@ export function seatPlan(seats: Seat[], sections?: Section[]) {
       key: String(index),
       level: band.level,
       sections: band.blocks.map(({ name, left, width }) => {
-        const x = (left + width / 2) / pitch;
+        const x = round((left + width / 2) / pitch);
         return { name, x, rise: curve(band.start, x).rise };
       }),
       rows: own,

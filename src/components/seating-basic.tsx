@@ -26,6 +26,9 @@ const Preview = dynamic(() => import("@/components/seat-preview"), {
 });
 const plain = new Map<string, string>();
 
+/** The seating editor for a database without
+    20261223090000_seating_sections.sql: one section of numbered seats for one
+    ticket category. Elsewhere seating-editor.tsx takes its place. */
 export type SeatingNow = {
   /** The ticket category that has numbered seats already. */
   category: string;
@@ -33,7 +36,7 @@ export type SeatingNow = {
   layout: { rows: number; columns: number } | null;
 };
 
-export function SeatingEditor({
+export function BasicSeating({
   event,
   current,
 }: {
