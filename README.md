@@ -76,7 +76,7 @@ The [Division 2 report](docs/sprint-1-division-2.md) records actual results and 
 
 ## Design lab
 
-`npm run dev` also serves [/lab](http://127.0.0.1:3000/lab): every interface component and main screen, drawn from fixtures in `src/app/lab`. It sends nothing to the API, and production builds leave it out. With the development server running, `npm run lab:shots` saves every screen in both themes to `.qa/lab` and fails on sideways scrolling, browser errors or a request that leaves the lab. `npm run test:lab` tests how the Home, Explore and event screens behave there, with an accessibility scan. It needs no database, and starts the development server if none is running.
+`npm run dev` also serves [/lab](http://127.0.0.1:3000/lab): every interface component and main screen, drawn from fixtures in `src/app/lab`. It sends nothing to the API, and production builds leave it out. With the development server running, `npm run lab:shots` saves every screen in both themes to `.qa/lab` and fails on sideways scrolling, browser errors or a request that leaves the lab. `npm run test:lab` tests how the Home, Explore and event screens behave there, with an accessibility scan. It needs no database, and starts the development server if none is running. `npm run lab:hall` photographs the 3D hall in every room, size and view to `.qa/hall`, and prints its draw calls and frame times with the graphics card they came from.
 
 ## Faculty demonstration
 
@@ -116,7 +116,7 @@ The image in `docs/images/homepage.png` is the historical Division 1 interface, 
 Implemented by [mercyous14](https://github.com/mercyous14), extending the team's existing event creation, moderation and discovery workflows:
 
 - Session-specific numbered seats and general-admission inventory, with host controls for assigning a small concert-hall layout.
-- Keyboard-accessible seat selection and an on-demand Three.js audience-view preview, including different front/rear viewpoints and a fallback when 3D is unavailable.
+- Keyboard-accessible seat selection and an on-demand 3D hall built with Three.js from the event's own seats: a concert hall, cinema, comedy club, sports stand or auditorium by category. Visitors can look round it, take a tour, pick seats, see the approximate view from any seat and compare two. The seat map keeps working when 3D is unavailable.
 - Atomic 10-minute reservations with pending checkout, stored BDT price breakdowns, retry protection, refresh recovery, cancellation and database-clock expiry.
 - Availability updates, owner-only reservation access, and safeguards against host edits that would invalidate allocated inventory.
 - JSON APIs for future Flutter/payment integration, an additive migration, reproducible local demo data, and database/browser verification.
