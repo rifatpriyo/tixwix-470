@@ -50,3 +50,10 @@ Public filtering is performed in PostgreSQL: case-insensitive literal title subs
 Database writes go through invoker RPC wrappers calling guarded functions in the non-exposed `private` schema. Those functions lock the parent row, validate identity/ownership/version, change children/status, and append transition history in one transaction. Application roles have no direct DML grants on event tables. All event tables have RLS; the detail view uses `security_invoker=true`. Public queries, including child table access, enforce publication independently of the website.
 
 References checked during implementation: [Supabase Storage access control](https://supabase.com/docs/guides/storage/security/access-control), [PostgREST custom HTTP errors](https://docs.postgrest.org/en/stable/references/errors.html#raise-errors-with-http-status-codes), [Next.js Route Handlers](https://nextjs.org/docs/app/api-reference/file-conventions/route).
+
+## Poster sizes and caching
+
+`GET /api/event-posters/[id]` accepts two optional parameters. Without them it returns the original file, as before.
+
+- `w`: 320, 640, 960 or 1280. Returns WebP at that width, never enlarged. Any other value is a 422.
+- `v`: the event version. When it equals the current version, the response is `private, max-age=86400`, so one browser may keep its copy for a day. Otherwise it is `no-store`. The response is never publicly cacheable, because a published event can be withdrawn. A browser that already holds a copy may show it until that day ends.

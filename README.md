@@ -74,6 +74,10 @@ npm run test:e2e -- --workers=2
 
 The [Division 2 report](docs/sprint-1-division-2.md) records actual results and opt-in hosted integration/browser commands. Mocked identity and embedded PostgreSQL tests are distinguished from real Supabase tests; skipped suites are not passes. Run a production build before browser checks and free port 3000 first. Reports, credentials and local configuration remain ignored.
 
+## Design lab
+
+`npm run dev` also serves [/lab](http://127.0.0.1:3000/lab): every interface component and main screen, drawn from fixtures in `src/app/lab`. It sends nothing to the API, and production builds leave it out. With the development server running, `npm run lab:shots` screenshots every screen in both themes and fails on sideways scrolling, browser errors or a request that leaves the lab.
+
 ## Faculty demonstration
 
 Use separate approved-host and admin browser profiles, plus an incognito visitor.
