@@ -1,5 +1,7 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
+import { Notice } from "@/components/ui/notice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -154,10 +156,12 @@ export function CheckoutPanel({
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
         <section className="panel space-y-5" aria-label="Reservation">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">Reservation</h2>
-            <span className="rounded-md bg-secondary px-3 py-1 text-sm font-medium">
+            <h2 className="text-xl">Reservation</h2>
+            <Badge
+              variant={booking.state === "confirmed" ? "success" : "secondary"}
+            >
               Status: {booking.state}
-            </span>
+            </Badge>
           </div>
           <ul className="divide-y">
             {booking.items.map((item) => (
@@ -200,7 +204,7 @@ export function CheckoutPanel({
           )}
         </section>
         <section className="panel space-y-5" aria-label="Payment">
-          <h2 className="text-xl font-semibold">Payment summary</h2>
+          <h2 className="text-xl">Payment summary</h2>
           <dl className="space-y-2 tabular-nums">
             <div className="flex justify-between gap-3">
               <dt>Subtotal</dt>
@@ -225,7 +229,7 @@ export function CheckoutPanel({
           </dl>
           {policy && (
             <div className="space-y-1 text-sm">
-              <h3 className="font-medium">
+              <h3 className="text-lg">
                 {policy.demo_default
                   ? "Demo default refund policy"
                   : `Refund policy · Version ${policy.version}`}
@@ -308,7 +312,7 @@ export function CheckoutPanel({
                     <label className="flex items-start gap-2 text-sm">
                       <input
                         type="checkbox"
-                        className="mt-1"
+                        className="mt-0.5 size-5 accent-primary"
                         checked={acceptedPolicy === policy.id}
                         onChange={(event) =>
                           setAcceptedPolicy(
@@ -353,7 +357,7 @@ export function CheckoutPanel({
             </Link>
           )}
           {booking.reconciliation && (
-            <div className="rounded-md border bg-secondary p-3 text-sm">
+            <Notice tone="warning">
               <p className="font-semibold">Payment needs review</p>
               <p>
                 {reconciliationMessages[booking.reconciliation.reason]} Give
@@ -362,7 +366,7 @@ export function CheckoutPanel({
               <p className="mt-2 break-all font-mono text-xs">
                 {booking.reconciliation.reference}
               </p>
-            </div>
+            </Notice>
           )}
           <p
             role="status"

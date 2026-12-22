@@ -41,11 +41,11 @@ export default async function AdminDetail({
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">
           <section className="panel">
-            <h2 className="mb-6 text-xl font-semibold">Application details</h2>
+            <h2 className="mb-6 text-xl">Application details</h2>
             <ApplicationInfo application={application} />
           </section>
           <section className="panel">
-            <h2 className="mb-5 text-xl font-semibold">
+            <h2 className="mb-5 text-xl">
               {application.status === "pending"
                 ? "Record your decision"
                 : "Review complete"}
@@ -61,9 +61,7 @@ export default async function AdminDetail({
           </section>
         </div>
         <aside className="panel">
-          <h2 className="mb-5 text-xl font-semibold">
-            Applicant review history
-          </h2>
+          <h2 className="mb-5 text-xl">Applicant review history</h2>
           <ReviewHistory
             reviews={reviews}
             applications={applications}
@@ -71,7 +69,7 @@ export default async function AdminDetail({
           />
           {applications.length > 1 && (
             <div className="mt-5 border-t pt-5">
-              <h3 className="mb-3 text-sm font-semibold">All submissions</h3>
+              <h3 className="mb-3 text-lg">All submissions</h3>
               <ul className="space-y-3">
                 {applications.map((a) => (
                   <li key={a.id}>

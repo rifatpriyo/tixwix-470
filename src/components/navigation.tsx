@@ -1,71 +1,48 @@
 import Link from "next/link";
-import { IdCardIcon } from "@radix-ui/react-icons";
-import { pageContext } from "@/services/context";
-import { Logout } from "@/components/logout";
+import { AccountMenu, MobileMenu } from "@/components/account-menu";
+import { EventSearch } from "@/components/event-search";
+import { HouseLights } from "@/components/house-lights";
+import { Logo } from "@/components/logo";
+import { NavLink } from "@/components/nav-link";
 import { buttonVariants } from "@/components/ui/button";
-export async function Navigation() {
+import type { NavViewer } from "@/lib/navigation";
+import type { Theme } from "@/lib/theme";
+import { pageContext } from "@/services/context";
+
+export async function Navigation({ theme }: { theme: Theme }) {
   const context = await pageContext();
-  const viewer = context?.viewer;
+  const viewer: NavViewer | null = context && {
+    email: context.viewer.email,
+    roles: context.viewer.roles,
+  };
   return (
-    <header className="border-b bg-white">
+    <header className="sticky top-0 z-40 border-b bg-background">
       <nav
         aria-label="Main navigation"
-        className="mx-auto flex min-h-18 max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8"
+        className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-4 sm:px-8 md:gap-4"
       >
-        <Link
-          href="/"
-          className="flex items-center gap-2 text-2xl font-bold tracking-tighter"
-        >
-          <span className="rounded-md bg-primary p-2 text-white">
-            <IdCardIcon width={22} height={22} />
-          </span>
-          TixWix<span className="text-primary">.</span>
+        <Link href="/" className="mr-auto rounded-md md:mr-2">
+          <Logo />
         </Link>
-        <div className="flex flex-wrap items-center gap-3 text-sm sm:gap-6">
-          <Link href="/events" className="hover:text-primary">
-            Explore events
-          </Link>
-          {viewer?.roles.includes("admin") && (
-            <Link href="/admin/events" className="hover:text-primary">
-              Review events
-            </Link>
-          )}
+        <NavLink href="/events" className="mr-auto hidden md:flex">
+          Explore events
+        </NavLink>
+        <EventSearch />
+        <HouseLights initial={theme} className="hidden md:flex" />
+        <div className="hidden items-center gap-2 md:flex">
           {viewer ? (
-            <>
-              <Link href="/dashboard" className="hover:text-primary">
-                My account
-              </Link>
-              <Link
-                href="/dashboard/host-application"
-                className="hover:text-primary"
-              >
-                Host application
-              </Link>
-              {viewer.roles.includes("host") && (
-                <Link href="/host" className="hover:text-primary">
-                  Host dashboard
-                </Link>
-              )}
-              {viewer.roles.includes("admin") && (
-                <Link
-                  href="/admin/host-applications"
-                  className="hover:text-primary"
-                >
-                  Review applications
-                </Link>
-              )}
-              <Logout />
-            </>
+            <AccountMenu viewer={viewer} />
           ) : (
             <>
-              <Link href="/login" className="font-medium">
-                Sign in
-              </Link>
-              <Link href="/register" className={buttonVariants({ size: "sm" })}>
+              <NavLink href="/login">Sign in</NavLink>
+              <Link href="/register" className={buttonVariants()}>
                 Create account
               </Link>
             </>
           )}
+        </div>
+        <div className="md:hidden">
+          <MobileMenu viewer={viewer} theme={theme} />
         </div>
       </nav>
     </header>

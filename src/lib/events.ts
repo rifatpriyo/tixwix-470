@@ -171,6 +171,9 @@ export const bdt = (minor: number | null) =>
   minor === null
     ? "Price not set"
     : `BDT ${(minor / 100).toLocaleString("en-BD", { maximumFractionDigits: 2 })}`;
+/** Marks Bangla text so browsers and screen readers handle it as Bangla. */
+export const textLang = (text: string) =>
+  /[\u0980-\u09ff]/.test(text) ? "bn" : undefined;
 export function eventInput(event: EventDetail): EventInput {
   return {
     title: event.title,

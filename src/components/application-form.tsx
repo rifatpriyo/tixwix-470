@@ -1,4 +1,5 @@
 "use client";
+import { Notice } from "@/components/ui/notice";
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -93,12 +94,9 @@ export function ApplicationForm({
         hint="Describe who you are and the events you plan to organize. 30 to 2,000 characters."
       />
       {result.error && (
-        <p
-          role="alert"
-          className="rounded-lg bg-red-50 p-3 text-sm text-destructive"
-        >
+        <Notice tone="danger" role="alert">
           {result.error}
-        </p>
+        </Notice>
       )}
       {result.message && (
         <p role="status" className="text-sm text-primary">

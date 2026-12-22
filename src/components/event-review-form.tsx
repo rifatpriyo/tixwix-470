@@ -50,7 +50,7 @@ export function EventReviewForm({
         }
       }}
     >
-      <h2 className="mb-4 text-xl font-semibold">Review decision</h2>
+      <h2 className="mb-4 text-xl">Review decision</h2>
       <Field
         label="Feedback"
         name="feedback"

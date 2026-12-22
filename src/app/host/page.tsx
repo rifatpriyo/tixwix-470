@@ -40,7 +40,7 @@ export default async function HostDashboard({
       </Link>
       <section className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-2xl font-semibold">My Events</h2>
+          <h2 className="text-2xl">My Events</h2>
           <Link href="/host/events/new" className={buttonVariants()}>
             Create event
           </Link>
@@ -53,7 +53,7 @@ export default async function HostDashboard({
       </section>
       <div className="mt-8 grid gap-6 md:grid-cols-2">
         <section className="panel">
-          <h2 className="mb-6 text-xl font-semibold">
+          <h2 className="mb-6 text-xl">
             {host?.organizer_name ?? "Organizer account"}
           </h2>
           {host ? (
@@ -85,9 +85,7 @@ export default async function HostDashboard({
           )}
         </section>
         <section className="panel bg-secondary">
-          <h2 className="text-xl font-semibold">
-            You’re ready for what’s next.
-          </h2>
+          <h2 className="text-xl">You’re ready for what’s next.</h2>
           <p className="mt-4 text-muted-foreground">
             Your host access is active. Create a draft, submit it for review,
             and follow the administrator’s feedback here.

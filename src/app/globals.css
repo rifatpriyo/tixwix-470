@@ -1,89 +1,276 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* "House lights" design system. docs/ui-overhaul/PLAN.md explains the idea.
+   Components use the names in @theme below, never a raw colour. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-raised: var(--raised);
+  --color-popover: var(--raised);
+  --color-popover-foreground: var(--foreground);
+  --color-field: var(--field);
+  --color-primary: var(--action);
+  --color-primary-hover: var(--action-hover);
+  --color-primary-foreground: var(--on-action);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--secondary);
+  --color-accent: var(--hover);
   --color-accent-foreground: var(--foreground);
-  --color-destructive: #ae2727;
+  --color-urgent: var(--urgent);
+  --color-urgent-foreground: var(--on-urgent);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--on-danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-foreground: var(--on-danger-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--on-warning-soft);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--on-success-soft);
   --color-border: var(--border);
-  --color-input: var(--border);
-  --color-ring: var(--primary);
+  --color-input: var(--border-strong);
+  --color-ring: var(--action);
+  /* The event's own colour. Set by data-category; see below. */
+  --color-event: var(--event-accent);
+
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
-  --font-sans: "Geist", Arial, Helvetica, sans-serif;
+  --radius-2xl: 24px;
+
+  --shadow-raised: var(--elevation-1);
+  --shadow-overlay: var(--elevation-2);
+
+  --font-sans: "Geist", "Anek Bangla Variable", Arial, Helvetica, sans-serif;
+  --font-display: "Anek Bangla Variable", "Geist", Arial, sans-serif;
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
+
+/* Lights down: the default. */
 :root {
+  color-scheme: dark;
+  --background: #08120f;
+  --surface: #101d19;
+  --raised: #172923;
+  --field: #0b1714;
+  --foreground: #f0f5f1;
+  --muted: #14241f;
+  --muted-foreground: #9db3a9;
+  --secondary: #172923;
+  --hover: #1e342c;
+  --action: #35d0ac;
+  --action-hover: #5bddbe;
+  --on-action: #04211a;
+  --urgent: #ff7a4d;
+  --on-urgent: #2a0e03;
+  --danger: #ff9187;
+  --on-danger: #2b0705;
+  --danger-soft: #2c1614;
+  --on-danger-soft: #ffb3ac;
+  --warning-soft: #2a2010;
+  --on-warning-soft: #f7ce84;
+  --success-soft: #0f2f27;
+  --on-success-soft: #8fe8d0;
+  /* --border only separates. --border-strong marks controls and passes 3:1. */
+  --border: #263b33;
+  --border-strong: #6b8f83;
+  --scrim: rgb(2 8 6 / 0.72);
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.28);
+  --elevation-2: 0 2px 6px rgb(0 0 0 / 0.45), 0 24px 60px rgb(0 0 0 / 0.55);
+  --category-concert: #b79bff;
+  --category-movie: #f2b441;
+  --category-comedy: #ff8e72;
+  --category-sports: #74c5f5;
+  --category-other: #a8d672;
+}
+
+/* Lights up. */
+[data-theme="light"] {
+  color-scheme: light;
   --background: #f8faf9;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --field: #ffffff;
   --foreground: #192521;
-  --primary: #116957;
-  --primary-foreground: #ffffff;
-  --secondary: #e5eeea;
   --muted: #eef2ef;
   --muted-foreground: #52625a;
+  --secondary: #e5eeea;
+  --hover: #e5eeea;
+  --action: #116957;
+  --action-hover: #0d5546;
+  --on-action: #ffffff;
+  --urgent: #b8401a;
+  --on-urgent: #ffffff;
+  --danger: #ae2727;
+  --on-danger: #ffffff;
+  --danger-soft: #fbeceb;
+  --on-danger-soft: #8f1f1f;
+  --warning-soft: #fdf3e0;
+  --on-warning-soft: #6b4300;
+  --success-soft: #e0f0ea;
+  --on-success-soft: #0d5546;
   --border: #ccd7d0;
+  --border-strong: #768a80;
+  --scrim: rgb(12 28 23 / 0.5);
+  --elevation-1:
+    0 1px 2px rgb(17 45 37 / 0.08), 0 6px 20px rgb(17 45 37 / 0.08);
+  --elevation-2: 0 2px 6px rgb(17 45 37 / 0.1), 0 24px 60px rgb(17 45 37 / 0.2);
+  --category-concert: #6a42c9;
+  --category-movie: #875600;
+  --category-comedy: #b23f1c;
+  --category-sports: #17658f;
+  --category-other: #48691a;
 }
+
+/* An event's colour marks the event. Buttons keep the action colour. */
+[data-category] {
+  --event-accent: var(--category-other);
+}
+[data-category="concert"] {
+  --event-accent: var(--category-concert);
+}
+[data-category="movie"] {
+  --event-accent: var(--category-movie);
+}
+[data-category="comedy"] {
+  --event-accent: var(--category-comedy);
+}
+[data-category="sports"] {
+  --event-accent: var(--category-sports);
+}
+
 @layer base {
   * {
     @apply border-border;
   }
+  html {
+    @apply bg-background;
+    scrollbar-color: var(--border-strong) transparent;
+    /* Keeps anchors clear of the sticky header. */
+    scroll-padding-top: 5rem;
+  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  ::selection {
+    @apply bg-primary text-primary-foreground;
+  }
   button,
   a,
-  input,
-  textarea,
-  select {
-    @apply focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary;
-  }
-  button:not(:disabled),
-  a {
+  summary {
     -webkit-tap-highlight-color: transparent;
   }
-  button:not(:disabled) {
+  button:not(:disabled),
+  summary {
     cursor: pointer;
   }
+  /* No negative tracking: it breaks the joined headstroke of Bangla words. */
   h1,
   h2,
   h3 {
-    @apply tracking-tight;
+    font-family: var(--font-display);
+    font-stretch: 85%;
+    font-weight: 700;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  /* Condensed letters get thin when small, so minor headings open up. */
+  h3 {
+    font-stretch: 95%;
   }
   p {
     @apply leading-relaxed;
   }
 }
+
 @layer components {
   .page {
-    @apply mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14;
+    @apply mx-auto w-full max-w-6xl px-4 py-10 sm:px-8 sm:py-14;
   }
   .panel {
-    @apply rounded-xl border bg-white p-6 sm:p-8;
+    @apply rounded-xl border bg-card p-5 text-card-foreground sm:p-8;
   }
   .page-title {
-    @apply text-3xl font-semibold tracking-tight sm:text-4xl;
+    @apply text-4xl sm:text-5xl;
+    font-family: var(--font-display);
+    font-stretch: 78%;
+    font-weight: 780;
+    line-height: 1.08;
   }
   .subtle {
     @apply text-sm text-muted-foreground;
   }
   .text-link {
-    @apply font-medium text-primary underline decoration-primary/30 underline-offset-4 hover:decoration-primary;
+    @apply rounded-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors hover:decoration-primary;
+  }
+
+  :is(h1, h2, h3) .text-link {
+    font-weight: inherit;
+  }
+
+  /* Text fields share one look, whichever element draws them. */
+  .control {
+    @apply w-full min-w-0 rounded-md border border-input bg-field px-3 text-base text-foreground transition-colors placeholder:text-muted-foreground hover:border-foreground/60 disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-destructive md:text-sm;
+  }
+
+  /* A ticket stub: two notches where it tears, joined by a perforation.
+     Only for things that are a ticket or an order. */
+  .stub {
+    --notch: 11px;
+    @apply text-card-foreground;
+    filter: drop-shadow(0 0 0.5px var(--border-strong))
+      drop-shadow(0 6px 14px rgb(0 0 0 / 0.16));
+  }
+  .stub-body,
+  .stub-tail {
+    @apply bg-card p-5 sm:p-6;
+  }
+  .stub-body {
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    mask:
+      radial-gradient(circle var(--notch) at 0 100%, transparent 98%, #000) 0
+        0 / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 100%, transparent 98%, #000)
+        100% 0 / 51% 100% no-repeat;
+  }
+  .stub-tail {
+    position: relative;
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    mask:
+      radial-gradient(circle var(--notch) at 0 0, transparent 98%, #000) 0 0 /
+        51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 0, transparent 98%, #000) 100%
+        0 / 51% 100% no-repeat;
+  }
+  .stub-tail::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(var(--notch) + 7px) auto;
+    border-top: 2px dashed var(--border-strong);
+    opacity: 0.7;
   }
 }
+
+/* Nothing moves on its own when the visitor asks for less motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

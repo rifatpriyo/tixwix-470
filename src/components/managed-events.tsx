@@ -1,13 +1,14 @@
+import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { EventRepository } from "@/repositories/events";
-import { dhakaDate, type EventStatus } from "@/lib/events";
+import type { EventRepository } from "@/repositories/events";
+import { dhakaDate, textLang, type EventStatus } from "@/lib/events";
 export async function ManagedEvents({
   repository,
   hostId,
   status = "all",
   page = 1,
 }: {
-  repository: EventRepository;
+  repository: Pick<EventRepository, "list" | "history">;
   hostId: string | null;
   status?: EventStatus | "all";
   page?: number;
@@ -27,12 +28,21 @@ export async function ManagedEvents({
         rows.map(({ event, reviews }) => (
           <article key={event.id} className="panel">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-semibold">
+              <h2 className="text-xl" lang={textLang(event.title)}>
                 {event.title || "Untitled draft"}
               </h2>
-              <span className="rounded-full bg-secondary px-3 py-1 text-sm capitalize">
+              <Badge
+                variant={
+                  event.status === "published"
+                    ? "success"
+                    : event.status === "changes_requested"
+                      ? "warning"
+                      : "secondary"
+                }
+                className="capitalize"
+              >
                 {event.status.replaceAll("_", " ")}
-              </span>
+              </Badge>
             </div>
             <p className="mt-2 subtle">
               Next session: {dhakaDate(event.next_session)} (Dhaka)

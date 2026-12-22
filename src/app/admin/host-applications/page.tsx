@@ -42,7 +42,7 @@ export default async function AdminApplications({
           </Link>
         ))}
       </nav>
-      <section className="overflow-hidden rounded-xl border bg-white">
+      <section className="overflow-hidden rounded-xl border bg-card">
         <div className="border-b px-6 py-4 text-sm text-muted-foreground">
           {total} {total === 1 ? "application" : "applications"} ·{" "}
           {status === "all" ? "All statuses" : status}
@@ -56,9 +56,7 @@ export default async function AdminApplications({
                   className="flex flex-wrap items-center justify-between gap-4 p-6 transition-colors hover:bg-muted"
                 >
                   <div className="min-w-0">
-                    <h2 className="break-words font-semibold">
-                      {app.organizer_name}
-                    </h2>
+                    <h2 className="break-words">{app.organizer_name}</h2>
                     <p className="subtle mt-1 break-all">{app.contact_email}</p>
                     <p className="subtle mt-2">
                       Submitted {date(app.created_at)} · Dhaka
@@ -76,7 +74,7 @@ export default async function AdminApplications({
           </ul>
         ) : (
           <div className="px-6 py-16 text-center">
-            <h2 className="text-xl font-semibold">No applications here yet.</h2>
+            <h2 className="text-xl">No applications here yet.</h2>
             <p className="subtle mt-2">
               Applications matching this filter will appear here.
             </p>

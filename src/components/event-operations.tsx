@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,14 +78,14 @@ export function EventOperations({
   return (
     <div className="mt-6 space-y-6">
       <form className="panel space-y-4" onSubmit={submitChange}>
-        <h2 className="text-xl font-semibold">Cancel or reschedule</h2>
+        <h2 className="text-xl">Cancel or reschedule</h2>
         <fieldset
           className="grid gap-3 sm:grid-cols-2"
           disabled={confirming || busy}
         >
           <label className="grid gap-1">
             Action
-            <select
+            <Select
               value={action}
               onChange={(event) => {
                 setAction(
@@ -92,18 +93,16 @@ export function EventOperations({
                 );
                 setScope("");
               }}
-              className="rounded-md border bg-background p-2"
             >
               <option value="cancel">Cancel</option>
               <option value="reschedule">Reschedule</option>
-            </select>
+            </Select>
           </label>
           <label className="grid gap-1">
             Scope (Asia/Dhaka)
-            <select
+            <Select
               value={scope}
               onChange={(event) => setScope(event.target.value)}
-              className="rounded-md border bg-background p-2"
             >
               <option value="">All eligible sessions</option>
               {available.map((s) => (
@@ -111,7 +110,7 @@ export function EventOperations({
                   {dhakaDate(s.starts_at)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {action === "reschedule" && (
             <label className="grid gap-1 sm:col-span-2">
@@ -137,7 +136,7 @@ export function EventOperations({
           </label>
         </fieldset>
         <div className="space-y-2">
-          <h3 className="font-medium">Affected sessions</h3>
+          <h3 className="text-lg">Affected sessions</h3>
           {affected.length ? (
             <ul className="list-disc space-y-1 pl-5 text-sm">
               {affected.map((s) => (
@@ -221,9 +220,7 @@ export function EventOperations({
         }}
         key={operations.policy.id}
       >
-        <h2 className="text-xl font-semibold">
-          Refund policy for future purchases
-        </h2>
+        <h2 className="text-xl">Refund policy for future purchases</h2>
         <p className="text-sm">
           {operations.policy.demo_default
             ? "Demo default. "
@@ -265,7 +262,7 @@ export function EventOperations({
       )}
       {operations.history.length > 0 && (
         <section className="panel space-y-4">
-          <h2 className="text-xl font-semibold">Schedule history</h2>
+          <h2 className="text-xl">Schedule history</h2>
           {operations.history.map((change) => (
             <div key={change.id} className="border-b pb-3 text-sm">
               <p className="font-medium">

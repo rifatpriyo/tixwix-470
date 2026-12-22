@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ export function WaitlistJoin({ inventory }: { inventory: Inventory }) {
     ).length;
   return (
     <form
-      className="mt-6 space-y-3 rounded-md border p-4"
+      className="mt-6 space-y-3 rounded-lg border p-4"
       onSubmit={(event) => {
         event.preventDefault();
         void run(
@@ -36,13 +37,13 @@ export function WaitlistJoin({ inventory }: { inventory: Inventory }) {
         );
       }}
     >
-      <h3 className="font-semibold">Waitlist</h3>
+      <h3 className="text-lg">Waitlist</h3>
       <p className="subtle">Join if your requested quantity is unavailable.</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">
           Category
-          <select
-            className="h-9 rounded-md border bg-background px-2"
+          <Select
+            className="w-56 max-w-full"
             value={category}
             onChange={(event) => {
               setCategory(event.target.value);
@@ -55,7 +56,7 @@ export function WaitlistJoin({ inventory }: { inventory: Inventory }) {
                 {item.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="grid gap-1 text-sm">
           Waitlist quantity
@@ -104,7 +105,7 @@ export function WaitlistCard({ entry }: { entry: WaitlistEntry }) {
   const { run, busy, error } = usePostPurchaseAction("/api/waitlist");
   return (
     <article id={entry.id} className="panel space-y-3">
-      <h2 className="text-lg font-semibold">
+      <h2 className="text-lg">
         <Link href={`/events/${entry.event_slug}`} className="text-link">
           {entry.event_title}
         </Link>

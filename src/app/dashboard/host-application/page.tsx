@@ -1,3 +1,4 @@
+import { Notice } from "@/components/ui/notice";
 import Link from "next/link";
 import { protectedPage } from "@/services/context";
 import { ApplicationRepository } from "@/repositories/applications";
@@ -38,7 +39,7 @@ export default async function HostApplicationPage() {
         <section className="panel">
           {approved ? (
             <>
-              <h2 className="mb-6 text-xl font-semibold">Approved organizer</h2>
+              <h2 className="mb-6 text-xl">Approved organizer</h2>
               {application && <ApplicationInfo application={application} />}
               <Link href="/host" className={`${buttonVariants()} mt-6`}>
                 Open host dashboard
@@ -46,9 +47,7 @@ export default async function HostApplicationPage() {
             </>
           ) : application?.status === "pending" ? (
             <>
-              <h2 className="mb-3 text-xl font-semibold">
-                Your application is in review.
-              </h2>
+              <h2 className="mb-3 text-xl">Your application is in review.</h2>
               <p className="mb-6 text-sm text-muted-foreground">
                 You can check back here for a decision. A second application
                 cannot be submitted while this one is pending.
@@ -58,14 +57,14 @@ export default async function HostApplicationPage() {
           ) : (
             <>
               {application?.status === "rejected" && (
-                <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-5">
-                  <h2 className="font-semibold">A few changes are needed</h2>
-                  <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+                <Notice tone="warning" className="mb-6">
+                  <h2 className="">A few changes are needed</h2>
+                  <p className="whitespace-pre-wrap break-words">
                     {application.feedback}
                   </p>
-                </div>
+                </Notice>
               )}
-              <h2 className="mb-6 text-xl font-semibold">
+              <h2 className="mb-6 text-xl">
                 {application ? "Update your details" : "Organizer details"}
               </h2>
               <ApplicationForm previous={application} email={viewer.email} />
@@ -73,7 +72,7 @@ export default async function HostApplicationPage() {
           )}
         </section>
         <aside className="panel">
-          <h2 className="mb-5 text-xl font-semibold">Review history</h2>
+          <h2 className="mb-5 text-xl">Review history</h2>
           <ReviewHistory reviews={reviews} applications={applications} />
           <p className="subtle mt-5 border-t pt-5">
             Previous decisions stay in your history when you submit a corrected

@@ -19,22 +19,24 @@ export function Field({ label, error, hint, multiline, ...props }: Props) {
     defaultValue: props.defaultValue,
     maxLength: props.maxLength,
     "aria-invalid": !!error,
-    "aria-describedby": `${id}-help`,
+    "aria-describedby": error || hint ? `${id}-help` : undefined,
   };
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       {multiline ? (
-        <Textarea {...common} rows={5} className="min-h-32 bg-white" />
+        <Textarea {...common} rows={5} className="min-h-32" />
       ) : (
-        <Input {...props} {...common} className="h-11 bg-white" />
+        <Input {...props} {...common} />
       )}
-      <p
-        id={`${id}-help`}
-        className={error ? "text-sm text-destructive" : "subtle"}
-      >
-        {error?.[0] ?? hint}
-      </p>
+      {(error || hint) && (
+        <p
+          id={`${id}-help`}
+          className={error ? "text-sm text-destructive" : "subtle"}
+        >
+          {error?.[0] ?? hint}
+        </p>
+      )}
     </div>
   );
 }

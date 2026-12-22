@@ -1,4 +1,7 @@
 "use client";
+import { Select } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
 import { PreviewBoundary } from "@/components/preview-boundary";
 import Link from "next/link";
@@ -185,13 +188,13 @@ export function SeatBooking({ event }: { event: EventDetail }) {
     ) ?? 0);
   return (
     <section className="panel mt-8" aria-labelledby="tickets-title">
-      <h2 id="tickets-title" className="text-2xl font-bold">
+      <h2 id="tickets-title" className="text-3xl">
         Choose your tickets
       </h2>
-      <label className="my-4 block">
+      <label className="my-5 block text-sm font-medium">
         Session (Asia/Dhaka)
-        <select
-          className="mt-2 block w-full rounded border p-3"
+        <Select
+          className="mt-2"
           value={session}
           disabled={busy}
           onChange={(e) => {
@@ -208,11 +211,11 @@ export function SeatBooking({ event }: { event: EventDetail }) {
               {s.canceled_at && " · Canceled"}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {current ? (
         <>
-          <p className="text-sm">
+          <p className="subtle">
             Availability refreshes every 3 seconds. Your tickets are reserved
             when checkout succeeds.
           </p>
@@ -225,7 +228,7 @@ export function SeatBooking({ event }: { event: EventDetail }) {
           )}
           {current.seats.length > 0 ? (
             <>
-              <div className="my-5 rounded bg-secondary p-3 text-center font-semibold">
+              <div className="my-5 rounded-md bg-secondary p-3 text-center text-sm font-semibold">
                 STAGE
               </div>
               <div className="overflow-x-auto pb-3" aria-label="Seat map">
@@ -242,7 +245,14 @@ export function SeatBooking({ event }: { event: EventDetail }) {
                             aria-pressed={selected.includes(s.id)}
                             aria-label={`${s.label}, ${s.available ? "available" : "unavailable"}`}
                             aria-disabled={!s.available || busy}
-                            className={`h-11 min-w-11 rounded border text-sm ${!s.available ? "bg-gray-200 text-gray-500" : selected.includes(s.id) ? "bg-primary text-primary-foreground" : "bg-white"}`}
+                            className={cn(
+                              "h-11 min-w-11 rounded-t-lg rounded-b-sm border text-sm font-medium tabular-nums transition-colors",
+                              !s.available
+                                ? "border-dashed text-muted-foreground line-through"
+                                : selected.includes(s.id)
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-input bg-field hover:border-primary",
+                            )}
                             onFocus={() => setFocused(s)}
                             onClick={() => {
                               setFocused(s);
@@ -262,7 +272,7 @@ export function SeatBooking({ event }: { event: EventDetail }) {
                   ),
                 )}
               </div>
-              <p className="text-sm">
+              <p className="subtle mb-4">
                 Tab between seats; press Enter or Space to select. Unavailable
                 seats can still be previewed.
               </p>
@@ -314,16 +324,16 @@ export function SeatBooking({ event }: { event: EventDetail }) {
           {current.categories
             .filter((c) => c.kind === "general_admission")
             .map((c) => (
-              <label key={c.id} className="my-4 block">
+              <label key={c.id} className="my-5 block text-sm font-medium">
                 {c.name} · {bdt(c.price_minor)} · {c.remaining} remaining
-                <input
+                <Input
                   aria-label={`${c.name} quantity`}
                   type="number"
                   min={0}
                   max={Math.min(20, c.remaining ?? 0)}
                   value={quantities[c.id] ?? 0}
                   disabled={busy}
-                  className="ml-3 w-20 rounded border p-2"
+                  className="mt-2 w-28"
                   onChange={(e) => {
                     reset();
                     setQuantities((q) => ({

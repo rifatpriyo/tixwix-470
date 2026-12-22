@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { protectedPage } from "@/services/context";
 import { EventRepository } from "@/repositories/events";
 import { ManagedEvents } from "@/components/managed-events";
@@ -38,22 +40,20 @@ export default async function EventQueue({
           <label htmlFor="status" className="block text-sm">
             Status
           </label>
-          <select
+          <Select
             name="status"
             id="status"
             defaultValue={status}
-            className="mt-2 rounded-md border bg-white p-3"
+            className="mt-2 w-56 capitalize"
           >
             {[...eventStatuses, "all"].map((s) => (
               <option key={s} value={s}>
                 {s.replaceAll("_", " ")}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <button className="rounded-md bg-primary px-5 py-3 text-white">
-          Filter
-        </button>
+        <Button type="submit">Filter</Button>
       </form>
       <ManagedEvents
         repository={new EventRepository(db)}

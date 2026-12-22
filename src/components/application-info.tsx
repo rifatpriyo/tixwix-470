@@ -3,13 +3,12 @@ import { Badge } from "@/components/ui/badge";
 export function Status({ status }: { status: ApplicationStatus }) {
   return (
     <Badge
-      variant="outline"
-      className={
+      variant={
         status === "approved"
-          ? "border-primary/30 bg-secondary text-primary"
+          ? "success"
           : status === "rejected"
-            ? "border-red-200 bg-red-50 text-red-800"
-            : "bg-muted text-foreground"
+            ? "warning"
+            : "secondary"
       }
     >
       {status === "pending"

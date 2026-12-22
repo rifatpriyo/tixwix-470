@@ -1,3 +1,4 @@
+import { Notice } from "@/components/ui/notice";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
 import { pageContext } from "@/services/context";
@@ -25,16 +26,13 @@ export default async function Login({
         </p>
       </div>
       <section className="panel w-full max-w-lg">
-        <h2 className="mb-6 text-2xl font-semibold">Sign in to TixWix</h2>
+        <h2 className="mb-6 text-2xl">Sign in to TixWix</h2>
         {error && (
-          <p
-            role="alert"
-            className="mb-5 rounded-lg bg-red-50 p-4 text-sm text-destructive"
-          >
+          <Notice tone="danger" role="alert" className="mb-5">
             {error === "setup"
               ? "Account services need to be configured before this link can be used."
               : "This confirmation link is invalid or has expired. If you have already confirmed your email, sign in. Otherwise, ask the project administrator for a new confirmation link."}
-          </p>
+          </Notice>
         )}
         <AuthForm mode="login" configured={supabaseConfigured()} />
       </section>
