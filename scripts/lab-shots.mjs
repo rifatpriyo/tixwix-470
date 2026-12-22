@@ -2,12 +2,13 @@
 // browser errors and requests that escape the lab.
 //   npm run dev            (in another terminal)
 //   npm run lab:shots      (all screens)   or   npm run lab:shots -- home event
-// LAB_URL changes the address. Images go to test-results/lab, which Git ignores.
+// LAB_URL changes the address. Images go to .qa/lab, which Git ignores.
+// (Playwright empties test-results at the start of every browser test run.)
 import { mkdirSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const base = process.env.LAB_URL ?? "http://127.0.0.1:3000";
-const out = "test-results/lab";
+const out = ".qa/lab";
 const workers = 10;
 const sizes = { wide: [1440, 900], phone: [390, 844], narrow: [360, 740] };
 const themes = ["dark", "light"];
@@ -19,6 +20,19 @@ const explain = (text) =>
     .replace(/\s+/g, " ")
     .slice(0, 300);
 
+// Playwright edits inputs for a screenshot, so let React attach first.
+const interactive = (page, timeout) =>
+  page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("button, input, select, a")].every(
+        (item) =>
+          item.closest("nextjs-portal") ||
+          Object.keys(item).some((key) => key.startsWith("__react")),
+      ),
+    null,
+    { timeout },
+  );
+
 const browser = await chromium.launch();
 const problems = [];
 try {
@@ -28,6 +42,11 @@ try {
     throw new Error(
       `${base}/lab answered ${response?.status()}. Use the dev server.`,
     );
+  await interactive(index, 20_000).catch(() => {
+    throw new Error(
+      `${base}/lab loaded but never became interactive. Is ${new URL(base).hostname} in allowedDevOrigins?`,
+    );
+  });
   const links = await index
     .locator('a[href^="/lab/"]')
     .evaluateAll((items) => items.map((a) => a.getAttribute("href")));
@@ -76,14 +95,7 @@ try {
       });
       try {
         await page.goto(base + path, { waitUntil: "load" });
-        // Playwright edits inputs for a screenshot, so let React attach first.
-        await page.waitForFunction(() =>
-          [...document.querySelectorAll("button, input, select, a")].every(
-            (item) =>
-              item.closest("nextjs-portal") ||
-              Object.keys(item).some((key) => key.startsWith("__react")),
-          ),
-        );
+        await interactive(page, 30_000);
         await page.addStyleTag({ content: "nextjs-portal{display:none}" });
         await page.evaluate(async () => {
           await document.fonts.ready;

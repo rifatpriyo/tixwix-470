@@ -30,6 +30,9 @@ const config: NextConfig = {
 // and answer /lab with a 404.
 const development: NextConfig = {
   ...config,
+  // The README and APP_URL use this address. Next only trusts "localhost", and
+  // pages opened anywhere else load but never become interactive.
+  allowedDevOrigins: ["127.0.0.1"],
   pageExtensions: ["lab.tsx", "lab.ts", "tsx", "ts"],
   async rewrites() {
     return {
