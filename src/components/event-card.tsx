@@ -13,34 +13,33 @@ import {
   type EventDetail,
 } from "@/lib/events";
 
-/** One link. Beside its poster on a phone, under it from `sm` up. Date and
-    price keep the same place in every card, so they compare down a column. */
-export function EventCard({
+const cardLayout =
+  "group grid grid-cols-[6.5rem_1fr] gap-4 rounded-xl sm:flex sm:flex-col sm:gap-3";
+
+/** What a card shows. Date and price keep the same place in every card, so they
+    compare down a column. */
+function CardFace({
   event,
   heading: Heading = "h2",
   range = null,
-  morph = true,
+  morph = false,
+  poster,
 }: {
   event: EventDetail;
   heading?: "h2" | "h3";
-  /** Shows the session that matched these days instead of the next one. */
   range?: DateRange | null;
-  /** False when another poster of this event on the page already moves. */
   morph?: boolean;
+  poster?: string | null;
 }) {
   const start = sessionToShow(event, range);
   const place = [event.venue?.name, event.venue?.city].filter(Boolean);
   return (
-    <Link
-      href={`/events/${event.slug}`}
-      data-category={event.category}
-      className="group grid grid-cols-[6.5rem_1fr] gap-4 rounded-xl sm:flex sm:flex-col sm:gap-3"
-    >
-      <LinkPending />
+    <>
       <span className="relative block">
         <EventPoster
           event={event}
           morph={morph}
+          src={poster}
           sizes="(max-width: 640px) 104px, 260px"
           className="transition-transform duration-250 group-hover:-translate-y-1 group-hover:shadow-raised"
         />
@@ -51,13 +50,16 @@ export function EventCard({
         </span>
         <Heading
           lang={textLang(event.title)}
-          className="line-clamp-2 text-xl decoration-2 underline-offset-4 group-hover:underline"
+          className="line-clamp-2 text-xl break-words decoration-2 underline-offset-4 group-hover:underline"
         >
           {event.title}
         </Heading>
         <span className="line-clamp-2 text-sm text-muted-foreground">
           {event.category !== "other" && (
-            <span className="capitalize">{event.category} · </span>
+            <span className="capitalize">
+              {event.category}
+              {place.length > 0 && " · "}
+            </span>
           )}
           <span lang={textLang(place.join())}>{place.join(", ")}</span>
         </span>
@@ -71,6 +73,48 @@ export function EventCard({
           )}
         </span>
       </span>
+    </>
+  );
+}
+
+/** The card without its link, for an event that is not public yet. */
+export function CardPreview({
+  event,
+  poster,
+}: {
+  event: EventDetail;
+  /** A picture that has not been saved yet. */
+  poster?: string | null;
+}) {
+  return (
+    <div data-category={event.category} className={cardLayout}>
+      <CardFace event={event} heading="h3" poster={poster} />
+    </div>
+  );
+}
+
+/** One link. Beside its poster on a phone, under it from `sm` up. */
+export function EventCard({
+  event,
+  heading,
+  range,
+  morph = true,
+}: {
+  event: EventDetail;
+  heading?: "h2" | "h3";
+  /** Shows the session that matched these days instead of the next one. */
+  range?: DateRange | null;
+  /** False when another poster of this event on the page already moves. */
+  morph?: boolean;
+}) {
+  return (
+    <Link
+      href={`/events/${event.slug}`}
+      data-category={event.category}
+      className={cardLayout}
+    >
+      <LinkPending />
+      <CardFace event={event} heading={heading} range={range} morph={morph} />
     </Link>
   );
 }

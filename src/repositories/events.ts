@@ -38,12 +38,17 @@ export class EventRepository {
     check(error);
     return data;
   }
-  async list(hostId: string | null, status: EventStatus | "all", page = 1) {
+  async list(
+    hostId: string | null,
+    status: EventStatus | "all",
+    page = 1,
+    oldestFirst = false,
+  ) {
     let query = this.db.from("event_details").select("*", { count: "exact" });
     if (hostId) query = query.eq("host_id", hostId);
     if (status !== "all") query = query.eq("status", status);
     const { data, error, count } = await query
-      .order("updated_at", { ascending: false })
+      .order("updated_at", { ascending: oldestFirst })
       .order("id")
       .range((page - 1) * 20, page * 20 - 1);
     check(error);
@@ -136,6 +141,18 @@ export class EventRepository {
       .in("event_id", ids)
       .eq("inventory_kind", "numbered");
     return new Set((data ?? []).map((row) => row.event_id));
+  }
+  /** The ticket category of one event that has numbered seats. */
+  async numberedCategory(id: string) {
+    const { data, error } = await this.db
+      .from("event_ticket_categories")
+      .select("id")
+      .eq("event_id", id)
+      .eq("inventory_kind", "numbered")
+      .limit(1)
+      .maybeSingle();
+    check(error);
+    return data?.id ?? null;
   }
   async posterFile(path: string) {
     const { data } = await this.db.storage.from("event-posters").download(path);

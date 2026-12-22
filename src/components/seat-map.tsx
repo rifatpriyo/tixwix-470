@@ -34,6 +34,7 @@ export function SeatMap({
   focus,
   busy = false,
   compact = false,
+  plan: hintText,
   onFocus,
   onPick,
 }: {
@@ -47,6 +48,9 @@ export function SeatMap({
   busy?: boolean;
   /** Smaller, for use under the 3D hall. */
   compact?: boolean;
+  /** Says what choosing a seat does on a map of a hall that is not on sale yet.
+      It then needs no key to what is free. */
+  plan?: string;
   onFocus: (seat: Seat) => void;
   onPick: (seat: Seat) => void;
 }) {
@@ -182,7 +186,8 @@ export function SeatMap({
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <ul
           aria-label="Seat map key"
-          className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm"
+          hidden={!!hintText}
+          className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm [&[hidden]]:hidden"
         >
           {[
             ["Free", "border-input bg-field"],
@@ -216,8 +221,12 @@ export function SeatMap({
           </Button>
         )}
       </div>
-      <p id={hint} className="subtle mt-2 pointer-coarse:sr-only">
-        Use the arrow keys to move between seats. Press Enter to choose one.
+      <p
+        id={hint}
+        className={cn("subtle mt-2", !hintText && "pointer-coarse:sr-only")}
+      >
+        {hintText ??
+          "Use the arrow keys to move between seats. Press Enter to choose one."}
       </p>
     </div>
   );

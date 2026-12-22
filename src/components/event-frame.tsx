@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { ExternalLinkIcon } from "@radix-ui/react-icons";
+import { EventStatusBadge } from "@/components/event-status";
+import { PageHeader } from "@/components/page-header";
+import { buttonVariants } from "@/components/ui/button";
+import { textLang, type EventDetail } from "@/lib/events";
+
+/** The pages of one event under one title. */
+export function EventFrame({
+  event,
+  current,
+  admin = false,
+  children,
+}: {
+  event: Pick<EventDetail, "id" | "slug" | "title" | "status">;
+  current: "details" | "promos" | "operations";
+  /** An administrator who does not host this event. */
+  admin?: boolean;
+  children: React.ReactNode;
+}) {
+  const pages = admin
+    ? ([
+        ["details", `/admin/events/${event.id}`, "Review"],
+        ["promos", `/manage/events/${event.id}/promos`, "Promo campaigns"],
+      ] as const)
+    : ([
+        ["details", `/host/events/${event.id}`, "Details"],
+        ["promos", `/manage/events/${event.id}/promos`, "Promo campaigns"],
+        [
+          "operations",
+          `/host/events/${event.id}/operations`,
+          "Schedule and refund policy",
+        ],
+        ["door", `/check-in?event=${event.id}`, "Check in tickets"],
+      ] as const);
+  return (
+    <>
+      <PageHeader
+        title={event.title || "Untitled draft"}
+        lang={textLang(event.title)}
+        badge={<EventStatusBadge status={event.status} />}
+        back={
+          admin
+            ? { href: "/admin/events", label: "Review events" }
+            : { href: "/host", label: "All my events" }
+        }
+        actions={
+          event.status === "published" && (
+            <Link
+              href={`/events/${event.slug}`}
+              target="_blank"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              View public page
+              <ExternalLinkIcon aria-label="(opens in a new tab)" />
+            </Link>
+          )
+        }
+        className="mb-5"
+      />
+      <nav aria-label="Pages of this event" className="mb-8 border-b">
+        <ul className="-mb-px flex [scrollbar-width:none] overflow-x-auto">
+          {pages.map(([name, href, label]) => (
+            <li key={name} className="shrink-0">
+              <Link
+                href={href}
+                aria-current={name === current ? "page" : undefined}
+                className="flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground -outline-offset-2 transition-colors hover:text-foreground aria-[current]:border-primary aria-[current]:text-foreground"
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {children}
+    </>
+  );
+}

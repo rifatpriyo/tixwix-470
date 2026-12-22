@@ -112,6 +112,9 @@ export default function SeatPreview({
     const saving =
       (navigator as { connection?: { saveData?: boolean } }).connection
         ?.saveData ?? false;
+    // A host may draw a smaller hall while looking from a seat it loses.
+    const lost =
+      view.kind === "seat" && !seats.some((seat) => seat.id === view.id);
     let made: Hall;
     try {
       made = new Hall(host.current, {
@@ -122,7 +125,7 @@ export default function SeatPreview({
         accent: accents[room],
         ink,
         poster,
-        view: view.kind === "tour" ? { kind: "overview" } : view,
+        view: view.kind === "tour" || lost ? { kind: "overview" } : view,
         still: calm,
         light: saving,
         onHover: setHover,
@@ -147,7 +150,10 @@ export default function SeatPreview({
       return () => clearTimeout(failure);
     }
     hall.current = made;
-    const calmed = setTimeout(() => setStill(calm), 0);
+    const calmed = setTimeout(() => {
+      setStill(calm);
+      if (lost) setView({ kind: "overview" });
+    }, 0);
     onReady?.(made);
     return () => {
       clearTimeout(calmed);
@@ -438,8 +444,10 @@ export default function SeatPreview({
       ) : (
         !failed && (
           <p className="mt-4 text-sm text-muted-foreground">
-            Drag, or use the arrow keys, to look around. Click a seat to choose
-            it, or click it twice to see its view.
+            Drag, or use the arrow keys, to look around.{" "}
+            {onPick
+              ? "Click a seat to choose it, or click it twice to see its view."
+              : "Click a seat twice to see its view."}
             {pinned && (
               <>
                 {" "}

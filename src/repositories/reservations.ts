@@ -31,6 +31,15 @@ function check(error: { code?: string } | null) {
     "DATABASE_UNAVAILABLE",
   );
 }
+/** Why assign_seating says no, in the host's words. */
+const seatingRefusals: Record<string, string> = {
+  "Refresh event before editing":
+    "This event has changed or is under review. Reload the page and try again.",
+  "Layout has reservation history and cannot be replaced":
+    "Somebody has already held or booked a seat in this layout, so it cannot be replaced.",
+  "This event already has a mapped category":
+    "Another ticket category of this event has the numbered seats. Only one can.",
+};
 export class ReservationRepository {
   constructor(readonly db: SupabaseClient<Database>) {}
   async availability(session: string) {
@@ -66,6 +75,8 @@ export class ReservationRepository {
       p_rows: input.rows,
       p_columns: input.columns,
     });
+    if (error?.code === "PT409" && seatingRefusals[error.message])
+      throw new AppError(409, seatingRefusals[error.message], "CONFLICT");
     check(error);
   }
 }
