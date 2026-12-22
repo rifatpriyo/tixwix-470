@@ -344,7 +344,7 @@ export function CheckoutPanel({
             <p className="subtle">This reservation is closed for payment.</p>
           )}
           {(booking.state === "expired" || booking.state === "canceled") && (
-            <Link className="text-link" href="/events">
+            <Link className="text-link inline-block" href="/events">
               Find available tickets
             </Link>
           )}

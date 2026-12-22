@@ -97,9 +97,10 @@ function CampaignForm({
             required
             hint="Use letters, digits, hyphens or underscores."
           />
-          <label className="space-y-2 text-sm font-medium">
-            Discount type
+          <div className="space-y-2">
+            <Label htmlFor="kind">Discount type</Label>
             <Select
+              id="kind"
               value={kind}
               onChange={(event) =>
                 setKind(event.target.value === "percent" ? "percent" : "fixed")
@@ -108,7 +109,7 @@ function CampaignForm({
               <option value="fixed">Fixed BDT amount</option>
               <option value="percent">Percentage</option>
             </Select>
-          </label>
+          </div>
           <Field
             name="value"
             label={kind === "fixed" ? "Discount (BDT)" : "Discount (%)"}
