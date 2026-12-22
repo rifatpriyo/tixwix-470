@@ -92,6 +92,19 @@ where user_id = 'VERIFIED-UUID'::uuid and role = 'admin';
 
 Do not expose either operation as a public RPC or web endpoint. Host roles are granted by the application review transaction; do not manually manufacture host rows.
 
+## Fill the catalogue with demo events
+
+`npm run demo:events` prepares 28 events: 12 real films with made-up showtimes, and 16 invented concerts, comedy nights, matches and fairs. Every description says it is a demo. On its own the command only shows the plan and saves the posters in `.qa/demo-posters`.
+
+1. In the Supabase dashboard, open Project Settings, API keys, and copy the **secret** key.
+2. Create `.env.seed.local` with one line: `SUPABASE_SECRET_KEY=...`. Git and Next.js both ignore this file. Do not put the key in `.env.local`.
+3. Run `npm run demo:events -- --write`.
+4. Delete `.env.seed.local`.
+
+The script works on the project named in `.env.local`. It creates three host accounts and sends each event through the usual application, approval, review and publication steps. Approving needs an administrator, so it makes a temporary one and deletes it at the end. The hosts' passwords are saved only in `.qa/demo-hosts.json`. Running it again adds whatever is missing and changes nothing else.
+
+Dates count from the day of the first run, and the films play for about three weeks. To start again with new dates, run `npm run demo:events -- --remove` and then `--write`. Removing skips any event that someone has booked. To use a better poster, put a file named after the event, such as `king.jpg`, in `.qa/demo-posters` before writing.
+
 ## Verify
 
 Stop any existing application server on port 3000 before running either browser suite. Each suite starts its own production server from the build below; run the two browser suites separately.

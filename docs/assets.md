@@ -15,3 +15,9 @@ The TixWix ticket mark in `src/components/logo.tsx` and `src/app/icon.svg` was d
 `docs/images/homepage.png` is an existing screenshot of the actual local application's public landing page, selected for the README during the 5 November 2026 documentation refresh. It contains no signed-in account information. The concert image within it is the decorative asset described above. This documentation image is separate from generated browser test reports, which remain excluded from Git.
 
 The screenshot represents the preliminary **version 0.1** interface. It does not represent the final look of TixWix. Extensive UI, visual design, and user-experience work is planned for later development stages.
+
+## Demo events
+
+`npm run demo:events` fills a Supabase project with sample events. Twelve use real films and their posters, by the project owner's decision of 22 December 2026. Those posters belong to the film studios and carry no free licence. The script downloads them from English Wikipedia, which hosts small copies as fair use, into the ignored `.qa/demo-posters` folder. They are not in this repository. Replace them with licensed images before any use beyond the course. The facts about each film were read from its English Wikipedia article and rewritten.
+
+The other sixteen events are invented, and so are their venues and organizers. Their posters are drawn by `src/app/lab/poster-art.ts`.
