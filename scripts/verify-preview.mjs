@@ -62,12 +62,16 @@ try {
   });
   await page.goto(url);
   await page.getByLabel("Approximate stage view from A1").waitFor();
+  const settle = () => page.waitForFunction(() => !window.hall.stats().busy);
+  await settle();
   mkdirSync(".qa", { recursive: true });
   const front = await page
     .locator("canvas")
     .screenshot({ path: ".qa/preview-front.png" });
   await page.getByRole("button", { name: "Rear row" }).click();
   await page.getByLabel("Approximate stage view from D1").waitFor();
+  await page.waitForTimeout(100);
+  await settle();
   const rear = await page
     .locator("canvas")
     .screenshot({ path: ".qa/preview-rear.png" });
