@@ -18,7 +18,7 @@ The Sprint 1 migrations were applied to development Supabase project `euuastddgh
 - Customer cancellations and refunds, operational session changes, timed waitlist offers, and an in-app inbox. See the [Sprint 3 handoff](docs/sprint-3-division-1.md) for demo and worker setup.
 - JSON APIs shared by the website and a future Flutter client.
 
-**F1 and the Division 2 F17 event moderation workflow are implemented. F5 is complete in this code** but its price, availability, date range and sort controls stay hidden until the project owner applies `supabase/migrations/20261222140000_catalogue_filters.sql`. Without it the older search keeps working. Separate venue, session, and ticket records provide the **F2–F4 foundations**. The first editor handles one session and ticket category. Sprint 2 Division 2 implements F8 and F10–F12, with signed demo payments for F9. A real gateway remains outstanding under F9. See the [checkout and admission handoff](docs/sprint-2-division-2.md) for setup, verification, and a faculty demo.
+**F1 and the Division 2 F17 event moderation workflow are implemented. F5 is complete in this code** but its price, availability, date range and sort controls stay hidden until the project owner applies `supabase/migrations/20261222140000_catalogue_filters.sql`. Without it the older search keeps working. **F2 is complete in this code**: a hall can have several sections, a balcony, several prices and up to 600 seats. It needs `supabase/migrations/20261223090000_seating_sections.sql`; until the owner applies it, the host editor offers one section of up to 8 rows of 12 seats. See the [note for the owner](docs/seating-sections.md). Separate venue, session, and ticket records provide the **F3–F4 foundations**, and the editor handles one session. Sprint 2 Division 2 implements F8 and F10–F12, with signed demo payments for F9. A real gateway remains outstanding under F9. See the [checkout and admission handoff](docs/sprint-2-division-2.md) for setup, verification, and a faculty demo.
 
 ## Architecture
 
@@ -94,17 +94,18 @@ Full instructions: [Division 2 handoff](docs/sprint-1-division-2.md).
 
 ## Documentation
 
-| Document                                           | Purpose                                                        |
-| -------------------------------------------------- | -------------------------------------------------------------- |
-| [Sprint 2 Division 2](docs/sprint-2-division-2.md) | Demo payments, promos, tickets, check-in, and API contracts    |
-| [Sprint 2 Division 1](docs/sprint-2-division-1.md) | Seating, preview, and reservation handoff                      |
-| [Division 2 progress](docs/sprint-1-division-2.md) | Scope, migrations, verification and faculty demo               |
-| [Event JSON API](docs/division-2-api.md)           | Endpoints, payloads, errors, permissions and publication rules |
-| [Division 1 handoff](docs/sprint-1-division-1.md)  | Historical account and host-verification record                |
-| [Account/host API](docs/api.md)                    | Existing Division 1 contract                                   |
-| [Setup](docs/setup.md)                             | Auth, bootstrap and future Vercel connection                   |
-| [Architecture](docs/architecture.md)               | Original MVC mapping                                           |
-| [Assets](docs/assets.md)                           | Imagery and font provenance                                    |
+| Document                                           | Purpose                                                         |
+| -------------------------------------------------- | --------------------------------------------------------------- |
+| [Halls with sections](docs/seating-sections.md)    | What the seating migration changes, and how to try and apply it |
+| [Sprint 2 Division 2](docs/sprint-2-division-2.md) | Demo payments, promos, tickets, check-in, and API contracts     |
+| [Sprint 2 Division 1](docs/sprint-2-division-1.md) | Seating, preview, and reservation handoff                       |
+| [Division 2 progress](docs/sprint-1-division-2.md) | Scope, migrations, verification and faculty demo                |
+| [Event JSON API](docs/division-2-api.md)           | Endpoints, payloads, errors, permissions and publication rules  |
+| [Division 1 handoff](docs/sprint-1-division-1.md)  | Historical account and host-verification record                 |
+| [Account/host API](docs/api.md)                    | Existing Division 1 contract                                    |
+| [Setup](docs/setup.md)                             | Auth, bootstrap and future Vercel connection                    |
+| [Architecture](docs/architecture.md)               | Original MVC mapping                                            |
+| [Assets](docs/assets.md)                           | Imagery and font provenance                                     |
 
 The image in `docs/images/homepage.png` is the historical Division 1 interface, not the current catalogue. The interface continues to evolve.
 

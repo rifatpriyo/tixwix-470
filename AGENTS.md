@@ -6,7 +6,9 @@ This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) 
 
 F5 (price and availability filters, full sorting) works only where the owner has applied `20261222140000_catalogue_filters.sql`. Elsewhere the site falls back to the older search and hides those controls; keep that fallback.
 
-Still partial, so do not call them complete: F2 (one mapped category, at most 8 rows of 12 seats), F9 (no real payment gateway), and F19 (only "best seats together").
+F2 (sections, a balcony, several prices, up to 600 seats) works only where the owner has applied `20261223090000_seating_sections.sql`. Elsewhere the host gets the older editor for one section of 8 rows of 12 seats, and the older availability answer is drawn as before; keep that fallback. `docs/seating-sections.md` is the note for the owner.
+
+Still partial, so do not call them complete: F9 (no real payment gateway) and F19 (only "best seats together").
 
 The interface is being redesigned in parts. `docs/ui-overhaul/PLAN.md` is the owner's request for that work and describes the design direction. Do one part at a time, when asked.
 
