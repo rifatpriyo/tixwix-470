@@ -1,5 +1,8 @@
 import { Skeleton } from "@/components/ui/skeleton";
-export default function Loading() {
+/** For private pages. Public ones must not have a loading.tsx: its placeholder
+    is all a visitor without JavaScript would see, and an unknown event would
+    answer 200 instead of 404. */
+export default function PageLoading() {
   return (
     <div className="page" role="status">
       <span className="sr-only">Loading your page…</span>

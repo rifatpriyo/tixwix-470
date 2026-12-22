@@ -3,7 +3,7 @@ import { labEvents } from "./fixtures";
 import { Gallery } from "./gallery";
 import { LabFrame } from "./lab-frame";
 import { screens } from "./screens";
-import { EventCards } from "@/components/event-info";
+import { EventCards } from "@/components/event-card";
 
 // No layout file here: Next's generated types for a development-only layout
 // would stop a production build on the same machine.

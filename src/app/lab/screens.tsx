@@ -3,18 +3,22 @@ import {
   labApplication,
   labBooking,
   labCare,
+  labCatalogue,
+  labClosed,
   labEvent,
   labEvents,
   labManaged,
+  labManySessions,
   labNotices,
   labOperations,
   labPromos,
   labReviews,
+  labSeated,
   labSlug,
   labTickets,
   labWaitlist,
+  labWhitePoster,
 } from "./fixtures";
-import Loading from "@/app/loading";
 import NotFound from "@/app/not-found";
 import UnavailableEvent from "@/app/events/[slug]/not-found";
 import { ApplicationForm } from "@/components/application-form";
@@ -28,23 +32,25 @@ import { CheckInPanel } from "@/components/check-in-panel";
 import { CheckoutPanel } from "@/components/checkout-panel";
 import { EventEditor } from "@/components/event-editor";
 import { EventHistory, EventInfo } from "@/components/event-info";
+import { EventView } from "@/components/screens/event-view";
 import { EventOperations } from "@/components/event-operations";
 import { EventReviewForm } from "@/components/event-review-form";
 import { ManagedEvents } from "@/components/managed-events";
 import { NotificationCard } from "@/components/notification-card";
+import PageLoading from "@/components/page-loading";
 import { PromoManager } from "@/components/promo-manager";
 import { ReviewForm } from "@/components/review-form";
 import { BookingTicketsView } from "@/components/screens/booking-tickets-view";
 import { DashboardView } from "@/components/screens/dashboard-view";
 import { ExploreView } from "@/components/screens/explore-view";
 import { HomeView } from "@/components/screens/home-view";
-import { SeatBooking } from "@/components/seat-booking";
 import { SeatingEditor } from "@/components/seating-editor";
 import { WaitlistCard } from "@/components/waitlist";
 import { catalogueSchema, type EventDetail } from "@/lib/events";
 import { ticketQr } from "@/lib/ticket-document";
 
-type Screen = { title: string; render: (slug?: string) => React.ReactNode };
+type Params = Record<string, string | undefined>;
+type Screen = { title: string; render: (params: Params) => React.ReactNode };
 
 function Page({
   title,
@@ -60,26 +66,43 @@ function Page({
     </div>
   );
 }
-const event = (slug: string, given?: string) => {
-  const found = labEvent(given ?? slug) ?? labEvent(slug)!;
+const event = (
+  slug: string,
+  given?: string,
+  change?: (event: EventDetail) => EventDetail,
+) => {
+  const plain = labEvent(given ?? slug) ?? labEvent(slug)!;
+  const found = change ? change(plain) : plain;
   return (
-    <div className="page" key={found.id}>
-      <EventInfo event={found} />
-      <SeatBooking event={found} />
-    </div>
+    <EventView
+      key={found.id}
+      event={found}
+      seated={labSeated().includes(found.id)}
+      now={Date.now()}
+    />
   );
 };
-const explore = (
-  events: EventDetail[],
-  params: Record<string, string> = {},
-) => (
-  <ExploreView
-    params={params}
-    filters={catalogueSchema.parse(params)}
-    result={{ events, total: events.length }}
-    error=""
-  />
+const home = (events: EventDetail[], failed = false) => (
+  <HomeView events={events} seated={labSeated()} fullSearch failed={failed} />
 );
+/** Works like the real page, on the lab's events. */
+const explore = (params: Params, full = true) => {
+  const parsed = catalogueSchema.safeParse(params);
+  const filters = parsed.success ? parsed.data : catalogueSchema.parse({});
+  return (
+    <ExploreView
+      path="/lab/explore"
+      params={params}
+      filters={filters}
+      result={{ ...labCatalogue(filters), full_filters: full }}
+      error={
+        parsed.success
+          ? ""
+          : "Check your filters: use a valid date, category and price range."
+      }
+    />
+  );
+};
 async function Tickets() {
   const cards = await Promise.all(
     labTickets().map(async (ticket) => ({
@@ -112,35 +135,54 @@ const editable = (status: EventDetail["status"]) => ({
 export const screens: Record<string, Screen> = {
   home: {
     title: "Home, many events",
-    render: () => (
-      <HomeView
-        signedIn={false}
-        events={labEvents().slice(0, 3)}
-        failed={false}
-      />
-    ),
+    render: () => home(labCatalogue(catalogueSchema.parse({})).events),
+  },
+  "home-two": {
+    title: "Home, two events",
+    render: () => home(labEvents().slice(0, 2)),
   },
   "home-one": {
     title: "Home, one event",
-    render: () => (
-      <HomeView signedIn events={labEvents().slice(0, 1)} failed={false} />
-    ),
+    render: () => home(labEvents().slice(5, 6)),
   },
   "home-empty": {
     title: "Home, no events",
-    render: () => <HomeView signedIn={false} events={[]} failed={false} />,
+    render: () => home([]),
+  },
+  "home-failed": {
+    title: "Home, events unavailable",
+    render: () => home([], true),
   },
   explore: {
     title: "Explore, all events",
-    render: () => explore(labEvents()),
+    render: (params) => explore(params),
+  },
+  "explore-filtered": {
+    title: "Explore, filters in use",
+    render: (params) =>
+      explore({
+        when: "week",
+        max: "600",
+        available: "1",
+        sort: "price",
+        ...params,
+      }),
   },
   "explore-empty": {
     title: "Explore, nothing found",
-    render: () => explore([], { q: "opera", category: "concert" }),
+    render: () => explore({ q: "opera", category: "concert" }),
+  },
+  "explore-invalid": {
+    title: "Explore, filters that make no sense",
+    render: () => explore({ min: "900", max: "100" }),
+  },
+  "explore-basic": {
+    title: "Explore, before the search migration",
+    render: () => explore({ when: "week" }, false),
   },
   event: {
     title: "Event, 8×12 seats",
-    render: (slug) => event(labSlug.large, slug),
+    render: ({ slug }) => event(labSlug.large, slug),
   },
   "event-small": {
     title: "Event, 4×6 seats, Bangla",
@@ -157,6 +199,22 @@ export const screens: Record<string, Screen> = {
   "event-no-poster": {
     title: "Event, no poster",
     render: () => event(labSlug.noPoster),
+  },
+  "event-white-poster": {
+    title: "Event, white poster (hardest to read on)",
+    render: () =>
+      event(labSlug.large, undefined, (found) => ({
+        ...found,
+        id: labWhitePoster,
+      })),
+  },
+  "event-sessions": {
+    title: "Event, many sessions",
+    render: () => event(labSlug.large, undefined, labManySessions),
+  },
+  "event-closed": {
+    title: "Event, every session over or canceled",
+    render: () => event(labSlug.large, undefined, labClosed),
   },
   ...Object.fromEntries(
     (["pending", "failed", "expired", "review", "confirmed"] as const).map(
@@ -335,7 +393,7 @@ export const screens: Record<string, Screen> = {
       </Page>
     ),
   },
-  loading: { title: "Loading", render: () => <Loading /> },
+  loading: { title: "Loading", render: () => <PageLoading /> },
   error: { title: "Error", render: () => <ErrorState /> },
   "not-found": { title: "Not found", render: () => <NotFound /> },
   unavailable: {

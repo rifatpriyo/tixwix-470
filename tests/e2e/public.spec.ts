@@ -108,6 +108,23 @@ test("event filters are labelled and preserved in the URL", async ({
     ),
   ).toBe(true);
 });
+test("an event the public cannot see is a real 404 everywhere", async ({
+  page,
+  request,
+}) => {
+  const response = await page.goto("/events/no-such-event");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("link", { name: /events/i })).not.toHaveCount(0);
+  for (const path of [
+    "/events/no-such-event/opengraph-image",
+    "/api/events/no-such-event/calendar",
+  ]) {
+    const hidden = await request.get(path);
+    // 503 only when Supabase is not configured at all.
+    expect([404, 503]).toContain(hidden.status());
+    expect(hidden.headers()["cache-control"]).toContain("private");
+  }
+});
 test("registration rejects forged roles and cross-origin requests", async ({
   request,
 }) => {

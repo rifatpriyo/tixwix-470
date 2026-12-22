@@ -9,11 +9,9 @@ export default async function LabScreen({
   searchParams,
 }: {
   params: Promise<{ screen: string }>;
-  searchParams: Promise<{ slug?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { screen } = await params;
   if (!Object.hasOwn(screens, screen)) notFound();
-  return (
-    <LabFrame>{screens[screen].render((await searchParams).slug)}</LabFrame>
-  );
+  return <LabFrame>{screens[screen].render(await searchParams)}</LabFrame>;
 }

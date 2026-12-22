@@ -1,6 +1,12 @@
 import type { Ticket } from "@/lib/checkout";
 import type { HostApplication, Review } from "@/lib/domain";
-import type { EventDetail, EventReview, EventStatus } from "@/lib/events";
+import { dateRange, sessionToShow } from "@/lib/catalogue";
+import type {
+  CatalogueFilters,
+  EventDetail,
+  EventReview,
+  EventStatus,
+} from "@/lib/events";
 import type {
   BookingCare,
   EventOperations,
@@ -281,9 +287,15 @@ function seats([rows, columns, taken]: NonNullable<Layout>, category: string) {
   });
 }
 export function labInventory(session: string): Inventory | null {
-  const index = labEvents().findIndex((event) =>
-    event.sessions.some((s) => s.id === session),
-  );
+  // labManySessions and labClosed give the first event sessions of their own.
+  const from = (kind: number) => session.startsWith(labId(kind, 0).slice(0, 8));
+  const over = from(11);
+  const index =
+    from(10) || over
+      ? 0
+      : labEvents().findIndex((event) =>
+          event.sessions.some((s) => s.id === session),
+        );
   if (index < 0) return null;
   const event = labEvents()[index];
   const { layout } = specs[index];
@@ -291,7 +303,7 @@ export function labInventory(session: string): Inventory | null {
   return {
     session_id: session,
     server_now: new Date().toISOString(),
-    eligible: !canceled,
+    eligible: !canceled && !over,
     canceled,
     preview: layout ? "concert-hall-v1" : null,
     seats: layout ? seats(layout, event.tickets[0].id) : [],
@@ -305,6 +317,83 @@ export function labInventory(session: string): Inventory | null {
         remaining: numbered ? null : Math.floor((ticket.capacity ?? 0) * 0.3),
       };
     }),
+  };
+}
+
+/** Past, canceled and open sessions, several in one day. */
+export const labManySessions = (event: EventDetail): EventDetail => {
+  const times = [-1, 0, 1, 2, 3, 4, 5, 8, 9].flatMap((days) =>
+    [15, 18.5, 21.25].map((hours): [number, number] => [days, hours]),
+  );
+  return {
+    ...event,
+    sessions: times.map(([days, hours], n) => ({
+      // The first ids are ones labInventory knows.
+      id: event.sessions[n]?.id ?? labId(10, n),
+      starts_at: at(days, hours),
+      ends_at: at(days, hours + 2),
+      canceled_at: n % 7 === 5 ? at(-1, 12) : null,
+    })),
+  };
+};
+export const labClosed = (event: EventDetail): EventDetail => ({
+  ...event,
+  next_session: null,
+  sessions: event.sessions.map((session, n) => ({
+    ...session,
+    id: labId(11, n),
+    starts_at: at(n - 3, 19),
+    ends_at: at(n - 3, 22),
+    canceled_at: n === 1 ? at(-4, 12) : null,
+  })),
+});
+/** The poster route draws this one plain white. */
+export const labWhitePoster = labId(1, 99);
+export const labSeated = (events = labEvents()) =>
+  events.filter((_, index) => specs[index]?.layout).map((event) => event.id);
+/** What browse_events does, for the lab's own events. */
+export function labCatalogue(filters: CatalogueFilters) {
+  const { q, category, location, min, max, available, sort, page } = filters;
+  const range = dateRange(filters);
+  const day = (time: string) =>
+    new Date(Date.parse(time) + 6 * hour).toISOString().slice(0, 10);
+  const found = labEvents()
+    .map((event, index) => ({
+      ...event,
+      booking:
+        specs[index].layout?.[2] === "all"
+          ? ("sold_out" as const)
+          : ("open" as const),
+      // Later fixtures count as newer.
+      added: index,
+    }))
+    .filter((event) => {
+      const start = sessionToShow(event, range);
+      return (
+        event.title.toLowerCase().includes(q.toLowerCase()) &&
+        (!category || event.category === category) &&
+        event.venue!.city.toLowerCase().includes(location.toLowerCase()) &&
+        (!range ||
+          (!!start && day(start) >= range.from && day(start) <= range.to)) &&
+        event.tickets.some(
+          ({ price_minor: price }) =>
+            price! >= (min ?? 0) * 100 && price! <= (max ?? Infinity) * 100,
+        ) &&
+        (!available || event.booking === "open")
+      );
+    })
+    .sort(
+      (a, b) =>
+        (sort === "price" ? a.starting_price! - b.starting_price! : 0) ||
+        (sort === "newest" ? b.added - a.added : 0) ||
+        Date.parse(a.next_session!) - Date.parse(b.next_session!),
+    );
+  return {
+    events: found.slice((page - 1) * 12, page * 12),
+    total: found.length,
+    page,
+    pageSize: 12,
+    full_filters: true,
   };
 }
 

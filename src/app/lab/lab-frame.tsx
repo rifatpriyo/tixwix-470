@@ -53,12 +53,23 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
   return (
     <div
       onClickCapture={(event) => {
+        // A drag on the home page stage has already said no to this click.
+        if (event.defaultPrevented) return;
         const link = (event.target as Element).closest("a");
         const slug = link?.pathname.match(/^\/events\/(lab-\d+)$/)?.[1];
-        if (!slug) return;
+        const to = slug
+          ? `/lab/event?slug=${slug}${link!.hash}`
+          : link?.pathname === "/events"
+            ? `/lab/explore${link.search}`
+            : link?.pathname.startsWith("/api/")
+              ? "stay"
+              : null;
+        if (!to) return;
+        // Side posters on the stage turn the row instead of opening a page.
+        if (link!.closest("[data-testid=stage]")) return;
         event.preventDefault();
         event.stopPropagation();
-        router.push(`/lab/event?slug=${slug}`);
+        if (to !== "stay") router.push(to);
       }}
     >
       {children}
