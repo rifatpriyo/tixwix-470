@@ -10,7 +10,8 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { SessionPicker } from "@/components/session-picker";
 import { WaitlistJoin } from "@/components/waitlist";
-import { bdt, sessionClosed, type EventDetail } from "@/lib/events";
+import { bdt, posterUrl, sessionClosed, type EventDetail } from "@/lib/events";
+import { roomFor } from "@/lib/hall/layout";
 import {
   checkoutSchema,
   type Inventory,
@@ -19,7 +20,12 @@ import {
 } from "@/lib/reservations";
 const Preview = dynamic(() => import("@/components/seat-preview"), {
   ssr: false,
-  loading: () => <p>Loading 3D preview…</p>,
+  // As tall as the hall, so the page does not jump when it arrives.
+  loading: () => (
+    <p className="grid h-[clamp(300px,min(62vh,120vw),600px)] place-items-center rounded-xl border">
+      Loading 3D preview…
+    </p>
+  ),
 });
 function readRetry(key: string) {
   try {
@@ -80,6 +86,15 @@ export function SeatBooking({
     }, 0);
     return () => clearTimeout(restore);
   }, [event.id, event.sessions]);
+  const hall = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!preview) return;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    hall.current?.scrollIntoView({
+      block: "nearest",
+      behavior: calm ? "auto" : "smooth",
+    });
+  }, [preview]);
   const request = useRef<CheckoutInput | null>(null);
   const router = useRouter();
   const refresh = useCallback(async () => {
@@ -117,6 +132,19 @@ export function SeatBooking({
   function reset() {
     request.current = null;
     setMessage("");
+  }
+  /** The seat map and the 3D hall pick seats the same way. Answers whether
+      that changed the choice. */
+  function pick(seat: Seat) {
+    setFocused(seat);
+    if (!seat.available || busy) return false;
+    reset();
+    setSelected((prev) =>
+      prev.includes(seat.id)
+        ? prev.filter((id) => id !== seat.id)
+        : [...prev, seat.id],
+    );
+    return true;
   }
   async function checkout() {
     if (busy) return;
@@ -269,16 +297,7 @@ export function SeatBooking({
                                   : "border-input bg-field hover:border-primary",
                             )}
                             onFocus={() => setFocused(s)}
-                            onClick={() => {
-                              setFocused(s);
-                              if (!s.available || busy) return;
-                              reset();
-                              setSelected((prev) =>
-                                prev.includes(s.id)
-                                  ? prev.filter((id) => id !== s.id)
-                                  : [...prev, s.id],
-                              );
-                            }}
+                            onClick={() => pick(s)}
                           >
                             {s.label}
                           </button>
@@ -313,15 +332,28 @@ export function SeatBooking({
                 <>
                   <Button
                     variant="outline"
-                    disabled={!focused}
+                    aria-expanded={preview}
                     onClick={() => setPreview((v) => !v)}
                   >
                     {preview ? "Hide 3D preview" : "Explore 3D seat view"}
                   </Button>
-                  {preview && focused && (
-                    <PreviewBoundary>
-                      <Preview seat={focused} seats={current.seats} />
-                    </PreviewBoundary>
+                  {preview && (
+                    <div ref={hall} className="mt-4 scroll-my-24">
+                      <PreviewBoundary>
+                        <Preview
+                          key={current.session_id}
+                          seat={focused}
+                          seats={current.seats}
+                          room={roomFor(event.category)}
+                          categories={current.categories}
+                          chosen={chosen
+                            .filter((seat) => seat.available)
+                            .map((seat) => seat.id)}
+                          onPick={pick}
+                          poster={event.poster ? posterUrl(event, 960) : null}
+                        />
+                      </PreviewBoundary>
+                    </div>
                   )}
                 </>
               ) : (

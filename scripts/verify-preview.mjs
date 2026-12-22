@@ -12,7 +12,7 @@ import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import Preview from './src/components/seat-preview';
 const seats=Array.from({length:24},(_,i)=>({id:String(i),category_id:'numbered',section:'Main',row_label:String.fromCharCode(65+Math.floor(i/6)),row_index:Math.floor(i/6),seat_number:i%6+1,columns:6,label:String.fromCharCode(65+Math.floor(i/6))+(i%6+1),available:true}));
-function App(){const [index,setIndex]=useState(0);const [list,setList]=useState(seats);return <main style={{maxWidth:900,margin:'auto',fontFamily:'sans-serif'}}><h1>Demo hall preview check</h1><button onClick={()=>setIndex(0)}>Front row</button><button onClick={()=>setIndex(18)}>Rear row</button><button onClick={()=>setList(seats.map(s=>({...s})))}>Refresh availability</button><Preview seat={list[index]} seats={list}/></main>;}
+function App(){const [index,setIndex]=useState(0);const [list,setList]=useState(seats);const [open,setOpen]=useState(true);window.left??=[];const ready=hall=>{window.hall=hall;const dispose=hall.dispose.bind(hall);hall.dispose=()=>{const left=dispose();window.left.push(left);return left;};};return <main style={{maxWidth:900,margin:'auto',fontFamily:'sans-serif'}}><h1>Demo hall preview check</h1><button onClick={()=>setIndex(0)}>Front row</button><button onClick={()=>setIndex(18)}>Rear row</button><button onClick={()=>setList(seats.map(s=>({...s})))}>Refresh availability</button><button onClick={()=>setList(seats.map(s=>({...s,available:Number(s.id)%2===1})))}>Sell half</button><button onClick={()=>setOpen(!open)}>Open or close</button>{open&&<Preview seat={list[index]} seats={list} onReady={ready}/>}</main>;}
 createRoot(document.getElementById('root')).render(<App/>);
 `,
     resolveDir: process.cwd(),
@@ -47,10 +47,16 @@ try {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     const canvases = new Set();
+    const contexts = new Set();
     window.webglContexts = () => canvases.size;
+    window.liveContexts = () =>
+      [...contexts].filter((context) => !context.isContextLost()).length;
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
       const context = original.call(this, type, ...args);
-      if (type.includes("webgl") && context) canvases.add(this);
+      if (type.includes("webgl") && context) {
+        canvases.add(this);
+        contexts.add(context);
+      }
       return context;
     };
   });
@@ -83,6 +89,44 @@ try {
     "Refreshed availability must not rebuild the scene.",
   );
   console.log("PASS five availability refreshes reuse one WebGL context");
+  const same = await page.evaluateHandle(() => window.hall);
+  await page.waitForFunction((hall) => !hall.stats().busy, same);
+  const free = await page.locator("canvas").screenshot();
+  await page.getByRole("button", { name: "Sell half" }).click();
+  await page.waitForTimeout(100);
+  await page.waitForFunction((hall) => !hall.stats().busy, same);
+  assert.ok(
+    !free.equals(await page.locator("canvas").screenshot()),
+    "Sold seats must look different.",
+  );
+  assert.ok(
+    await page.evaluate((hall) => hall === window.hall, same),
+    "Sold seats must change inside the open hall.",
+  );
+  console.log("PASS sold seats change in place");
+  const toggle = page.getByRole("button", { name: "Open or close" });
+  await toggle.click();
+  for (let mount = 0; mount < 10; mount++) {
+    await toggle.click();
+    await page.getByLabel("Approximate stage view from D1").waitFor();
+    assert.equal(await page.evaluate(() => window.liveContexts()), 1);
+    await toggle.click();
+    await page.locator("canvas").waitFor({ state: "detached" });
+  }
+  assert.equal(
+    await page.evaluate(() => window.liveContexts()),
+    0,
+    "A closed hall must give its WebGL context back.",
+  );
+  const left = await page.evaluate(() => window.left);
+  assert.equal(left.length, 11);
+  assert.ok(
+    left.every(({ geometries, textures }) => !geometries && !textures),
+    `Closed halls must free what they made: ${JSON.stringify(left)}`,
+  );
+  console.log(
+    "PASS ten more mounts and unmounts leave no context, geometry or texture",
+  );
   const fallback = await browser.newPage();
   await fallback.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
