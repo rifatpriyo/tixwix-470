@@ -19,19 +19,20 @@ export default async function Events({
     total: 0,
     page: filters.page,
     pageSize: 12,
+    full_filters: false,
   };
   let error = !parsed.success
-    ? "Check your filters: use a valid date, category and page number."
+    ? "Check your filters: use a valid date, category and price range."
     : "";
-  if (parsed.success && supabaseConfigured()) {
+  if (supabaseConfigured()) {
     try {
+      // Asked even with invalid filters: it also says which controls to show.
       result = await publicEvents().catalogue(filters);
     } catch {
-      error =
+      error ||=
         "The event catalogue is temporarily unavailable. Please try again.";
     }
-  } else if (!supabaseConfigured())
-    error = "The event catalogue is not connected yet.";
+  } else error = "The event catalogue is not connected yet.";
   return (
     <ExploreView
       params={params}
