@@ -47,8 +47,6 @@ import { Stepper } from "@/components/ui/stepper";
 import { StubCard } from "@/components/ui/stub-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { ToastProvider, useToast } from "@/components/ui/toast";
-import { Tooltip } from "@/components/ui/tooltip";
 import WorkspaceError from "@/components/workspace-error";
 import { categories } from "@/lib/events";
 import type { Role } from "@/lib/domain";
@@ -88,29 +86,6 @@ function Group({
 const Row = ({ children }: { children: React.ReactNode }) => (
   <div className="flex flex-wrap items-center gap-3">{children}</div>
 );
-
-function Toasts() {
-  const show = useToast();
-  return (
-    <Row>
-      {tones.map((tone) => (
-        <Button
-          key={tone}
-          variant="outline"
-          onClick={() =>
-            show({
-              tone,
-              title: `A ${tone} message`,
-              description: "It leaves after six seconds, or when dismissed.",
-            })
-          }
-        >
-          Show {tone} toast
-        </Button>
-      ))}
-    </Row>
-  );
-}
 
 export function ErrorState() {
   return <ErrorPage retry={() => {}} />;
@@ -196,7 +171,7 @@ export function AccountMenuStates() {
 export function Gallery() {
   const [step, setStep] = useState(1);
   return (
-    <ToastProvider>
+    <>
       <Group title="Colour">
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {swatches.map((name) => (
@@ -415,12 +390,8 @@ export function Gallery() {
               </SheetContent>
             </Sheet>
           ))}
-          <Tooltip content="Row D, about 9 metres from the stage">
-            <Button variant="outline">Tooltip on hover or focus</Button>
-          </Tooltip>
           <HouseLights initial="dark" />
         </Row>
-        <Toasts />
       </Group>
       <Group title="Tabs and steps">
         <Tabs defaultValue="map">
@@ -463,6 +434,6 @@ export function Gallery() {
           </div>
         </div>
       </Group>
-    </ToastProvider>
+    </>
   );
 }
