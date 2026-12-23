@@ -20,8 +20,8 @@ export function GivenTicketsView({
   const one = cards.length === 1;
   // Only the organizer can end a ticket that somebody was given.
   const canceled = cards.some(({ ticket }) => ticket.status === "canceled");
-  // One that was used before the session ended is not paid back.
-  const repaid = cards.some(({ ticket }) => !ticket.checked_in_at);
+  // One that was used before the organizer canceled is not paid back.
+  const unused = cards.filter(({ ticket }) => !ticket.checked_in_at).length;
   return (
     <TicketPage
       cards={cards}
@@ -47,11 +47,14 @@ export function GivenTicketsView({
             <p className="text-base">
               The organizer called this session off, so your{" "}
               {one ? "ticket does" : "tickets do"} not let anyone in.
-              {repaid && (
+              {unused > 0 && (
                 <>
                   {" "}
                   The person who bought {one ? "it" : "them"} gets the money
-                  back.
+                  back
+                  {unused < cards.length &&
+                    " for what was not used at the door"}
+                  .
                 </>
               )}
             </p>
