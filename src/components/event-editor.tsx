@@ -382,7 +382,7 @@ export function EventEditor({
           noValidate
           aria-busy={!!busy}
           // Fields come to rest clear of the header and the bar below.
-          className="[&_:is(input,select,textarea)]:scroll-mt-28 [&_:is(input,select,textarea)]:scroll-mb-40"
+          className="[&_:is(input,select,textarea)]:scroll-my-9"
           onSubmit={(e) => {
             e.preventDefault();
             void save({ ...values, ...typedIn(e.currentTarget) });
@@ -578,7 +578,7 @@ export function EventEditor({
             </section>
           )}
         </div>
-        <div className="sticky bottom-0 z-10 -mx-4 mt-10 flex flex-wrap items-center gap-x-5 gap-y-3 border-t bg-background px-4 py-3 sm:-mx-0 sm:px-0">
+        <div className="bottom-bar sticky bottom-0 z-10 -mx-4 mt-10 flex flex-wrap items-center gap-x-5 gap-y-3 border-t bg-background px-4 py-3 sm:-mx-0 sm:px-0">
           <p
             ref={status}
             role="status"

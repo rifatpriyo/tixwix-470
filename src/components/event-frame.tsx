@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ExternalLinkIcon } from "@radix-ui/react-icons";
 import { EventStatusBadge } from "@/components/event-status";
 import { PageHeader } from "@/components/page-header";
+import { ScrollStrip } from "@/components/scroll-strip";
 import { buttonVariants } from "@/components/ui/button";
 import { textLang, type EventDetail } from "@/lib/events";
 
@@ -59,19 +60,21 @@ export function EventFrame({
         className="mb-5"
       />
       <nav aria-label="Pages of this event" className="mb-8 border-b">
-        <ul className="-mb-px flex [scrollbar-width:none] overflow-x-auto">
-          {pages.map(([name, href, label]) => (
-            <li key={name} className="shrink-0">
-              <Link
-                href={href}
-                aria-current={name === current ? "page" : undefined}
-                className="flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground -outline-offset-2 transition-colors hover:text-foreground aria-[current]:border-primary aria-[current]:text-foreground"
-              >
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <ScrollStrip current={current} className="-mb-px">
+          <ul className="flex">
+            {pages.map(([name, href, label]) => (
+              <li key={name} className="shrink-0">
+                <Link
+                  href={href}
+                  aria-current={name === current ? "page" : undefined}
+                  className="flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground -outline-offset-2 transition-colors hover:text-foreground aria-[current]:border-primary aria-[current]:text-foreground"
+                >
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </ScrollStrip>
       </nav>
       {children}
     </>

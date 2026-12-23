@@ -29,7 +29,7 @@ export function TicketBar({
     <div
       inert={!needed}
       data-testid="ticket-bar"
-      className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay transition-transform duration-250 md:hidden ${needed ? "" : "translate-y-full"}`}
+      className={`bottom-bar fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay transition-transform duration-250 md:hidden ${needed ? "" : "translate-y-full"}`}
     >
       <p className="font-semibold tabular-nums">{price}</p>
       <a href="#tickets" className={buttonVariants({ size: "lg" })}>

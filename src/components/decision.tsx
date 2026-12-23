@@ -19,7 +19,8 @@ export function DecisionBar({
     <section
       aria-label={label}
       className={cn(
-        "sticky bottom-0 z-10 -mx-4 mt-10 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0 @3xl:pt-4",
+        // Zoomed in, or on a phone held sideways, it would fill the window.
+        "bottom-bar sticky bottom-0 z-10 -mx-4 [@media(height<30rem)]:static mt-10 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0 @3xl:pt-4",
         // On a phone the box for words is one line until there are some, so that
         // the page above it can be read.
         "@max-3xl:[&_textarea]:field-sizing-content @max-3xl:[&_textarea]:max-h-40 @max-3xl:[&_textarea]:min-h-11",

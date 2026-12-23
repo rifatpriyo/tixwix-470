@@ -800,7 +800,7 @@ export function SeatBooking({
               </div>
             </aside>
           ) : (
-            <div className="sticky bottom-0 z-20 -mx-4 space-y-3 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:-mx-8 sm:px-8">
+            <div className="bottom-bar sticky bottom-0 z-20 -mx-4 space-y-3 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:-mx-8 sm:px-8">
               {notes}
               <Sheet open={sheet} onOpenChange={setSheet}>
                 <div className="flex items-center justify-between gap-3">
