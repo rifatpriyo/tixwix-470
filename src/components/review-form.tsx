@@ -6,6 +6,7 @@ import { Decided, DecisionBar } from "@/components/decision";
 import { Field } from "@/components/field";
 import type { QueueItem } from "@/components/review-queue";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { mutate, type ApiResult } from "@/lib/client-api";
 
 type Decision = "approved" | "rejected";
@@ -91,7 +92,7 @@ export function ReviewForm({
                 key={value}
                 className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium"
               >
-                <input
+                <Checkbox
                   type="radio"
                   name="decision"
                   value={value}
@@ -100,7 +101,6 @@ export function ReviewForm({
                     setDecision(value);
                     setResult({});
                   }}
-                  className="size-5 accent-primary"
                 />
                 {label}
               </label>
