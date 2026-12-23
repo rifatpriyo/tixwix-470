@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { accounts, fillWorld, password } from "../../scripts/demo-world.mjs";
 import { faults } from "../support/axe";
-import { apiAs } from "./api";
 import { onlyTheStandIn, standIn } from "./support";
 
 // The real pages, signed in, with the bookings, drafts and queues of
@@ -58,42 +57,23 @@ test("a customer's pages have no accessibility faults", async ({ page }) => {
 });
 test("the pages about a ticket from somebody else have no accessibility faults", async ({
   page,
-  request,
 }) => {
-  const { bookings } = world;
-  const [customer, guest] = await Promise.all(
-    [accounts.customer, accounts.guest].map((email) =>
-      apiAs(request, { role: "customer", id: "", email, password }),
-    ),
-  );
-  const { tickets } = (
-    await customer.send(`reservations/${bookings.film.id}/tickets`)
-  ).body;
-  const offers: string[] = [];
-  for (const { id } of tickets) {
-    const { body } = await customer.send(`tickets/${id}/transfer`, {
-      email: guest.email,
-    });
-    offers.push(`/transfers/${body.transfer.id}`);
-  }
-  const [accepted, waiting] = offers;
-  await guest.send(accepted.slice(1), { action: "accept" });
-  await world.work();
+  const { accepted, waiting } = world.offers;
   await as(page, "guest");
   await scan(page, {
-    "an offer to answer": waiting,
-    "an accepted offer": accepted,
+    "an offer to answer": `/transfers/${waiting.id}`,
+    "an accepted offer": `/transfers/${accepted.id}`,
     "an offer for somebody else":
       "/transfers/11111111-1111-4111-8111-111111111111",
-    "a ticket from somebody else": `/tickets/${tickets[0].id}`,
-    "a ticket that is not theirs": `/tickets/${tickets[1].id}`,
+    "a ticket from somebody else": `/tickets/${accepted.ticket_id}`,
+    "a ticket that is not theirs": `/tickets/${waiting.ticket_id}`,
     "account with an offer": "/dashboard",
     "my tickets with an offer": "/dashboard/tickets",
     "notifications about tickets": "/dashboard/notifications",
   });
   await page.context().clearCookies();
   await as(page, "customer");
-  await scan(page, { "an offer I made": waiting });
+  await scan(page, { "an offer I made": `/transfers/${waiting.id}` });
 });
 test("a host's pages have no accessibility faults", async ({ page }) => {
   const { events } = world;

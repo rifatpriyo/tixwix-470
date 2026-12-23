@@ -78,7 +78,10 @@ start(
 await answers(`${standIn}/stand-in/calls`);
 await answers(`${site}/login`);
 console.log("Adding people, events and bookings…");
-const { events, bookings, people, work } = await fillWorld(standIn, site);
+const { events, bookings, offers, people, work } = await fillWorld(
+  standIn,
+  site,
+);
 // What `npm run worker:post-purchase` does for a real project.
 setInterval(() => work().catch(console.error), 5000);
 
@@ -86,7 +89,16 @@ setInterval(() => work().catch(console.error), 5000);
 console.log("Getting the pages ready…");
 const theatre = events["the-last-ferry"];
 for (const [who, paths] of [
-  ["guest", ["/", "/events", `/events/${theatre.slug}`]],
+  [
+    "guest",
+    [
+      "/",
+      "/events",
+      `/events/${theatre.slug}`,
+      `/transfers/${offers.waiting.id}`,
+      `/tickets/${offers.accepted.ticket_id}`,
+    ],
+  ],
   [
     "customer",
     [
@@ -129,6 +141,7 @@ Design lab:      ${site}/lab
 
 Password for every account: ${password}
 ${line("customer", "has tickets, a refund, a moved show and a place on a waitlist")}
+${line("guest", "was given one ticket by the customer, and is offered another")}
 ${line("host", "runs concerts, films and a play; one draft was sent back")}
 ${line("sports", "runs the sports events")}
 ${line("admin", "has events and an application to review")}
@@ -136,5 +149,7 @@ ${line("applicant", "waits for approval as a host")}
 
 A hall of 400 seats: ${site}/events/${theatre.slug}
 Promo code there:    FERRY10
+A ticket that waits for the guest's answer:
+  ${site}/transfers/${offers.waiting.id}
 
 Everything is invented and lives in this computer's memory. Ctrl+C ends it.`);
