@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BookingTicketsView } from "@/components/screens/booking-tickets-view";
+import { GivenTicketsView } from "@/components/screens/given-tickets-view";
 import type { TicketCard } from "@/components/ticket-cards";
 import type { EventLook } from "@/lib/events";
 import type { BookingCare } from "@/lib/post-purchase";
@@ -48,7 +49,8 @@ export function LabTicketPage({
   event,
   send,
 }: {
-  id: string;
+  /** Null for tickets that this person did not buy. */
+  id: string | null;
   first: TicketCard[];
   care: BookingCare | null;
   event: EventLook;
@@ -80,7 +82,9 @@ export function LabTicketPage({
       field.form!.requestSubmit();
     });
   }, [send]);
-  return (
+  return id === null ? (
+    <GivenTicketsView cards={cards} event={event} />
+  ) : (
     <BookingTicketsView id={id} cards={cards} care={care} event={event} demo />
   );
 }

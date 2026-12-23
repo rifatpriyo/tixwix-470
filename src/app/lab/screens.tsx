@@ -26,13 +26,17 @@ import {
   labHistory,
   labLayout,
   labPlans,
+  labGiven,
   labHost,
+  labId,
   labHostGroups,
   labManySessions,
   labAddress,
   labMyBookings,
   labPassedOn,
   labNotices,
+  labOffer,
+  labOffers,
   labOperations,
   labPayments,
   labPromos,
@@ -46,6 +50,7 @@ import {
   labWaitlist,
   labWhitePoster,
   type LabCheckout as CheckoutState,
+  type LabOffer,
   type LabTickets,
 } from "./fixtures";
 import NotFound from "@/app/not-found";
@@ -78,6 +83,11 @@ import { DashboardView } from "@/components/screens/dashboard-view";
 import { ExploreView } from "@/components/screens/explore-view";
 import { HomeView } from "@/components/screens/home-view";
 import { MyTicketsView } from "@/components/screens/my-tickets-view";
+import {
+  OfferMissing,
+  OfferSignedOut,
+} from "@/components/screens/offer-closed-view";
+import { OfferView } from "@/components/screens/offer-view";
 import { WaitlistView } from "@/components/screens/waitlist-view";
 import { BasicSeating } from "@/components/seating-basic";
 import { SeatingEditor } from "@/components/seating-editor";
@@ -322,9 +332,9 @@ async function Tickets({
   );
   return (
     <LabTicketPage
-      id={cards[0].ticket.booking_id ?? ""}
+      id={cards[0].ticket.booking_id}
       first={cards}
-      care={kind === "given" ? null : labCare(kind)}
+      care={kind.startsWith("given") ? null : labCare(kind)}
       event={labEvents()[kind === "sent-long" ? 1 : 0]}
       send={send}
     />
@@ -494,6 +504,77 @@ export const screens: Record<string, Screen> = {
       },
     ]),
   ),
+  ...Object.fromEntries(
+    (Object.entries(labOffers) as [LabOffer, string][]).flatMap(
+      ([kind, title]): [string, Screen][] =>
+        (["recipient", "sender"] as const).map((role) => {
+          const sent = role === "sender";
+          return [
+            `offer-${sent ? "sent-" : ""}${kind}`,
+            {
+              title: `Offer you ${sent ? "made" : "got"}, ${title}`,
+              render: () => (
+                <OfferView
+                  transfer={labOffer(kind, role)}
+                  event={labEvents()[kind === "long" ? 1 : 0]}
+                />
+              ),
+            },
+          ];
+        }),
+    ),
+  ),
+  "offer-signed-out": {
+    title: "Offer, signed out",
+    render: () => (
+      <OfferSignedOut back={`/transfers/${labOffer("pending", "sender").id}`} />
+    ),
+  },
+  "offer-missing": {
+    title: "Offer, for another account or none",
+    render: () => <OfferMissing email="nadia@example.com" />,
+  },
+  "my-tickets-given": {
+    title: "My tickets, with offers and tickets from others",
+    render: () => {
+      const now = Date.now();
+      return work(
+        "/dashboard/tickets",
+        <MyTicketsView
+          offers={[
+            labOffer("pending", "recipient"),
+            { ...labOffer("long", "recipient"), id: labId(14, 2) },
+          ]}
+          {...splitBookings(labGiven(), now)}
+          look={labEvents()[0]}
+          now={now}
+          page={1}
+          pages={1}
+        />,
+        ["customer"],
+      );
+    },
+  },
+  "account-offered": {
+    title: "Account, just registered, with a ticket waiting",
+    render: () =>
+      work(
+        "/dashboard",
+        <DashboardView
+          viewer={person("customer")}
+          profile={profile}
+          home={{
+            next: null,
+            offers: [],
+            ticketOffers: [labOffer("pending", "recipient")],
+            unread: labNotices().slice(0, 1),
+          }}
+          now={Date.now()}
+          denied={false}
+        />,
+        ["customer"],
+      ),
+  },
   "my-tickets-passed-on": {
     title: "My tickets, a booking passed on completely",
     render: () => {

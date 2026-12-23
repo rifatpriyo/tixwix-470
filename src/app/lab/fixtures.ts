@@ -1,5 +1,5 @@
 import type { Ticket } from "@/lib/checkout";
-import type { MyBooking } from "@/lib/my-tickets";
+import { givenTickets, type MyBooking, type MyEntry } from "@/lib/my-tickets";
 import type { Transfer } from "@/lib/transfers";
 import type { HostApplication, Review } from "@/lib/domain";
 import { dateRange, sessionToShow } from "@/lib/catalogue";
@@ -726,6 +726,7 @@ export const labTicketPages = {
   sent: "one waiting for an answer, one passed on",
   "sent-long": "sent to long addresses, Bangla",
   given: "given by somebody else",
+  "given-one": "one, given by somebody else",
   started: "after the session started",
   older: "before the migration for sending them",
 };
@@ -759,6 +760,44 @@ export const labTransfer = (
     admission_number: 1,
   };
 };
+/** Every way an offer can stand, for the person it was made to. Each one with
+    "sent-" in front is for the person who made it. */
+export const labOffers = {
+  pending: "waiting for an answer",
+  accepted: "accepted",
+  gone: "accepted, and passed on or back since",
+  declined: "declined",
+  canceled: "taken back",
+  expired: "ran out",
+  closed: "the ticket can no longer change hands",
+  long: "waiting, Bangla and long names",
+};
+export type LabOffer = keyof typeof labOffers;
+export function labOffer(kind: LabOffer, role: Transfer["role"]): Transfer {
+  const long = kind === "long";
+  const state = long ? "pending" : kind === "gone" ? "accepted" : kind;
+  const mine = role === "recipient";
+  const event = labEvents()[1];
+  // The one who has the ticket now is the recipient once it was accepted, and
+  // the other of the two if it went on since.
+  const has = mine
+    ? kind === "accepted"
+    : state !== "accepted" || kind === "gone";
+  return {
+    ...labTransfer(1, long ? labAddress : "arif@example.com", state),
+    role,
+    from_name: long ? "নুসরাত জাহান চৌধুরী" : "Nusrat Jahan",
+    ticket_id: has ? labId(7, 1) : null,
+    ...(long && {
+      event_id: event.id,
+      event_title: event.title,
+      venue_name: event.venue!.name,
+      label: "Standing floor",
+      category_name: "Standing floor beside the stage",
+      is_numbered: false,
+    }),
+  };
+}
 /** What a ticket says about sending it. */
 function labSending(kind: LabTickets, index: number, status: Ticket["status"]) {
   const long = kind === "sent-long";
@@ -780,7 +819,7 @@ function labSending(kind: LabTickets, index: number, status: Ticket["status"]) {
     offer: sent && index === 2 ? { id, to_email, expires_at } : null,
     passed_to:
       status === "passed_on" ? (long ? labAddress : "rupa@example.com") : null,
-    received_from: kind === "given" ? "Nusrat Jahan" : null,
+    received_from: kind.startsWith("given") ? "Nusrat Jahan" : null,
   };
 }
 export function labTickets(kind: LabTickets): Ticket[] {
@@ -794,6 +833,7 @@ export function labTickets(kind: LabTickets): Ticket[] {
     sent: ["valid", "passed_on", "valid"] as const,
     "sent-long": ["valid", "passed_on", "valid"] as const,
     given: ["valid", "valid", "valid"] as const,
+    "given-one": ["valid"] as const,
     started: ["valid", "valid", "valid"] as const,
     older: ["valid", "valid", "valid"] as const,
   }[kind].slice();
@@ -808,24 +848,26 @@ export function labTickets(kind: LabTickets): Ticket[] {
         "C0D1E2F30415263748596A7B8C9DAEBF",
       ],
     ] as const
-  ).map(([label, category_name, is_numbered, code], index) => ({
-    id: labId(7, index + 1),
-    booking_id: kind === "given" ? null : labId(6, 0),
-    session_id: event.sessions[0].id,
-    event_title: event.title,
-    venue_name: event.venue!.name,
-    starts_at: event.sessions[kind === "rescheduled" ? 1 : 0].starts_at!,
-    // Somebody is inside already on the first of these.
-    checked_in_at: kind === "started" && !index ? at(0, 9) : null,
-    transfer:
-      kind === "older" ? undefined : labSending(kind, index, status[index]),
-    category_name,
-    label,
-    is_numbered,
-    admission_number: 1,
-    code: status[index] === "valid" ? code : "",
-    status: status[index],
-  }));
+  )
+    .slice(0, status.length)
+    .map(([label, category_name, is_numbered, code], index) => ({
+      id: labId(7, index + 1),
+      booking_id: kind.startsWith("given") ? null : labId(6, 0),
+      session_id: event.sessions[0].id,
+      event_title: event.title,
+      venue_name: event.venue!.name,
+      starts_at: event.sessions[kind === "rescheduled" ? 1 : 0].starts_at!,
+      // Somebody is inside already on the first of these.
+      checked_in_at: kind === "started" && !index ? at(0, 9) : null,
+      transfer:
+        kind === "older" ? undefined : labSending(kind, index, status[index]),
+      category_name,
+      label,
+      is_numbered,
+      admission_number: 1,
+      code: status[index] === "valid" ? code : "",
+      status: status[index],
+    }));
 }
 export function labCare(kind: LabTickets): BookingCare {
   const [first, second] = labEvents()[0].sessions;
@@ -959,6 +1001,22 @@ export const labPassedOn = () =>
             })),
           },
     );
+/** What this person was given, among what they bought. It comes first. */
+export const labGiven = (): MyEntry[] => [
+  ...givenTickets(
+    labTickets("given").map((ticket) => ({ ...ticket, starts_at: at(1, 19) })),
+  ),
+  ...labMyBookings().slice(1, 3),
+  ...givenTickets(
+    labTickets("given-one").map((ticket) => ({
+      ...ticket,
+      id: labId(7, 9),
+      session_id: labId(3, 9),
+      event_title: labEvents()[7].title,
+      starts_at: at(-6, 19),
+    })),
+  ),
+];
 export const labWaitlist = (): WaitlistEntry[] =>
   (
     ["offered", "queued", "accepted", "expired", "declined", "closed"] as const
@@ -979,6 +1037,19 @@ export const labWaitlist = (): WaitlistEntry[] =>
     };
   });
 export const labNotices = (): Notice[] => [
+  {
+    id: labId(11, 3),
+    kind: "transfer",
+    title: "Someone wants to give you a ticket",
+    message: "Open the offer to see who it is from and when it runs out.",
+    booking_id: null,
+    waitlist_id: null,
+    ticket_id: null,
+    transfer_id: labId(14, 1),
+    delivered_at: at(0, 10),
+    read_at: null,
+    event_title: labEvents()[0].title,
+  },
   {
     id: labId(11, 0),
     kind: "waitlist",
@@ -1010,6 +1081,19 @@ export const labNotices = (): Notice[] => [
     waitlist_id: null,
     delivered_at: at(-1, 15),
     read_at: at(-1, 16),
+  },
+  {
+    id: labId(11, 4),
+    kind: "transfer",
+    title: "The ticket is yours",
+    message: "Its code is new. Open it to show it at the door.",
+    booking_id: null,
+    waitlist_id: null,
+    ticket_id: labId(7, 1),
+    transfer_id: labId(14, 1),
+    delivered_at: at(-1, 14),
+    read_at: at(-1, 16),
+    event_title: labEvents()[0].title,
   },
 ];
 

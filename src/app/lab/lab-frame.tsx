@@ -29,17 +29,21 @@ const places: Record<string, string> = {
 const lead = (path: string) =>
   places[path]
     ? `/lab/${places[path]}`
-    : path.match(/^\/host\/events\/1ab[^/]+$/)
-      ? "/lab/editor"
-      : path.match(/^\/host\/events\/1ab[^/]+\/operations$/)
-        ? "/lab/operations"
-        : path.match(/^\/manage\/events\/1ab[^/]+\/promos$/)
-          ? "/lab/promos"
-          : path.match(/^\/admin\/events\/1ab[^/]+$/)
-            ? "/lab/admin-event"
-            : path.match(/^\/admin\/host-applications\/1ab[^/]+$/)
-              ? "/lab/admin-application"
-              : null;
+    : path.match(/^\/transfers\/1ab[^/]+$/)
+      ? "/lab/offer-pending"
+      : path.match(/^\/tickets\/1ab[^/]+$/)
+        ? "/lab/tickets-given"
+        : path.match(/^\/host\/events\/1ab[^/]+$/)
+          ? "/lab/editor"
+          : path.match(/^\/host\/events\/1ab[^/]+\/operations$/)
+            ? "/lab/operations"
+            : path.match(/^\/manage\/events\/1ab[^/]+\/promos$/)
+              ? "/lab/promos"
+              : path.match(/^\/admin\/events\/1ab[^/]+$/)
+                ? "/lab/admin-event"
+                : path.match(/^\/admin\/host-applications\/1ab[^/]+$/)
+                  ? "/lab/admin-application"
+                  : null;
 
 const json = (data: unknown, status = 200) =>
   Promise.resolve(Response.json(data, { status }));

@@ -1,10 +1,10 @@
 import { submissionSchema } from "@/lib/event-schemas";
 import { eventInput, type EventInput } from "@/lib/events";
 import type { CheckInResult } from "@/lib/checkout";
-import { labDraft, labEvents, labTransfer } from "./fixtures";
+import { labDraft, labEvents, labOffer, labTransfer } from "./fixtures";
 import { offerSchema } from "@/lib/transfer-schemas";
 import type { LayoutInput, SeatingLayout } from "@/lib/seating";
-import type { Transfer } from "@/lib/transfers";
+import { answered, type Transfer } from "@/lib/transfers";
 
 const json = (data: unknown, status = 200) =>
   Promise.resolve(Response.json(data, { status }));
@@ -48,7 +48,7 @@ function door(code: string) {
 
 /** Offers of a ticket. An address that starts with "refused" is not taken, and
     one that starts with "slow" gets no answer. `?late=accepted`, or another state,
-    is how an offer had already ended when somebody takes it back. */
+    is how an offer had already ended when somebody takes it back or answers. */
 function transfers(path: string, sent: { email?: string; action?: string }) {
   const [, id] = path.match(/^\/api\/(?:tickets|transfers)\/([^/]+)/)!;
   // The offer of ticket 3 has the number 3 too.
@@ -66,11 +66,16 @@ function transfers(path: string, sent: { email?: string; action?: string }) {
     return json({ transfer }, status);
   };
   if (path.startsWith("/api/transfers/")) {
-    const late = new URLSearchParams(window.location.search).get("late");
-    return answer(
-      labTransfer(number, "", (late as Transfer["state"]) ?? "canceled"),
-      200,
-    );
+    const late = new URLSearchParams(window.location.search).get("late") as
+      Transfer["state"] | null;
+    if (sent.action === "accept" || sent.action === "decline")
+      return json({
+        transfer: labOffer(
+          late ?? answered[sent.action as "accept"],
+          "recipient",
+        ),
+      });
+    return answer(labTransfer(number, "", late ?? "canceled"), 200);
   }
   const checked = offerSchema.safeParse(sent);
   if (!checked.success)
