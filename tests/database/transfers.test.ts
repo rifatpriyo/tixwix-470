@@ -1163,6 +1163,28 @@ describe("tickets that change hands, on embedded PostgreSQL", () => {
     ).toHaveLength(2);
   });
 
+  it("names an event in the inbox as it was sold, not as the host is renaming it", async () => {
+    const { nusrat, arif } = w.id;
+    const event = await w.show();
+    const booking = await w.buy(nusrat, event, 2);
+    const [passed, offered] = booking.tickets;
+    await w.give(nusrat, passed, arif);
+    await w.offer(nusrat, offered, address("arif"));
+    // Not approved yet, so nobody but the host and the reviewer may read it.
+    await w.db.query("update public.events set title=$2 where id=$1", [
+      event.id,
+      "A name nobody approved",
+    ]);
+    await w.change(event, null);
+    // The inbox here lists the notices with the name from when it was sold.
+    const kinds = async (user: string) =>
+      new Set((await w.inbox(user, event)).map(({ kind }) => kind));
+    expect(await kinds(nusrat)).toEqual(
+      new Set(["purchase", "transfer", "cancellation"]),
+    );
+    expect(await kinds(arif)).toEqual(new Set(["transfer", "cancellation"]));
+  });
+
   it("reminds and informs a holder once, however many tickets they have (R7, R9)", async () => {
     const { nusrat, arif, bela } = w.id;
     const event = await w.show();

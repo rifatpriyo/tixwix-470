@@ -242,7 +242,8 @@ $$;
 -- not have stopped this line earlier: SQL functions fail later, when called.
 drop function private.ticket_usable(public.bookings, public.event_sessions, text);
 
--- As before, with the event's name and what the notice points at.
+-- As before, with the event's name and what the notice points at. The name is the
+-- one the ticket was sold under: the event's own may be a change nobody approved yet.
 create or replace function private.notification_inbox(p_page integer) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -250,7 +251,11 @@ begin
   return coalesce((
     select jsonb_agg(to_jsonb(recent) order by recent.delivered_at desc, recent.id)
     from (select j.id, j.kind, j.title, j.message, j.booking_id, j.waitlist_id, j.ticket_id, j.transfer_id,
-        e.title as event_title, i.delivered_at, i.read_at
+        coalesce((select b.confirmed_event_title from public.bookings b where b.id = coalesce(j.booking_id, (
+          select it.booking_id from public.tickets t join public.booking_items it on it.id = t.item_id
+          where t.id = coalesce(j.ticket_id,
+            (select x.ticket_id from private.ticket_transfers x where x.id = j.transfer_id))
+        ))), e.title) as event_title, i.delivered_at, i.read_at
       from private.notification_inbox i join private.notification_jobs j on j.id = i.job_id
       join public.events e on e.id = j.event_id
       where i.recipient = auth.uid() order by i.delivered_at desc, j.id
