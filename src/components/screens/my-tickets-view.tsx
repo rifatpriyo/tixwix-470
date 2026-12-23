@@ -14,22 +14,31 @@ import {
   isGiven,
   needsAnswer,
   ownTickets,
+  passedOn,
   stillOn,
   type MyEntry,
 } from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
 
-/** "3 tickets: D4, D5 and D6", as far as it is known. */
+/** "3 tickets: D4, D5 and D6. 1 passed on.", as far as it is known. */
 function Admissions({ booking }: { booking: MyEntry }) {
   const usable = ownTickets(booking);
   if (!usable?.length) return null;
   const names = [...new Set(usable.map(({ label }) => label))];
+  const passed = booking.tickets!.filter(
+    ({ status }) => status === "passed_on",
+  ).length;
   return (
     <p className="mt-1 text-sm break-words">
       <span className="font-medium">
         {usable.length === 1 ? "1 ticket" : `${usable.length} tickets`}:
       </span>{" "}
       <span lang={textLang(names.join())}>{listed(names)}</span>
+      {passed > 0 && (
+        <>
+          . <span className="whitespace-nowrap">{passed} passed on.</span>
+        </>
+      )}
     </p>
   );
 }
@@ -167,6 +176,10 @@ function BookingRow({
         {calledOff(booking) ? (
           <Badge variant="destructive" className="mt-2">
             Canceled
+          </Badge>
+        ) : passedOn(booking) ? (
+          <Badge variant="secondary" className="mt-2">
+            Passed on
           </Badge>
         ) : (
           <Admissions booking={booking} />

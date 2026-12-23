@@ -35,7 +35,18 @@ export function BookingTicketsView({
     care?.schedule?.decision === "pending" ||
     (care?.mode === "organizer_cancel" &&
       care.options.some(({ eligible }) => eligible));
-  const options = care && <BookingCare id={id} care={care} demo={demo} />;
+  const options = care && (
+    <BookingCare
+      id={id}
+      care={care}
+      demo={demo}
+      offers={Object.fromEntries(
+        cards.flatMap(({ ticket: { id, transfer } }) =>
+          transfer?.offer ? [[id, transfer.offer.to_email]] : [],
+        ),
+      )}
+    />
+  );
   return (
     <div className="page" data-category={event?.category}>
       <Link href="/dashboard/tickets" className="text-link">

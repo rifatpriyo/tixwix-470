@@ -11,6 +11,7 @@ import {
 import * as DialogPrimitive from "radix-ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
+import { SendTicket } from "@/components/send-ticket";
 import { StubCard } from "@/components/ui/stub-card";
 import { useScreenAwake } from "@/components/use-screen-awake";
 import { admissionLabel, ticketCode, type Ticket } from "@/lib/checkout";
@@ -30,6 +31,7 @@ const closed: Partial<Record<Ticket["status"], [stamp: string, why: string]>> =
       "On hold",
       "The date changed. Accept the new one to get a code, or ask for your money back.",
     ],
+    passed_on: ["Passed on", "Your code for it no longer works."],
   };
 
 /** One stub for each admission. Its code opens over the whole screen, bright,
@@ -61,69 +63,91 @@ export function TicketCards({
         {cards.map(({ ticket, qr }, index) => {
           const label = admissionLabel(ticket);
           const [stamp, why] = closed[ticket.status] ?? [];
+          const gone = ticket.transfer?.passed_to;
           return (
-            <li key={ticket.id} className="min-w-0">
+            // It takes the focus when the button that had it is gone.
+            <li
+              key={ticket.id}
+              tabIndex={-1}
+              aria-label={label}
+              className="min-w-0 rounded-xl outline-none"
+            >
               <StubCard
                 data-category={category}
                 className="flex h-full flex-col [&>.stub-tail]:flex-1"
                 tail={
-                  qr ? (
-                    <div className="flex flex-col items-center gap-3">
-                      <button
-                        type="button"
-                        ref={(button) => {
-                          codes.current[index] = button;
-                        }}
-                        onClick={() => {
-                          setAt(index);
-                          setOpen(true);
-                        }}
-                        className="group flex w-full max-w-56 flex-col items-center gap-2 rounded-lg text-sm font-semibold"
-                      >
-                        <Image
-                          src={qr}
-                          unoptimized
-                          alt={`Admission QR for ${label}`}
-                          width={384}
-                          height={384}
-                          className="qr rounded-lg border border-input"
-                        />
-                        <span className="flex min-h-11 items-center gap-2 underline-offset-4 group-hover:underline">
-                          <EnterFullScreenIcon aria-hidden />
-                          Show at the door
-                        </span>
-                      </button>
-                      <p className="text-center font-mono text-xs break-all text-muted-foreground">
-                        {ticketCode(ticket.code)}
-                      </p>
-                      <a
-                        href={`/api/tickets/${ticket.id}/download`}
-                        download
-                        aria-label={`Download ticket ${index + 1}`}
-                        className={buttonVariants({
-                          variant: "outline",
-                          className: "w-full",
-                        })}
-                      >
-                        <DownloadIcon aria-hidden />
-                        Download ticket
-                      </a>
-                    </div>
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-4 py-6 text-center">
-                      <p
-                        className={cn(
-                          "-rotate-3 rounded-md border-2 border-current px-4 py-1.5 font-display text-2xl font-bold",
-                          ticket.status === "canceled"
-                            ? "text-destructive"
-                            : "text-muted-foreground",
-                        )}
-                      >
-                        {stamp ?? "Not available"}
-                      </p>
-                      <p className="subtle max-w-56">{why}</p>
-                    </div>
-                  )
+                  <div className="flex h-full flex-col items-center gap-3">
+                    {qr ? (
+                      <>
+                        <button
+                          type="button"
+                          ref={(button) => {
+                            codes.current[index] = button;
+                          }}
+                          onClick={() => {
+                            setAt(index);
+                            setOpen(true);
+                          }}
+                          className="group flex w-full max-w-56 flex-col items-center gap-2 rounded-lg text-sm font-semibold"
+                        >
+                          <Image
+                            src={qr}
+                            unoptimized
+                            alt={`Admission QR for ${label}`}
+                            width={384}
+                            height={384}
+                            className="qr rounded-lg border border-input"
+                          />
+                          <span className="flex min-h-11 items-center gap-2 underline-offset-4 group-hover:underline">
+                            <EnterFullScreenIcon aria-hidden />
+                            Show at the door
+                          </span>
+                        </button>
+                        <p className="text-center font-mono text-xs break-all text-muted-foreground">
+                          {ticketCode(ticket.code)}
+                        </p>
+                        <a
+                          href={`/api/tickets/${ticket.id}/download`}
+                          download
+                          aria-label={`Download ticket ${index + 1}`}
+                          className={buttonVariants({
+                            variant: "outline",
+                            className: "w-full",
+                          })}
+                        >
+                          <DownloadIcon aria-hidden />
+                          Download ticket
+                        </a>
+                      </>
+                    ) : (
+                      <div className="flex w-full flex-1 flex-col items-center justify-center gap-4 py-6 text-center">
+                        <p
+                          className={cn(
+                            "-rotate-3 rounded-md border-2 border-current px-4 py-1.5 font-display text-2xl font-bold",
+                            ticket.status === "canceled"
+                              ? "text-destructive"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {stamp ?? "Not available"}
+                        </p>
+                        <p className="subtle w-full max-w-56 break-words">
+                          {why}
+                          {ticket.status === "passed_on" && gone && (
+                            <>
+                              {" "}
+                              It went to{" "}
+                              <span className="font-medium text-foreground">
+                                {gone}
+                              </span>
+                              .
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    )}
+                    <SendTicket ticket={ticket} place={index + 1} />
+                  </div>
                 }
               >
                 <p

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Notice } from "@/components/ui/notice";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
+import { listed } from "@/lib/best-seats";
 import { bdt, dhakaDate, textLang } from "@/lib/events";
 import {
   policyTerms,
@@ -51,10 +52,13 @@ export function BookingCare({
   id,
   care,
   demo,
+  offers = {},
 }: {
   id: string;
   care: Care;
   demo: boolean;
+  /** Who the tickets are waiting for that are on offer, by the ticket's id. */
+  offers?: Record<string, string>;
 }) {
   const { run, busy, error } = usePostPurchaseAction(
     `/api/reservations/${id}/care`,
@@ -77,6 +81,7 @@ export function BookingCare({
   const kept = sum("paid_minor") - amount;
   const count = pickedOptions.length;
   const tickets = count === 1 ? "1 ticket" : `${count} tickets`;
+  const waiting = pickedOptions.flatMap((option) => offers[option.id] ?? []);
 
   // Buttons go away when they have done their work. Then the reading goes on
   // from what came in their place, not from the top of the page.
@@ -305,6 +310,13 @@ export function BookingCare({
                   </div>
                 </dl>
                 <p>{consequences[care.mode]}</p>
+                {waiting.length > 0 && (
+                  <p className="break-words">
+                    {waiting.length === 1 ? "Your offer" : "Your offers"} to{" "}
+                    {listed([...new Set(waiting)])}{" "}
+                    {waiting.length === 1 ? "ends" : "end"} too.
+                  </p>
+                )}
               </div>
             )}
             <p className="font-medium">
