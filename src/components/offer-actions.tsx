@@ -1,5 +1,25 @@
 import { ShareButton } from "@/components/share-button";
 import { Button } from "@/components/ui/button";
+import { dhakaDate } from "@/lib/events";
+
+/** What the sender has to know and do while a ticket waits for an answer. */
+export function WaitingNote({ expires_at }: { expires_at: string }) {
+  return (
+    <>
+      <p>
+        They can accept it until{" "}
+        <span className="tabular-nums">
+          {dhakaDate(expires_at)} (Asia/Dhaka)
+        </span>
+        . Your code works until they do.
+      </p>
+      <p className="font-medium">
+        TixWix does not send emails yet, so send them the link yourself. Only an
+        account with this address can open it.
+      </p>
+    </>
+  );
+}
 
 /** What can be done while a ticket waits for an answer. */
 export function OfferActions({

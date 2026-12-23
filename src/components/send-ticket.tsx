@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PaperPlaneIcon } from "@radix-ui/react-icons";
 import { Field } from "@/components/field";
-import { OfferActions } from "@/components/offer-actions";
+import { OfferActions, WaitingNote } from "@/components/offer-actions";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
 import { Button } from "@/components/ui/button";
 import {
@@ -194,11 +194,6 @@ export function SendTicket({
       setOpen(false);
     });
   };
-  const until = shown && (
-    <span className="tabular-nums">
-      {dhakaDate(shown.expires_at)} (Asia/Dhaka)
-    </span>
-  );
   return (
     <div ref={root} className="flex w-full min-w-0 flex-col gap-3 text-center">
       {canSend(ticket) && (
@@ -229,7 +224,11 @@ export function SendTicket({
               Waiting for {offer.to_email}
             </p>
             <p className="mt-1 text-muted-foreground">
-              Until {until}. Your code works until they accept.
+              Until{" "}
+              <span className="tabular-nums">
+                {dhakaDate(offer.expires_at)} (Asia/Dhaka)
+              </span>
+              . Your code works until they accept.
             </p>
           </div>
           <OfferActions
@@ -275,14 +274,7 @@ export function SendTicket({
           {shown ? (
             <>
               <div className="space-y-2 text-sm">
-                <p>
-                  They can accept it until {until}. Your code works until they
-                  do.
-                </p>
-                <p className="font-medium">
-                  TixWix does not send emails yet, so send them the link
-                  yourself. Only an account with this address can open it.
-                </p>
+                <WaitingNote expires_at={shown.expires_at} />
               </div>
               <OfferActions
                 offer={shown}

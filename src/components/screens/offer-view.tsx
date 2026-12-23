@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EventPoster } from "@/components/event-poster";
-import { OfferActions } from "@/components/offer-actions";
+import { OfferActions, WaitingNote } from "@/components/offer-actions";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -307,14 +307,7 @@ export function OfferView({
             )}
             {state === "pending" && role === "sender" && (
               <>
-                <p>
-                  They can accept it until {until}. Your code works until they
-                  do.
-                </p>
-                <p className="font-medium">
-                  TixWix does not send emails yet, so send them the link
-                  yourself. Only an account with this address can open it.
-                </p>
+                <WaitingNote expires_at={offer.expires_at} />
                 <OfferActions
                   offer={offer}
                   event_title={offer.event_title}
