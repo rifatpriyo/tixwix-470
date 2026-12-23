@@ -72,7 +72,15 @@ export function BookingCare({
   const title = useRef<HTMLHeadingElement>(null);
   const question = useRef<HTMLHeadingElement>(null);
   const review = useRef<HTMLButtonElement>(null);
-  const { schedule } = care;
+  const gone = care.options.filter(({ id }) => passed.includes(id));
+  // Somebody with no ticket left is not asked about a new date any more. What
+  // they once answered may be about a date that has changed again.
+  const schedule =
+    care.schedule?.action === "reschedule" &&
+    gone.length > 0 &&
+    gone.length === care.options.length
+      ? null
+      : care.schedule;
   const pendingChoice = schedule?.decision === "pending";
   const pickedOptions = care.options.filter(
     (option) =>
@@ -84,7 +92,6 @@ export function BookingCare({
   const kept = sum("paid_minor") - amount;
   const count = pickedOptions.length;
   const tickets = count === 1 ? "1 ticket" : `${count} tickets`;
-  const gone = care.options.filter(({ id }) => passed.includes(id));
   const labels = (options: Care["options"]) =>
     listed(options.map(({ label }) => label));
   const waiting = pickedOptions.flatMap((option) => offers[option.id] ?? []);

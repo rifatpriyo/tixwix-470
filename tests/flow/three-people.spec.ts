@@ -71,19 +71,28 @@ async function codeOn(page: Page, name: string) {
   return code!;
 }
 
-/** The host's page for the first session of the event, up to the question. */
+/** The host's page for one session of the event, up to the question. */
 async function review(
   page: Page,
   event: string,
   reason: string,
   newStart?: string,
+  /** How the session is listed. The first one, if left out. */
+  session?: RegExp,
 ) {
   await page.goto(`/host/events/${event}/operations`);
   if (newStart)
     await page
       .getByRole("combobox", { name: "Action", exact: true })
       .selectOption("reschedule");
-  await page.getByLabel("Scope (Asia/Dhaka)").selectOption({ index: 1 });
+  const scope = page.getByLabel("Scope (Asia/Dhaka)");
+  await scope.selectOption(
+    session
+      ? await scope
+          .locator("option", { hasText: session })
+          .getAttribute("value")
+      : { index: 1 },
+  );
   if (newStart) await page.getByLabel("New start (Asia/Dhaka)").fill(newStart);
   await page.getByLabel("Reason shown to affected customers").fill(reason);
   await button(page, "Review change").click();
@@ -288,6 +297,37 @@ test("a moved session asks the buyer about their own ticket and nobody else", as
   await expect(
     buyer.getByText("Your tickets are on hold until you choose what to do."),
   ).toBeVisible();
+});
+
+test("an old answer about a date is gone with the last ticket", async ({
+  browser,
+  request,
+}) => {
+  const { event, api, page, give } = await threePeople(browser, request);
+  const { buyer, host } = page;
+  const bought = await buy(api.buyer, event.slug, { seats: ["C5"] });
+  const move = async (start: string, session?: RegExp) => {
+    await review(
+      host,
+      event.event_id,
+      "The hall is being repaired.",
+      start,
+      session,
+    );
+    await button(host, "Confirm reschedule").click();
+    await expect(host.getByText(/^Rescheduled\./)).toBeFocused();
+  };
+  await move("2099-12-23T19:30");
+  await buyer.goto(`/checkout/${bought.booking}/tickets`);
+  await button(buyer, "Accept revised session").click();
+  await expect(buyer.getByText("You accepted the new date")).toBeVisible();
+  await give(bought.tickets[0]);
+  await move("2099-12-26T18:00", /23 Dec 2099, 19:30/);
+  await buyer.reload();
+  await expect(card(buyer, "Main C5")).toContainText("Passed on");
+  await expect(buyer.getByRole("main")).toContainText("26 Dec 2099, 18:00");
+  await expect(buyer.getByRole("main")).not.toContainText("23 Dec 2099");
+  await expect(buyer.getByText("You accepted the new date")).toHaveCount(0);
 });
 
 test("says that it is too late when the ticket was used or refunded meanwhile", async ({
