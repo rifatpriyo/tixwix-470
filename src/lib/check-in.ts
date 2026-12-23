@@ -1,8 +1,9 @@
 import type { AdmissionEvent, CheckInResult } from "@/lib/checkout";
 import { dhakaDay, dhakaTime } from "@/lib/events";
 
-/** `unchecked`: no usable answer came back, so nobody knows about the ticket. */
-export type Outcome = CheckInResult["status"] | "unchecked";
+/** `passed_on`: the code from before somebody gave the ticket to another person.
+    `unchecked`: no usable answer came back, so nobody knows about the ticket. */
+export type Outcome = CheckInResult["status"] | "passed_on" | "unchecked";
 export type Tone = "pass" | "hold" | "stop" | "none";
 
 /** What the door shows for each answer. `stay` is how long it covers the camera
@@ -36,12 +37,31 @@ export const outcomes: Record<
     short: "Not valid",
     stay: 5000,
   },
+  passed_on: {
+    tone: "stop",
+    title: "This ticket was passed on.",
+    short: "Passed on",
+    stay: 5000,
+  },
   unchecked: {
     tone: "none",
     title: "This ticket was not checked.",
     short: "Not checked",
   },
 };
+
+/** The rest of what the door says about a code that was refused. */
+export const refusedDetail = {
+  invalid:
+    "It may be for another event, paid back, or waiting for its owner to accept a new date.",
+  passed_on: "Its new holder has a new code. This one stopped working.",
+};
+
+/** An older database gives no reason, and then the ticket is just not valid. */
+export const outcomeOf = (result: CheckInResult): Outcome =>
+  result.status === "invalid" && result.reason === "transferred"
+    ? "passed_on"
+    : result.status;
 
 /** Where to send somebody: the seat, and its ticket category in small. */
 export function placeOf(result: CheckInResult) {

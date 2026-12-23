@@ -3,7 +3,11 @@ import { z } from "zod";
 /** Where to go after signing in. lib/return-path.ts decides whether to, so a bad
     value here never stops anyone from signing in. */
 const next = z.string().optional().catch(undefined);
-const email = z.string().trim().max(254).email("Enter a valid email address.");
+export const email = z
+  .string()
+  .trim()
+  .max(254)
+  .email("Enter a valid email address.");
 export const registerSchema = z
   .object({
     display_name: z

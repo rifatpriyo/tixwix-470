@@ -55,6 +55,26 @@ test("a customer's pages have no accessibility faults", async ({ page }) => {
     "a moved session": `/checkout/${bookings.moved.id}/tickets`,
   });
 });
+test("the pages about a ticket from somebody else have no accessibility faults", async ({
+  page,
+}) => {
+  const { accepted, waiting } = world.offers;
+  await as(page, "guest");
+  await scan(page, {
+    "an offer to answer": `/transfers/${waiting.id}`,
+    "an accepted offer": `/transfers/${accepted.id}`,
+    "an offer for somebody else":
+      "/transfers/11111111-1111-4111-8111-111111111111",
+    "a ticket from somebody else": `/tickets/${accepted.ticket_id}`,
+    "a ticket that is not theirs": `/tickets/${waiting.ticket_id}`,
+    "account with an offer": "/dashboard",
+    "my tickets with an offer": "/dashboard/tickets",
+    "notifications about tickets": "/dashboard/notifications",
+  });
+  await page.context().clearCookies();
+  await as(page, "customer");
+  await scan(page, { "an offer I made": `/transfers/${waiting.id}` });
+});
 test("a host's pages have no accessibility faults", async ({ page }) => {
   const { events } = world;
   await as(page, "host");

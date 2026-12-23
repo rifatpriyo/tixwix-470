@@ -58,6 +58,18 @@ export function NotificationCard({ notice }: { notice: Notice }) {
         {notice.message}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden">
+        {(notice.ticket_id || notice.transfer_id) && (
+          <Link
+            className={link}
+            href={
+              notice.ticket_id
+                ? `/tickets/${notice.ticket_id}`
+                : `/transfers/${notice.transfer_id}`
+            }
+          >
+            {notice.ticket_id ? "Open ticket" : "Open offer"}
+          </Link>
+        )}
         {notice.booking_id && (
           <Link
             className={link}

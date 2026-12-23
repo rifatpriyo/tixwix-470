@@ -3,7 +3,9 @@ import {
   eventGroups,
   eventNow,
   letIn,
+  outcomeOf,
   outcomes,
+  refusedDetail,
   sessionNow,
 } from "@/lib/check-in";
 
@@ -99,6 +101,23 @@ it("says when a ticket was used", () => {
   );
   // A phone whose clock runs behind the server's.
   expect(letIn("2026-12-25T12:20:30Z", now)).toBe("18:20, just now");
+});
+
+it("tells a code that was passed on from one that is not valid", () => {
+  const passed = outcomeOf({ status: "invalid", reason: "transferred" });
+  expect(outcomes[passed]).toMatchObject({
+    tone: "stop",
+    title: "This ticket was passed on.",
+    short: "Passed on",
+  });
+  expect(refusedDetail.passed_on).toBe(
+    "Its new holder has a new code. This one stopped working.",
+  );
+  // An older database gives no reason. Then the words are those from before.
+  expect(outcomes[outcomeOf({ status: "invalid" })].title).toBe(
+    "This ticket is invalid or canceled.",
+  );
+  expect(outcomeOf({ status: "wrong_session" })).toBe("wrong_session");
 });
 
 it("waits for a person only when nobody knows about the ticket", () => {

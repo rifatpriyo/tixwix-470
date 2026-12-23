@@ -8,6 +8,7 @@ import type {
   WaitlistEntry,
 } from "./post-purchase";
 import type { Inventory, Reservation } from "./reservations";
+import type { ReceivedTickets, Transfer, TransferAction } from "./transfers";
 import type { LayoutInput, SeatingLayout } from "./seating";
 import type { EventDetail, EventRecord, EventReview } from "./events";
 import type {
@@ -260,6 +261,17 @@ export type Database = {
         Args: { p_event: string; p_session: string; p_code: string };
         Returns: CheckInResult;
       };
+      /** These four come with 20261224090000_ticket_transfers.sql. */
+      offer_ticket: {
+        Args: { p_ticket: string; p_email: string };
+        Returns: Transfer;
+      };
+      ticket_transfer: { Args: { p_id: string }; Returns: Transfer };
+      respond_to_transfer: {
+        Args: { p_id: string; p_action: TransferAction };
+        Returns: Transfer;
+      };
+      received_tickets: { Args: { p_page: number }; Returns: ReceivedTickets };
       reconciliation_queue: {
         Args: { p_page: number };
         Returns: ReconciliationEntry[];

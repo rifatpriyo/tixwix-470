@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Status } from "@/components/application-info";
 import { PageHeader } from "@/components/page-header";
 import { NextBooking } from "@/components/screens/my-tickets-view";
+import { TicketOffers } from "@/components/ticket-offers";
 import { buttonVariants } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import type { AccountHome } from "@/lib/account-home";
@@ -45,7 +46,7 @@ export function DashboardView({
   viewer,
   profile,
   latest,
-  home: { next, offers, unread },
+  home: { next, offers, ticketOffers, unread },
   now,
   denied,
 }: {
@@ -68,6 +69,7 @@ export function DashboardView({
           listed under Your details.
         </Notice>
       )}
+      <TicketOffers offers={ticketOffers} />
       {!!offers?.length && (
         <section aria-labelledby="offers" className="mb-8">
           <h2 id="offers" className="mb-3 text-2xl">

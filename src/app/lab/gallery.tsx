@@ -34,7 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
 import { Select } from "@/components/ui/select";
-import type { Outcome } from "@/lib/check-in";
+import { refusedDetail, type Outcome } from "@/lib/check-in";
 import {
   Sheet,
   SheetContent,
@@ -96,10 +96,8 @@ export function DoorResultStates() {
     ["accepted", "12 let in on this device"],
     ["already_checked_in", "Let in: 18:52, 9 minutes ago."],
     ["wrong_session", "You are checking Fri 25 Dec, 19:00."],
-    [
-      "invalid",
-      "It may be for another event, paid back, or waiting for its owner to accept a new date.",
-    ],
+    ["invalid", refusedDetail.invalid],
+    ["passed_on", refusedDetail.passed_on],
     [
       "unchecked",
       "No answer came back. Check the connection, then try again before you let anyone in.",

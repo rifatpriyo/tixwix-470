@@ -1,12 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import jsqr from "jsqr";
-import sharp from "sharp";
 import {
   another,
   button,
   fits,
   onlyTheStandIn,
   person,
+  scan,
   seat,
   seed,
   signIn,
@@ -15,13 +14,6 @@ import {
 const pay = (page: Page) =>
   page.getByRole("checkbox", { name: /I accept the refund policy/ });
 
-async function scan(target: Locator) {
-  const { data, info } = await sharp(await target.screenshot())
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return jsqr(new Uint8ClampedArray(data), info.width, info.height)?.data;
-}
 /** Presses Tab until the control has the focus, as a person would. */
 async function reach(page: Page, target: Locator) {
   await expect(target).toBeEnabled();

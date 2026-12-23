@@ -49,6 +49,37 @@ describe("schedule change", () => {
     expect(move).toContain("new code");
     expect(move).not.toContain("cannot be opened again");
   });
+  it("says how many tickets go along without a question", () => {
+    const passed = (unused: number, passed_on: number) => ({
+      ...session("a", 60, unused),
+      passed_on,
+    });
+    const move = (...sessions: ReturnType<typeof passed>[]) =>
+      scheduleEffects("reschedule", sessions).join(" ");
+    const some = move(passed(5, 1), passed(4, 2));
+    expect(some).toContain("6 unused tickets are put on hold");
+    expect(some).toContain(
+      "3 unused tickets that the buyer passed on go along to the new time without a question",
+    );
+    // Nobody is left who has to answer.
+    const all = move(passed(1, 1));
+    expect(all).toContain(
+      "1 unused ticket that the buyer passed on goes along",
+    );
+    expect(all).not.toMatch(/on hold|accepts|Nobody/);
+    // None were passed on, or the database does not know: the words of before.
+    const before = scheduleEffects("reschedule", [session("a", 60, 5)]);
+    expect(scheduleEffects("reschedule", [passed(5, 0)])).toEqual(before);
+    expect(before.join(" ")).not.toContain("passed on");
+    expect(before.slice(0, 2)).toEqual([
+      "5 unused tickets are put on hold until the owner accepts the new time or asks for all their money back.",
+      "Everyone who accepts gets a new code. Tickets they downloaded before stop working.",
+    ]);
+    // Only the buyer is paid back.
+    expect(scheduleEffects("cancel", [passed(5, 1)]).join(" ")).toContain(
+      "The people who bought them can ask for all their money back.",
+    );
+  });
   it("promises no refunds when nobody has a ticket", () => {
     expect(scheduleEffects("cancel", [session("a", 60)]).join(" ")).not.toMatch(
       /money back/,

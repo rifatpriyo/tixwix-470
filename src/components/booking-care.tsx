@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Notice } from "@/components/ui/notice";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
+import { listed } from "@/lib/best-seats";
 import { bdt, dhakaDate, textLang } from "@/lib/events";
 import {
   policyTerms,
@@ -51,10 +52,16 @@ export function BookingCare({
   id,
   care,
   demo,
+  offers = {},
+  passed = [],
 }: {
   id: string;
   care: Care;
   demo: boolean;
+  /** Who the tickets are waiting for that are on offer, by the ticket's id. */
+  offers?: Record<string, string>;
+  /** The ids of the tickets that somebody else has now. */
+  passed?: string[];
 }) {
   const { run, busy, error } = usePostPurchaseAction(
     `/api/reservations/${id}/care`,
@@ -65,7 +72,15 @@ export function BookingCare({
   const title = useRef<HTMLHeadingElement>(null);
   const question = useRef<HTMLHeadingElement>(null);
   const review = useRef<HTMLButtonElement>(null);
-  const { schedule } = care;
+  const gone = care.options.filter(({ id }) => passed.includes(id));
+  // Somebody with no ticket left is not asked about a new date any more. What
+  // they once answered may be about a date that has changed again.
+  const schedule =
+    care.schedule?.action === "reschedule" &&
+    gone.length > 0 &&
+    gone.length === care.options.length
+      ? null
+      : care.schedule;
   const pendingChoice = schedule?.decision === "pending";
   const pickedOptions = care.options.filter(
     (option) =>
@@ -77,6 +92,9 @@ export function BookingCare({
   const kept = sum("paid_minor") - amount;
   const count = pickedOptions.length;
   const tickets = count === 1 ? "1 ticket" : `${count} tickets`;
+  const labels = (options: Care["options"]) =>
+    listed(options.map(({ label }) => label));
+  const waiting = pickedOptions.flatMap((option) => offers[option.id] ?? []);
 
   // Buttons go away when they have done their work. Then the reading goes on
   // from what came in their place, not from the top of the page.
@@ -161,6 +179,14 @@ export function BookingCare({
           {schedule.decision && (
             <p className="pt-1 font-semibold">{decisions[schedule.decision]}</p>
           )}
+          {pendingChoice && count > 0 && gone.length > 0 && (
+            <p>
+              Your answer is about {labels(pickedOptions)} only. You passed on{" "}
+              {labels(gone)}, and{" "}
+              {gone.length === 1 ? "that ticket has" : "those tickets have"}{" "}
+              moved to the new date already.
+            </p>
+          )}
           {schedule.decision === "accepted" && (
             <p>
               Your tickets have new codes since the change. Copies you
@@ -201,7 +227,17 @@ export function BookingCare({
             </p>
           )}
         {care.mode !== "voluntary" && (
-          <p>Unused admissions qualify for the full amount paid.</p>
+          <p>
+            Unused admissions qualify for the full amount paid.
+            {care.mode === "organizer_cancel" &&
+              gone.some(({ eligible }) => eligible) && (
+                <>
+                  {" "}
+                  That includes {labels(gone.filter((o) => o.eligible))}, which
+                  you passed on. You paid, so the money goes back to you.
+                </>
+              )}
+          </p>
         )}
         {care.mode === "voluntary" &&
           care.legacy_needed &&
@@ -305,6 +341,13 @@ export function BookingCare({
                   </div>
                 </dl>
                 <p>{consequences[care.mode]}</p>
+                {waiting.length > 0 && (
+                  <p className="break-words">
+                    {waiting.length === 1 ? "Your offer" : "Your offers"} to{" "}
+                    {listed([...new Set(waiting)])}{" "}
+                    {waiting.length === 1 ? "ends" : "end"} too.
+                  </p>
+                )}
               </div>
             )}
             <p className="font-medium">

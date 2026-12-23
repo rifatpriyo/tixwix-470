@@ -2,28 +2,34 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { mutate } from "@/lib/client-api";
+import { mutate, type ApiResult } from "@/lib/client-api";
 
-export function usePostPurchaseAction(path: string) {
+export function usePostPurchaseAction<Answer = object>(path: string) {
   const router = useRouter();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, refresh] = useTransition();
   const [error, setError] = useState("");
-  async function run(input: unknown, onSuccess?: () => void) {
+  const [fields, setFields] = useState<ApiResult["fields"]>();
+  async function run(
+    input: unknown,
+    onSuccess?: (answer: Partial<Answer>) => void,
+  ) {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
     setError("");
+    setFields(undefined);
     try {
-      const response = await mutate(path, input);
+      const response = await mutate<Answer>(path, input);
       if (response.error) {
+        setFields(response.fields);
         setError(
           Object.values(response.fields ?? {}).flat()[0] ?? response.error,
         );
         return;
       }
-      onSuccess?.();
+      onSuccess?.(response);
       if (response.redirect) router.push(response.redirect);
     } catch {
       setError(
@@ -35,5 +41,13 @@ export function usePostPurchaseAction(path: string) {
       refresh(() => router.refresh());
     }
   }
-  return { run, busy: busy || refreshing, error };
+  return {
+    run,
+    /** Until the page shows what came of it. */
+    busy: busy || refreshing,
+    /** Only until the answer is there. */
+    sending: busy,
+    error,
+    fields,
+  };
 }

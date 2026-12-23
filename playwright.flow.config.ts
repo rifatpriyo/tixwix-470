@@ -11,6 +11,8 @@ const site = "http://127.0.0.1:3100";
 const standIn = "http://127.0.0.1:54390";
 export default defineConfig({
   testDir: "./tests/flow",
+  // It needs another database: see playwright.flow-older.config.ts.
+  testIgnore: "older-database.spec.ts",
   fullyParallel: true,
   workers: 4,
   timeout: 90000,

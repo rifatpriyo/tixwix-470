@@ -2,13 +2,16 @@
 // real migrations in an embedded PostgreSQL, behind the few Auth and REST calls
 // the site makes. It is a stand-in for browser tests, not a copy of Supabase:
 // nothing here proves that hosted Auth, Storage or PostgREST behave the same.
-//   node tests/support/stand-in.mjs <port>
+//   node tests/support/stand-in.mjs <port> [migration]
+// With the name of a migration, the database is as it was before that one: it and
+// every later one are left out.
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import http from "node:http";
 import { PGlite } from "@electric-sql/pglite";
 
 const port = Number(process.argv[2]);
+const before = process.argv[3];
 const read = (path) =>
   readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 /** Made up, and only good for this process. */
@@ -24,10 +27,18 @@ await db.exec(`
   alter default privileges in schema public
     grant all on tables to anon, authenticated, service_role;
 `);
-for (const file of readdirSync(
+const migrations = readdirSync(
   new URL("../../supabase/migrations", import.meta.url),
-).sort())
-  if (file.endsWith(".sql")) await db.exec(read(`supabase/migrations/${file}`));
+)
+  .filter((file) => file.endsWith(".sql"))
+  .sort();
+if (before && !migrations.includes(before))
+  throw new Error(`There is no migration ${before}.`);
+for (const file of migrations.slice(
+  0,
+  before ? migrations.indexOf(before) : undefined,
+))
+  await db.exec(read(`supabase/migrations/${file}`));
 
 const users = new Map();
 const sessions = new Map();
@@ -60,8 +71,8 @@ async function register(email, password, metadata) {
     created_at: new Date().toISOString(),
   };
   await db.query(
-    "insert into auth.users(id, raw_user_meta_data, email_confirmed_at) values ($1, $2, now())",
-    [user.id, user.user_metadata],
+    "insert into auth.users(id, email, raw_user_meta_data, email_confirmed_at) values ($1, $2, $3, now())",
+    [user.id, user.email, user.user_metadata],
   );
   users.set(user.email, { user, password });
   return user;

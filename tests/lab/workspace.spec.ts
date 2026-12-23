@@ -247,6 +247,16 @@ test("shows both times before a session is moved", async ({ page }) => {
   await expect(
     page.getByRole("list", { name: "Affected sessions" }),
   ).toContainText("Fri 5 Mar 2027, 20:30 to 23:30");
+  // Said before the host confirms: who is asked, and who is not.
+  await page
+    .getByLabel("Reason shown to affected customers")
+    .fill("The hall is closed that week.");
+  await page.getByRole("button", { name: "Review change" }).click();
+  const effects = page.getByRole("region", { name: "Move these customers?" });
+  await expect(effects).toContainText("33 unused tickets are put on hold");
+  await expect(effects).toContainText(
+    "5 unused tickets that the buyer passed on go along to the new time without a question, with a new code.",
+  );
 });
 
 test("checks a promo next to its fields and shows what it is worth", async ({

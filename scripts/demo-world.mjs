@@ -539,6 +539,25 @@ export async function fillWorld(standIn, site) {
     ["five-a-side-final", ["A1", "A2", "B6"]],
   ])
     await pay(guest, await hold(guest, events[key], { seats }));
+  // Two tickets on their way to somebody else: one has arrived, and one waits.
+  const offer = async (from, to, booking, label) => {
+    const { tickets } = await from.api(`reservations/${booking.id}/tickets`);
+    const ticket = tickets.find((one) => one.label === label);
+    const { transfer } = await from.api(`tickets/${ticket.id}/transfer`, {
+      email: accounts[to],
+    });
+    return { id: transfer.id, ticket_id: ticket.id };
+  };
+  /** @type {Record<string, { id: string; ticket_id: string }>} */
+  const offers = {};
+  offers.accepted = await offer(
+    customer,
+    "guest",
+    bookings.theatre,
+    "Balcony A10",
+  );
+  await guest.api(`transfers/${offers.accepted.id}`, { action: "accept" });
+  offers.waiting = await offer(customer, "guest", bookings.film, "Main E7");
   // Nothing left in the small room, so the customer waits for a place.
   bookings.full = await pay(
     guest,
@@ -589,5 +608,5 @@ export async function fillWorld(standIn, site) {
   bookings.hold = await hold(customer, events["monsoon-static"], {
     seats: ["D5", "D6"],
   });
-  return { events, bookings, people, work };
+  return { events, bookings, offers, people, work };
 }

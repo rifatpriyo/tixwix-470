@@ -169,6 +169,88 @@ test("offers the full amount when the organizer canceled", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("says which tickets the answer to a new date is about", async ({
+  page,
+}) => {
+  await open(page, "/lab/tickets-rescheduled-sent");
+  await expect(
+    page.getByText(
+      "Your answer is about Main D5 and Standing floor · Admission 1 only. You passed on Main D6, and that ticket has moved to the new date already.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("You passed this ticket on.")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Main D6/ })).toBeDisabled();
+  await expect(
+    page.getByRole("checkbox", { name: /Main D6/ }),
+  ).not.toBeChecked();
+  await page.getByRole("button", { name: "Decline and review refund" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Decline the new date and refund 2 tickets?",
+    }),
+  ).toBeFocused();
+  await expect(page.getByText(/2 selected · BDT 1,650 refund/)).toBeVisible();
+  await fits(page);
+  // With every ticket still here, there is nothing to tell apart.
+  await open(page, "/lab/tickets-rescheduled");
+  await expect(page.getByText(/^Your answer is about/)).toHaveCount(0);
+});
+
+test("offers the money for a ticket that was passed on, once it is canceled", async ({
+  page,
+}) => {
+  await open(page, "/lab/tickets-canceled-sent");
+  await expect(
+    page.getByText(
+      "That includes Main D6, which you passed on. You paid, so the money goes back to you.",
+    ),
+  ).toBeVisible();
+  for (const box of await page.getByRole("checkbox").all()) await box.check();
+  await page.getByRole("button", { name: "Review cancellation" }).click();
+  await expect(
+    page.getByText("Organizer cancellation · 3 selected · BDT 2,750 refund"),
+  ).toBeVisible();
+  await fits(page);
+  await open(page, "/lab/tickets-canceled");
+  await expect(page.getByText(/which you passed on/)).toHaveCount(0);
+});
+
+test("says why a ticket that came back is on hold", async ({ page }) => {
+  await open(page, "/lab/tickets-came-back");
+  const card = page.getByRole("listitem", { name: "Main D6", exact: true });
+  await expect(card).toContainText("On hold");
+  await expect(card).toContainText(
+    "You said no to the new date, and that counts for this ticket too.",
+  );
+  await expect(card).not.toContainText("Accept the new one");
+  await expect(card.getByRole("img")).toHaveCount(0);
+  await card.getByRole("link", { name: "Get your money back" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Changes and refunds" }),
+  ).toBeInViewport();
+  await page.getByRole("checkbox", { name: /Main D6/ }).check();
+  await page.getByRole("button", { name: "Review cancellation" }).click();
+  await expect(page.getByText(/1 selected · BDT 1,100 refund/)).toBeVisible();
+  await fits(page);
+});
+
+test("tells somebody who was given tickets that the session is off", async ({
+  page,
+}) => {
+  await open(page, "/lab/tickets-given-canceled");
+  const notice = page.locator("[data-slot=notice]");
+  await expect(
+    notice.getByRole("heading", { name: "Session canceled" }),
+  ).toBeVisible();
+  await expect(notice).toContainText(
+    "your tickets do not let anyone in. The person who bought them gets the money back.",
+  );
+  await expect(page.getByRole("img", { name: /QR/ })).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText(/BDT|price/i);
+  await fits(page);
+});
+
 test("lists the next event first and keeps the past apart", async ({
   page,
 }) => {

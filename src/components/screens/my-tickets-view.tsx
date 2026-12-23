@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { TicketOffers } from "@/components/ticket-offers";
 import { Pages } from "@/components/pages";
 import { EventPoster } from "@/components/event-poster";
 import { Badge } from "@/components/ui/badge";
@@ -11,38 +12,70 @@ import { dhakaDay, dhakaTime, textLang, type EventLook } from "@/lib/events";
 import {
   calledOff,
   daysAway,
+  isGiven,
   needsAnswer,
-  type MyBooking,
+  ownTickets,
+  passedOn,
+  stillOn,
+  type MyEntry,
 } from "@/lib/my-tickets";
+import type { Transfer } from "@/lib/transfers";
 import { cn } from "@/lib/utils";
 
-/** "3 tickets: D4, D5 and D6", as far as it is known. */
-function Admissions({ booking }: { booking: MyBooking }) {
-  const usable = booking.tickets?.filter((t) => t.status !== "canceled");
+/** "3 tickets: D4, D5 and D6. 1 passed on.", as far as it is known. */
+function Admissions({ booking }: { booking: MyEntry }) {
+  const usable = ownTickets(booking);
   if (!usable?.length) return null;
   const names = [...new Set(usable.map(({ label }) => label))];
+  const passed = booking.tickets!.filter(
+    ({ status }) => status === "passed_on",
+  ).length;
   return (
     <p className="mt-1 text-sm break-words">
       <span className="font-medium">
         {usable.length === 1 ? "1 ticket" : `${usable.length} tickets`}:
       </span>{" "}
       <span lang={textLang(names.join())}>{listed(names)}</span>
+      {passed > 0 && (
+        <>
+          . <span className="whitespace-nowrap">{passed} passed on.</span>
+        </>
+      )}
     </p>
   );
 }
 
-/** The tickets are on hold until the visitor accepts the new date or not. */
-function DateChanged({ booking }: { booking: MyBooking }) {
+/** Who gave the tickets, on what this person did not buy. */
+function From({ booking }: { booking: MyEntry }) {
+  if (!isGiven(booking)) return null;
+  const names = listed(booking.from);
+  return (
+    <p className="mt-1 text-sm break-words">
+      {names ? (
+        <>
+          From <span lang={textLang(names)}>{names}</span>
+        </>
+      ) : (
+        "Given to you"
+      )}
+    </p>
+  );
+}
+
+/** The tickets are on hold until the visitor accepts the new date or asks for
+    the money. Somebody who said no may still get a ticket back, and then only
+    the money is left, so the words are true for both. */
+function DateChanged({ booking }: { booking: MyEntry }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-4 rounded-lg bg-warning-soft px-3.5 py-1 text-sm text-warning-soft-foreground">
       <p className="py-1 font-medium">
-        The date changed. Your tickets are on hold until you answer.
+        The date changed. Your tickets are on hold until you choose what to do.
       </p>
       <Link
         href={`/checkout/${booking.id}/tickets#booking-options`}
         className="inline-flex min-h-9 items-center rounded-sm font-semibold underline underline-offset-4"
       >
-        Answer now
+        Choose now
         <span className="sr-only"> for {booking.event_title}</span>
       </Link>
     </div>
@@ -53,11 +86,18 @@ function TicketsLink({
   booking,
   className,
 }: {
-  booking: MyBooking;
+  booking: MyEntry;
   className: string;
 }) {
   return (
-    <Link href={`/checkout/${booking.id}/tickets`} className={className}>
+    <Link
+      href={
+        isGiven(booking)
+          ? `/tickets/${booking.id}`
+          : `/checkout/${booking.id}/tickets`
+      }
+      className={className}
+    >
       View tickets
       <span className="sr-only"> for {booking.event_title}</span>
     </Link>
@@ -70,7 +110,7 @@ export function NextBooking({
   now,
   compact = false,
 }: {
-  booking: MyBooking;
+  booking: MyEntry;
   event: EventLook | null;
   now: number;
   /** For the account page, where it shares the width. */
@@ -124,6 +164,7 @@ export function NextBooking({
           </p>
           <div className="mt-3">
             <Admissions booking={booking} />
+            <From booking={booking} />
           </div>
           {needsAnswer(booking) && <DateChanged booking={booking} />}
         </div>
@@ -136,7 +177,7 @@ function BookingRow({
   booking,
   past = false,
 }: {
-  booking: MyBooking;
+  booking: MyEntry;
   past?: boolean;
 }) {
   return (
@@ -163,9 +204,14 @@ function BookingRow({
           <Badge variant="destructive" className="mt-2">
             Canceled
           </Badge>
+        ) : passedOn(booking) ? (
+          <Badge variant="secondary" className="mt-2">
+            Passed on
+          </Badge>
         ) : (
           <Admissions booking={booking} />
         )}
+        <From booking={booking} />
         {needsAnswer(booking) && <DateChanged booking={booking} />}
       </div>
       <TicketsLink
@@ -177,6 +223,7 @@ function BookingRow({
 }
 
 export function MyTicketsView({
+  offers,
   upcoming,
   past,
   look,
@@ -184,25 +231,28 @@ export function MyTicketsView({
   page,
   pages,
 }: {
+  /** Tickets that other people want to give this person. */
+  offers?: Transfer[];
   /** Soonest first. */
-  upcoming: MyBooking[];
+  upcoming: MyEntry[];
   /** One page of the ones that are over, latest first. */
-  past: MyBooking[];
+  past: MyEntry[];
   /** The event of the first upcoming booking that is still on. */
   look: EventLook | null;
   now: number;
   page: number;
   pages: number;
 }) {
-  const next = upcoming.find((booking) => !calledOff(booking));
+  const next = upcoming.find(stillOn);
   const later = upcoming.filter((booking) => booking !== next);
   return (
     <>
       <PageHeader title="My tickets" />
+      <TicketOffers offers={offers} />
       {!upcoming.length && !past.length && page === 1 ? (
         <EmptyState
           title="No tickets yet"
-          description="Tickets you buy are kept here, with the code for the door."
+          description="Tickets you buy or are given are kept here, with the code for the door."
         >
           <Link href="/events" className={buttonVariants()}>
             Explore events

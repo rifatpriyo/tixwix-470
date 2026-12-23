@@ -1,8 +1,10 @@
 import { submissionSchema } from "@/lib/event-schemas";
 import { eventInput, type EventInput } from "@/lib/events";
 import type { CheckInResult } from "@/lib/checkout";
-import { labDraft, labEvents } from "./fixtures";
+import { labDraft, labEvents, labOffer, labTransfer } from "./fixtures";
+import { offerSchema } from "@/lib/transfer-schemas";
 import type { LayoutInput, SeatingLayout } from "@/lib/seating";
+import { answered, type Transfer } from "@/lib/transfers";
 
 const json = (data: unknown, status = 200) =>
   Promise.resolve(Response.json(data, { status }));
@@ -20,8 +22,9 @@ export function resetWork() {
 }
 
 /** The lab's door goes by the first letter of a code:
-    A lets one person in, S is for another session, X is not valid, N gets no
-    answer and then turns out to have been let in, E is an error. */
+    A lets one person in, S is for another session, X is not valid, T was passed
+    on to somebody else, N gets no answer and then turns out to have been let in,
+    E is an error. */
 function door(code: string) {
   const known = code.trim().toUpperCase();
   const answer = (result: CheckInResult) => json({ result });
@@ -36,12 +39,67 @@ function door(code: string) {
   if (known.startsWith("S")) return answer({ status: "wrong_session" });
   if (known.startsWith("E"))
     return json({ error: "Session unavailable." }, 404);
+  if (known.startsWith("T"))
+    return answer({ status: "invalid", reason: "transferred" });
   if (!/^[AN]/.test(known)) return answer({ status: "invalid" });
   const now = new Date().toISOString();
   inside.set(known, now);
   return known.startsWith("N")
     ? Promise.reject(new TypeError("Failed to fetch"))
     : answer({ status: "accepted", checked_in_at: now, ...seat });
+}
+
+/** Offers of a ticket. An address that starts with "refused" is not taken, and
+    one that starts with "slow" gets no answer. `?late=accepted`, or another state,
+    is how an offer had already ended when somebody takes it back or answers. */
+function transfers(path: string, sent: { email?: string; action?: string }) {
+  const [, id] = path.match(/^\/api\/(?:tickets|transfers)\/([^/]+)/)!;
+  // The offer of ticket 3 has the number 3 too.
+  const number = Number(id.slice(-12));
+  const answer = (transfer: ReturnType<typeof labTransfer>, status: number) => {
+    // The page gets this from the database, a moment after the answer. In the
+    // lab, LabTicketPage listens to it.
+    setTimeout(
+      () =>
+        window.dispatchEvent(
+          new CustomEvent("lab:transfer", { detail: transfer }),
+        ),
+      100,
+    );
+    return json({ transfer }, status);
+  };
+  if (path.startsWith("/api/transfers/")) {
+    const late = new URLSearchParams(window.location.search).get("late") as
+      Transfer["state"] | null;
+    if (sent.action === "accept" || sent.action === "decline")
+      return json({
+        transfer: labOffer(
+          late ?? answered[sent.action as "accept"],
+          "recipient",
+        ),
+      });
+    return answer(labTransfer(number, "", late ?? "canceled"), 200);
+  }
+  const checked = offerSchema.safeParse(sent);
+  if (!checked.success)
+    return json(
+      {
+        error: "Check the highlighted fields.",
+        fields: checked.error.flatten().fieldErrors,
+      },
+      422,
+    );
+  const { email } = checked.data;
+  if (email.startsWith("slow")) return new Promise<Response>(() => {});
+  if (email.startsWith("refused"))
+    return json(
+      {
+        error:
+          "You have offered this ticket five times in a day. Try again tomorrow.",
+      },
+      409,
+    );
+  return answer(labTransfer(number, email.toLowerCase()), 201);
 }
 
 /** What the database makes of a hall: new prices get an id. */
@@ -69,8 +127,8 @@ function seating(id: string, { version, layout }: LayoutInput): SeatingLayout {
   };
 }
 
-/** Answers the working pages: the editor, operations, promos, reviews and the
-    door. The fixtures behind the page do not change. `?answer=409` or
+/** Answers the working pages: the editor, operations, promos, reviews, tickets
+    to send and the door. The fixtures behind the page do not change. `?answer=409` or
     `?answer=offline` sets how every change ends. */
 export function work(
   path: string,
@@ -80,7 +138,7 @@ export function work(
   const asked = new URLSearchParams(page.search).get("answer");
   const sent = () => JSON.parse(String(init?.body));
   const area = path.match(
-    /^\/api\/(host\/events|manage\/events|admin|admission|notifications)(\/|$)/,
+    /^\/api\/(host\/events|manage\/events|admin|admission|notifications|tickets|transfers)(\/|$)/,
   );
   if (!area) return null;
   if (asked === "offline") return Promise.reject(new TypeError("No network"));
@@ -90,6 +148,8 @@ export function work(
       409,
     );
   if (path === "/api/admission/check-in") return door(sent().code);
+  if (/^\/api\/(tickets|transfers)\//.test(path))
+    return transfers(path, sent());
   // Creating leads to the event's own page, which the lab does not have.
   if (path === "/api/host/events") return null;
   const event = path.match(/^\/api\/host\/events\/([^/]+)(\/\w+)?$/);

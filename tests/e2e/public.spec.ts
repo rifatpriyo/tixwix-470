@@ -62,6 +62,53 @@ test("visitors are redirected from all protected pages", async ({ page }) => {
     await expect(page).toHaveURL(/\/login$/);
   }
 });
+test("a ticket offer says the same for every link, and leads back to it", async ({
+  page,
+  request,
+}) => {
+  const texts = [];
+  for (const id of [
+    "11111111-1111-4111-8111-111111111111",
+    "22222222-2222-4222-8222-222222222222",
+    "no-id-at-all",
+  ]) {
+    const response = await page.goto(`/transfers/${id}`);
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    await expect(page.locator("meta[name=robots]")).toHaveAttribute(
+      "content",
+      "noindex",
+    );
+    const main = page.getByRole("main");
+    texts.push(`${await page.title()} ${await main.innerText()}`);
+    const back = `?next=${encodeURIComponent(`/transfers/${id}`)}`;
+    await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      `/login${back}`,
+    );
+    await expect(
+      main.getByRole("link", { name: "Create account" }),
+    ).toHaveAttribute("href", `/register${back}`);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  expect(new Set(texts).size).toBe(1);
+  expect(texts[0]).toContain("A ticket may be waiting for you");
+  // The page of a ticket remembers the way back too, and shows nothing.
+  const ticket = "/tickets/11111111-1111-4111-8111-111111111111";
+  await page.goto(ticket);
+  await expect(page).toHaveURL(
+    new RegExp(`/login\\?next=${encodeURIComponent(ticket)}$`),
+  );
+  for (const path of [
+    "/api/transfers",
+    "/api/transfers/11111111-1111-4111-8111-111111111111",
+  ])
+    expect((await request.get(path)).status()).toBe(401);
+});
 test("protected JSON APIs reject anonymous users and do not cache private responses", async ({
   request,
 }) => {

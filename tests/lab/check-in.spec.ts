@@ -105,6 +105,39 @@ test("scans one ticket after another without a tap in between", async ({
   await fits(page);
 });
 
+test("says that a ticket was passed on, and not that it is not valid", async ({
+  page,
+}) => {
+  await open(page, "/lab/check-in");
+  const list = page.getByRole("complementary", { name: "This device" });
+  const check = async (code: string) => {
+    await page.getByLabel("Ticket code").fill(code);
+    await page.getByRole("button", { name: "Check in", exact: true }).click();
+    await expect(answer(page)).toHaveAttribute("data-tone", "stop");
+  };
+  await check("T-old");
+  await expect(
+    answer(page).getByRole("heading", { name: "This ticket was passed on." }),
+  ).toBeVisible();
+  await expect(answer(page)).toContainText(
+    "Its new holder has a new code. This one stopped working.",
+  );
+  await fits(page);
+  await page.keyboard.press("Enter");
+  // Without a reason the words are the ones from before.
+  await check("X-old");
+  await expect(answer(page)).toContainText(
+    "This ticket is invalid or canceled.",
+  );
+  await expect(answer(page)).not.toContainText("passed on");
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("listitem")).toHaveText([
+    /Not valid/,
+    /Passed on/,
+  ]);
+  await expect(list).toContainText("0let in on this device");
+});
+
 test("typing a code is one tap away and works with the keyboard alone", async ({
   page,
 }) => {
