@@ -146,7 +146,11 @@ export function ExploreView({
               </nav>
             )}
           </div>
-          <EventCards events={result.events} range={dateRange(filters)} />
+          <EventCards
+            events={result.events}
+            range={dateRange(filters)}
+            first={4}
+          />
           {pages > 1 && (
             <nav
               aria-label="Catalogue pagination"

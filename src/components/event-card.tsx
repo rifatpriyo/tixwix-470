@@ -24,12 +24,14 @@ function CardFace({
   heading: Heading = "h2",
   range = null,
   morph = false,
+  priority = false,
   poster,
 }: {
   event: EventDetail;
   heading?: "h2" | "h3";
   range?: DateRange | null;
   morph?: boolean;
+  priority?: boolean;
   poster?: string | null;
 }) {
   const start = sessionToShow(event, range);
@@ -40,6 +42,7 @@ function CardFace({
         <EventPoster
           event={event}
           morph={morph}
+          priority={priority}
           src={poster}
           sizes="(max-width: 640px) 104px, 260px"
           className="transition-transform duration-250 group-hover:-translate-y-1 group-hover:shadow-raised"
@@ -100,6 +103,7 @@ export function EventCard({
   heading,
   range,
   morph = true,
+  priority,
 }: {
   event: EventDetail;
   heading?: "h2" | "h3";
@@ -107,6 +111,8 @@ export function EventCard({
   range?: DateRange | null;
   /** False when another poster of this event on the page already moves. */
   morph?: boolean;
+  /** In view as soon as the page opens, so its poster should not wait. */
+  priority?: boolean;
 }) {
   return (
     <Link
@@ -115,7 +121,13 @@ export function EventCard({
       className={cardLayout}
     >
       <LinkPending />
-      <CardFace event={event} heading={heading} range={range} morph={morph} />
+      <CardFace
+        event={event}
+        heading={heading}
+        range={range}
+        morph={morph}
+        priority={priority}
+      />
     </Link>
   );
 }
@@ -124,6 +136,7 @@ export function EventCards({
   events,
   still,
   oneRow = false,
+  first = 0,
   ...card
 }: {
   events: EventDetail[];
@@ -132,6 +145,8 @@ export function EventCards({
   /** Leaves out a fourth card where three fit, instead of a row of one. Only
       for a list that is cut short anyway. */
   oneRow?: boolean;
+  /** How many of the cards are in view as soon as the page opens. */
+  first?: number;
   heading?: "h2" | "h3";
   range?: DateRange | null;
 }) {
@@ -142,9 +157,14 @@ export function EventCards({
         oneRow && "sm:max-lg:*:nth-4:hidden",
       )}
     >
-      {events.map((event) => (
+      {events.map((event, index) => (
         <li key={event.id} className="flex flex-col *:flex-1">
-          <EventCard event={event} morph={!still?.has(event.id)} {...card} />
+          <EventCard
+            event={event}
+            morph={!still?.has(event.id)}
+            priority={index < first}
+            {...card}
+          />
         </li>
       ))}
     </ul>
