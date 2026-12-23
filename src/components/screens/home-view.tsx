@@ -91,6 +91,7 @@ function EventRow({
         events={events.slice(0, rowLength)}
         heading="h3"
         still={still}
+        oneRow={events.length > rowLength}
       />
     </section>
   );

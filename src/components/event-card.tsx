@@ -12,6 +12,7 @@ import {
   textLang,
   type EventDetail,
 } from "@/lib/events";
+import { cn } from "@/lib/utils";
 
 const cardLayout =
   "group grid grid-cols-[6.5rem_1fr] gap-4 rounded-xl sm:flex sm:flex-col sm:gap-3";
@@ -122,16 +123,25 @@ export function EventCard({
 export function EventCards({
   events,
   still,
+  oneRow = false,
   ...card
 }: {
   events: EventDetail[];
   /** Events whose poster already moves from elsewhere on the page. */
   still?: Set<string>;
+  /** Leaves out a fourth card where three fit, instead of a row of one. Only
+      for a list that is cut short anyway. */
+  oneRow?: boolean;
   heading?: "h2" | "h3";
   range?: DateRange | null;
 }) {
   return events.length ? (
-    <ul className="grid gap-x-6 gap-y-7 sm:grid-cols-3 sm:gap-y-10 lg:grid-cols-4">
+    <ul
+      className={cn(
+        "grid gap-x-6 gap-y-7 sm:grid-cols-3 sm:gap-y-10 lg:grid-cols-4",
+        oneRow && "sm:max-lg:*:nth-4:hidden",
+      )}
+    >
       {events.map((event) => (
         <li key={event.id} className="flex flex-col *:flex-1">
           <EventCard event={event} morph={!still?.has(event.id)} {...card} />

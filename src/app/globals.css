@@ -222,6 +222,7 @@ body:has([data-workspace]) {
   }
   p {
     @apply leading-relaxed;
+    text-wrap: pretty;
   }
 }
 
@@ -253,6 +254,34 @@ body:has([data-workspace]) {
   /* Text fields share one look, whichever element draws them. */
   .control {
     @apply w-full min-w-0 rounded-md border border-input bg-field px-3 text-base text-foreground transition-colors placeholder:text-muted-foreground hover:border-foreground/60 disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-destructive md:text-sm;
+  }
+
+  /* A box or radio button to tick. High contrast mode gets the browser's own,
+     because it takes our colours away. */
+  .tick {
+    @apply inline-grid cursor-pointer appearance-none place-content-center border border-input bg-field transition-colors checked:border-primary checked:bg-primary hover:not-checked:border-foreground/60 disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  .tick::before {
+    content: "";
+    width: 0.75rem;
+    height: 0.75rem;
+    background: var(--primary-foreground);
+    clip-path: polygon(12% 46%, 0 60%, 40% 96%, 100% 20%, 87% 7%, 39% 69%);
+    visibility: hidden;
+  }
+  .tick[type="radio"]::before {
+    clip-path: circle(36%);
+  }
+  .tick:checked::before {
+    visibility: visible;
+  }
+  @media (forced-colors: active) {
+    .tick {
+      appearance: auto;
+    }
+    .tick::before {
+      content: none;
+    }
   }
 
   /* A ticket stub: two notches where it tears, joined by a perforation.

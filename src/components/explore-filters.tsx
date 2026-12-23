@@ -10,6 +10,7 @@ import {
 } from "react";
 import { MixerHorizontalIcon } from "@radix-ui/react-icons";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -149,12 +150,10 @@ function FilterForm({
             )}
           </Item>
           <label className="flex min-h-11 items-center gap-2.5 self-end text-sm font-medium">
-            <input
-              type="checkbox"
+            <Checkbox
               name="available"
               value="1"
               defaultChecked={params.available === "1"}
-              className="size-5 accent-primary"
             />
             Tickets available
           </label>
@@ -165,7 +164,7 @@ function FilterForm({
       {params.sort && <input type="hidden" name="sort" value={params.sort} />}
       <Button
         type="submit"
-        className={cn("self-end", full && "lg:col-span-2")}
+        className={cn("self-end md:col-span-2", !full && "lg:col-span-1")}
         disabled={pending}
       >
         {pending ? "Searching…" : "Search events"}
