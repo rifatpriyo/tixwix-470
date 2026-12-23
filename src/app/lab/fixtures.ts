@@ -723,10 +723,14 @@ export const labTicketPages = {
   uncertain: "refund under review",
   rescheduled: "new date to accept or decline",
   canceled: "canceled by the organizer",
+  "canceled-sent": "canceled by the organizer, one passed on",
+  "rescheduled-sent": "new date for two of them, one passed on",
+  "came-back": "back from somebody else after a no to the new date",
   sent: "one waiting for an answer, one passed on",
   "sent-long": "sent to long addresses, Bangla",
   given: "given by somebody else",
   "given-one": "one, given by somebody else",
+  "given-canceled": "given by somebody else, canceled by the organizer",
   started: "after the session started",
   older: "before the migration for sending them",
 };
@@ -818,7 +822,11 @@ function labSending(kind: LabTickets, index: number, status: Ticket["status"]) {
         : (refusals[status] ?? null),
     offer: sent && index === 2 ? { id, to_email, expires_at } : null,
     passed_to:
-      status === "passed_on" ? (long ? labAddress : "rupa@example.com") : null,
+      status === "passed_on" || (kind === "canceled-sent" && index === 1)
+        ? long
+          ? labAddress
+          : "rupa@example.com"
+        : null,
     received_from: kind.startsWith("given") ? "Nusrat Jahan" : null,
   };
 }
@@ -830,10 +838,18 @@ export function labTickets(kind: LabTickets): Ticket[] {
     uncertain: ["valid", "refund_pending", "valid"] as const,
     rescheduled: ["schedule_hold", "schedule_hold", "schedule_hold"] as const,
     canceled: ["canceled", "canceled", "canceled"] as const,
+    "canceled-sent": ["canceled", "canceled", "canceled"] as const,
+    "rescheduled-sent": [
+      "schedule_hold",
+      "passed_on",
+      "schedule_hold",
+    ] as const,
+    "came-back": ["canceled", "schedule_hold", "canceled"] as const,
     sent: ["valid", "passed_on", "valid"] as const,
     "sent-long": ["valid", "passed_on", "valid"] as const,
     given: ["valid", "valid", "valid"] as const,
     "given-one": ["valid"] as const,
+    "given-canceled": ["canceled", "canceled"] as const,
     started: ["valid", "valid", "valid"] as const,
     older: ["valid", "valid", "valid"] as const,
   }[kind].slice();
@@ -856,7 +872,10 @@ export function labTickets(kind: LabTickets): Ticket[] {
       session_id: event.sessions[0].id,
       event_title: event.title,
       venue_name: event.venue!.name,
-      starts_at: event.sessions[kind === "rescheduled" ? 1 : 0].starts_at!,
+      starts_at:
+        event.sessions[
+          kind.startsWith("rescheduled") || kind === "came-back" ? 1 : 0
+        ].starts_at!,
       // Somebody is inside already on the first of these.
       checked_in_at: kind === "started" && !index ? at(0, 9) : null,
       transfer:
@@ -871,8 +890,9 @@ export function labTickets(kind: LabTickets): Ticket[] {
 }
 export function labCare(kind: LabTickets): BookingCare {
   const [first, second] = labEvents()[0].sessions;
-  const moved = kind === "rescheduled";
-  const off = kind === "canceled";
+  const back = kind === "came-back";
+  const moved = kind.startsWith("rescheduled") || back;
+  const off = kind.startsWith("canceled");
   const refunding = kind === "refund" || kind === "uncertain";
   const state = kind === "uncertain" ? "uncertain" : "processing";
   return {
@@ -894,9 +914,9 @@ export function labCare(kind: LabTickets): BookingCare {
             old_end: null,
             new_start: moved ? second.starts_at : null,
             new_end: null,
-            decision: moved ? "pending" : null,
+            decision: back ? "declined" : moved ? "pending" : null,
             changed_at: at(-1, 12),
-            decided_at: null,
+            decided_at: back ? at(-1, 13) : null,
           }
         : null,
     effective_start: first.starts_at,
@@ -909,6 +929,7 @@ export function labCare(kind: LabTickets): BookingCare {
         const paid = ticket.is_numbered ? 110_000 : 55_000;
         const busy = refunding && index === 1;
         const passed = ticket.status === "passed_on";
+        const repaid = back && ticket.status === "canceled";
         return {
           id: ticket.id,
           label: ticket.is_numbered
@@ -916,12 +937,14 @@ export function labCare(kind: LabTickets): BookingCare {
             : `${ticket.label} · Admission 1`,
           paid_minor: paid,
           refund_minor: passed ? 0 : moved || off ? paid : paid * 0.8,
-          eligible: !busy && !passed,
+          eligible: !busy && !passed && !repaid,
           reason: busy
             ? "A refund for this ticket is in progress."
             : passed
               ? "You passed this ticket on."
-              : null,
+              : repaid
+                ? "This ticket was canceled."
+                : null,
         };
       })
       .filter((_, index) => kind !== "refund" || index < 2),
@@ -1176,6 +1199,7 @@ export const labOperations = (): EventOperations => ({
     revision: 1,
     canceled_at: session.canceled_at ?? null,
     unused: [38, 12, 0][index],
+    passed_on: [5, 0, 0][index],
   })),
   history: [
     {

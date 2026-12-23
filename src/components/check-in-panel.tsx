@@ -30,7 +30,9 @@ import {
   eventGroups,
   eventNow,
   letIn,
+  outcomeOf,
   outcomes,
+  refusedDetail,
   sessionNow,
   placeOf,
   type Outcome,
@@ -199,7 +201,7 @@ export function CheckInPanel({
           const data: { result?: CheckInResult; error?: string } =
             await response.json();
           if (response.ok && data.result) {
-            outcome = data.result.status;
+            outcome = outcomeOf(data.result);
             place = placeOf(data.result);
             if ("checked_in_at" in data.result)
               detail = `Let in: ${letIn(data.result.checked_in_at, Date.now())}.`;
@@ -271,8 +273,7 @@ export function CheckInPanel({
       accepted: `${count} let in on this device`,
       already_checked_in: shown.detail,
       wrong_session: session && `You are checking ${sessionText(session)}.`,
-      invalid:
-        "It may be for another event, paid back, or waiting for its owner to accept a new date.",
+      ...refusedDetail,
       unchecked: shown.detail,
     }[shown.outcome];
 

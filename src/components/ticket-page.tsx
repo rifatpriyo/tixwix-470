@@ -10,6 +10,7 @@ export function TicketPage({
   about,
   before,
   after,
+  declined,
 }: {
   /** At least one. */
   cards: TicketCard[];
@@ -19,6 +20,8 @@ export function TicketPage({
   about?: React.ReactNode;
   before?: React.ReactNode;
   after?: React.ReactNode;
+  /** The buyer said no to a new date. */
+  declined?: boolean;
 }) {
   const [{ ticket }] = cards;
   return (
@@ -61,7 +64,11 @@ export function TicketPage({
             you are at the door.
           </p>
         )}
-        <TicketCards cards={cards} category={event?.category} />
+        <TicketCards
+          cards={cards}
+          category={event?.category}
+          declined={declined}
+        />
       </section>
       {after && <div className="mt-12">{after}</div>}
     </div>

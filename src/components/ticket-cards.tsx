@@ -39,9 +39,13 @@ const closed: Partial<Record<Ticket["status"], [stamp: string, why: string]>> =
 export function TicketCards({
   cards,
   category,
+  declined = false,
 }: {
   cards: TicketCard[];
   category?: string;
+  /** The buyer said no to a new date, so a ticket on hold waits for its refund.
+      One that came back after the answer follows it as well. */
+  declined?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
@@ -63,6 +67,7 @@ export function TicketCards({
         {cards.map(({ ticket, qr }, index) => {
           const label = admissionLabel(ticket);
           const [stamp, why] = closed[ticket.status] ?? [];
+          const refused = declined && ticket.status === "schedule_hold";
           const gone = ticket.transfer?.passed_to;
           return (
             // It takes the focus when the button that had it is gone.
@@ -132,7 +137,17 @@ export function TicketCards({
                           {stamp ?? "Not available"}
                         </p>
                         <p className="subtle w-full max-w-56 break-words">
-                          {why}
+                          {refused ? (
+                            <>
+                              You said no to the new date, and that counts for
+                              this ticket too.{" "}
+                              <a href="#booking-options" className="text-link">
+                                Get your money back
+                              </a>
+                            </>
+                          ) : (
+                            why
+                          )}
                           {ticket.status === "passed_on" && gone && (
                             <>
                               {" "}

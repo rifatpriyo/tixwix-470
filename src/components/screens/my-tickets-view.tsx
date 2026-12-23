@@ -62,18 +62,20 @@ function From({ booking }: { booking: MyEntry }) {
   );
 }
 
-/** The tickets are on hold until the visitor accepts the new date or not. */
+/** The tickets are on hold until the visitor accepts the new date or asks for
+    the money. Somebody who said no may still get a ticket back, and then only
+    the money is left, so the words are true for both. */
 function DateChanged({ booking }: { booking: MyEntry }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-4 rounded-lg bg-warning-soft px-3.5 py-1 text-sm text-warning-soft-foreground">
       <p className="py-1 font-medium">
-        The date changed. Your tickets are on hold until you answer.
+        The date changed. Your tickets are on hold until you choose what to do.
       </p>
       <Link
         href={`/checkout/${booking.id}/tickets#booking-options`}
         className="inline-flex min-h-9 items-center rounded-sm font-semibold underline underline-offset-4"
       >
-        Answer now
+        Choose now
         <span className="sr-only"> for {booking.event_title}</span>
       </Link>
     </div>

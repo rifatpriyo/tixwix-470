@@ -22,8 +22,9 @@ export function resetWork() {
 }
 
 /** The lab's door goes by the first letter of a code:
-    A lets one person in, S is for another session, X is not valid, N gets no
-    answer and then turns out to have been let in, E is an error. */
+    A lets one person in, S is for another session, X is not valid, T was passed
+    on to somebody else, N gets no answer and then turns out to have been let in,
+    E is an error. */
 function door(code: string) {
   const known = code.trim().toUpperCase();
   const answer = (result: CheckInResult) => json({ result });
@@ -38,6 +39,8 @@ function door(code: string) {
   if (known.startsWith("S")) return answer({ status: "wrong_session" });
   if (known.startsWith("E"))
     return json({ error: "Session unavailable." }, 404);
+  if (known.startsWith("T"))
+    return answer({ status: "invalid", reason: "transferred" });
   if (!/^[AN]/.test(known)) return answer({ status: "invalid" });
   const now = new Date().toISOString();
   inside.set(known, now);

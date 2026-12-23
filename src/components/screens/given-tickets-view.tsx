@@ -1,5 +1,7 @@
+import Link from "next/link";
 import type { TicketCard } from "@/components/ticket-cards";
 import { TicketPage } from "@/components/ticket-page";
+import { Notice } from "@/components/ui/notice";
 import { listed } from "@/lib/best-seats";
 import { textLang, type EventLook } from "@/lib/events";
 import { givenTickets } from "@/lib/my-tickets";
@@ -15,6 +17,11 @@ export function GivenTicketsView({
 }) {
   const [given] = givenTickets(cards.map(({ ticket }) => ticket));
   const names = listed(given.from);
+  const one = cards.length === 1;
+  // Only the organizer can end a ticket that somebody was given.
+  const canceled = cards.some(({ ticket }) => ticket.status === "canceled");
+  // One that was used before the session ended is not paid back.
+  const repaid = cards.some(({ ticket }) => !ticket.checked_in_at);
   return (
     <TicketPage
       cards={cards}
@@ -33,12 +40,41 @@ export function GivenTicketsView({
           )}
         </p>
       }
+      before={
+        canceled && (
+          <Notice tone="danger">
+            <h2 className="text-xl">Session canceled</h2>
+            <p className="text-base">
+              The organizer called this session off, so your{" "}
+              {one ? "ticket does" : "tickets do"} not let anyone in.
+              {repaid && (
+                <>
+                  {" "}
+                  The person who bought {one ? "it" : "them"} gets the money
+                  back.
+                </>
+              )}
+            </p>
+            <p>
+              The organizer’s reason is under{" "}
+              <Link
+                href="/dashboard/notifications"
+                className="font-semibold underline underline-offset-4"
+              >
+                Notifications
+              </Link>
+              .
+            </p>
+          </Notice>
+        )
+      }
       after={
-        <p className="subtle">
-          {cards.length === 1
-            ? "Refunds go to the person who bought the ticket."
-            : "Refunds go to the person who bought the tickets."}
-        </p>
+        !canceled && (
+          <p className="subtle">
+            Refunds go to the person who bought the {one ? "ticket" : "tickets"}
+            .
+          </p>
+        )
       }
     />
   );

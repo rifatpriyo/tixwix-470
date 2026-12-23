@@ -39,6 +39,9 @@ export function BookingTicketsView({
       id={id}
       care={care}
       demo={demo}
+      passed={cards.flatMap(({ ticket: { id, status, transfer } }) =>
+        status === "passed_on" || transfer?.passed_to ? [id] : [],
+      )}
       offers={Object.fromEntries(
         cards.flatMap(({ ticket: { id, transfer } }) =>
           transfer?.offer ? [[id, transfer.offer.to_email]] : [],
@@ -50,6 +53,7 @@ export function BookingTicketsView({
     <TicketPage
       cards={cards}
       event={event}
+      declined={care?.schedule?.decision === "declined"}
       before={urgent && options}
       after={!urgent && options}
     />
