@@ -11,14 +11,17 @@ import { dhakaDay, dhakaTime, textLang, type EventLook } from "@/lib/events";
 import {
   calledOff,
   daysAway,
+  isGiven,
   needsAnswer,
-  type MyBooking,
+  ownTickets,
+  stillOn,
+  type MyEntry,
 } from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
 
 /** "3 tickets: D4, D5 and D6", as far as it is known. */
-function Admissions({ booking }: { booking: MyBooking }) {
-  const usable = booking.tickets?.filter((t) => t.status !== "canceled");
+function Admissions({ booking }: { booking: MyEntry }) {
+  const usable = ownTickets(booking);
   if (!usable?.length) return null;
   const names = [...new Set(usable.map(({ label }) => label))];
   return (
@@ -32,7 +35,7 @@ function Admissions({ booking }: { booking: MyBooking }) {
 }
 
 /** The tickets are on hold until the visitor accepts the new date or not. */
-function DateChanged({ booking }: { booking: MyBooking }) {
+function DateChanged({ booking }: { booking: MyEntry }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-4 rounded-lg bg-warning-soft px-3.5 py-1 text-sm text-warning-soft-foreground">
       <p className="py-1 font-medium">
@@ -53,9 +56,11 @@ function TicketsLink({
   booking,
   className,
 }: {
-  booking: MyBooking;
+  booking: MyEntry;
   className: string;
 }) {
+  // What somebody was given has no page of its own yet, and no booking.
+  if (isGiven(booking)) return null;
   return (
     <Link href={`/checkout/${booking.id}/tickets`} className={className}>
       View tickets
@@ -70,7 +75,7 @@ export function NextBooking({
   now,
   compact = false,
 }: {
-  booking: MyBooking;
+  booking: MyEntry;
   event: EventLook | null;
   now: number;
   /** For the account page, where it shares the width. */
@@ -136,7 +141,7 @@ function BookingRow({
   booking,
   past = false,
 }: {
-  booking: MyBooking;
+  booking: MyEntry;
   past?: boolean;
 }) {
   return (
@@ -185,16 +190,16 @@ export function MyTicketsView({
   pages,
 }: {
   /** Soonest first. */
-  upcoming: MyBooking[];
+  upcoming: MyEntry[];
   /** One page of the ones that are over, latest first. */
-  past: MyBooking[];
+  past: MyEntry[];
   /** The event of the first upcoming booking that is still on. */
   look: EventLook | null;
   now: number;
   page: number;
   pages: number;
 }) {
-  const next = upcoming.find((booking) => !calledOff(booking));
+  const next = upcoming.find(stillOn);
   const later = upcoming.filter((booking) => booking !== next);
   return (
     <>
