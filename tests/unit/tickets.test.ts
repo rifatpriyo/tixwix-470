@@ -263,6 +263,9 @@ describe("my tickets", () => {
       },
     ]);
     expect(JSON.stringify(entries)).not.toContain(code);
+    // A new date is a question for the buyer only.
+    const [held] = givenTickets([{ ...ticket, status: "schedule_hold" }]);
+    expect(needsAnswer(held)).toBe(false);
     const { upcoming } = splitBookings<MyEntry>(
       [
         booking("last", "2027-01-09T12:00:00Z"),

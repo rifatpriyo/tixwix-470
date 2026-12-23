@@ -18,7 +18,12 @@ import {
   receivedTickets,
 } from "@/controllers/transfers";
 import type { Ticket } from "@/lib/checkout";
-import { canSend, type Transfer, type TransferState } from "@/lib/transfers";
+import {
+  canSend,
+  ticketName,
+  type Transfer,
+  type TransferState,
+} from "@/lib/transfers";
 import { TransferRepository } from "@/repositories/transfers";
 import { accountHome } from "@/services/account-home";
 import { TransferService } from "@/services/transfers";
@@ -291,6 +296,20 @@ describe("a ticket that can be sent", () => {
       expect(canSend({ ...ticket, status: status as Ticket["status"] })).toBe(
         able,
       );
+  });
+});
+
+describe("the name of a ticket", () => {
+  it("is its seat, or which admission it is", () => {
+    expect(ticketName(transfer)).toBe("Balcony A10");
+    expect(
+      ticketName({
+        ...transfer,
+        is_numbered: false,
+        category_name: "Floor",
+        admission_number: 2,
+      }),
+    ).toBe("Floor · Admission 2");
   });
 });
 
