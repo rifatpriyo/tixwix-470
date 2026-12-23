@@ -7,7 +7,7 @@ import { Notice } from "@/components/ui/notice";
 import type { AccountHome } from "@/lib/account-home";
 import type { HostApplication, Profile, Viewer } from "@/lib/domain";
 import { dhakaDate, dhakaDay, textLang } from "@/lib/events";
-import type { WaitlistEntry } from "@/lib/post-purchase";
+import { noticeAbout, type WaitlistEntry } from "@/lib/post-purchase";
 
 const more = "text-link inline-flex min-h-11 items-center text-sm";
 const Unavailable = () => (
@@ -126,7 +126,18 @@ export function DashboardView({
                       {dhakaDay(notice.delivered_at)}
                     </span>
                   </h3>
-                  <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                  {noticeAbout(notice) && (
+                    <p
+                      lang={textLang(noticeAbout(notice)!)}
+                      className="mt-1 text-sm font-medium"
+                    >
+                      {noticeAbout(notice)}
+                    </p>
+                  )}
+                  <p
+                    lang={textLang(notice.message)}
+                    className="mt-1 line-clamp-2 text-sm text-muted-foreground"
+                  >
                     {notice.message}
                   </p>
                 </li>

@@ -898,7 +898,7 @@ export function SeatingEditor({
               {note}
             </p>
           </div>
-          <div id="save-seating" className="scroll-mb-40 border-t pt-6">
+          <div id="save-seating" className="scroll-mb-6 border-t pt-6">
             <p className="text-sm tabular-nums">
               <span className="font-medium">{counted(total)}</span>
               {blocked > 0 && `, ${total - blocked} of them for sale`}

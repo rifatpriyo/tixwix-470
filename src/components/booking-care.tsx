@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Notice } from "@/components/ui/notice";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
 import { bdt, dhakaDate, textLang } from "@/lib/events";
@@ -238,9 +239,7 @@ export function BookingCare({
                 key={option.id}
                 className="flex min-h-14 items-center gap-4 rounded-lg border border-input px-4 py-3 has-checked:border-primary has-disabled:border-border"
               >
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 accent-primary"
+                <Checkbox
                   disabled={!option.eligible || pendingChoice}
                   checked={
                     option.eligible &&

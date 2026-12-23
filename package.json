@@ -22,7 +22,8 @@
     "test:flow": "playwright test --config playwright.flow.config.ts",
     "lab:shots": "node scripts/lab-shots.mjs",
     "lab:hall": "node scripts/lab-hall.mjs",
-    "demo:events": "node --no-warnings scripts/seed-demo-events.mjs"
+    "demo:events": "node --no-warnings scripts/seed-demo-events.mjs",
+    "demo:local": "node --no-warnings scripts/demo-site.mjs"
   },
   "dependencies": {
     "@fontsource-variable/anek-bangla": "^5.3.1",

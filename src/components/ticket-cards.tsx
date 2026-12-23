@@ -8,7 +8,7 @@ import {
   DownloadIcon,
   EnterFullScreenIcon,
 } from "@radix-ui/react-icons";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import * as DialogPrimitive from "radix-ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { StubCard } from "@/components/ui/stub-card";

@@ -155,7 +155,12 @@ export class EventRepository {
     return data?.id ?? null;
   }
   async posterFile(path: string) {
-    const { data } = await this.db.storage.from("event-posters").download(path);
+    const { data, error } = await this.db.storage
+      .from("event-posters")
+      .download(path);
+    // "Not found" would be wrong while storage is down or too busy to answer.
+    if (error && (!error.status || error.status === 429 || error.status >= 500))
+      throw new AppError(503, "The poster is temporarily unavailable.");
     return data;
   }
 }

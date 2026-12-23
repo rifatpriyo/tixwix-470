@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { submissionSchema } from "@/lib/events";
+import { submissionSchema } from "@/lib/event-schemas";
 import { demoEvents, hosts } from "../../scripts/demo-events.mjs";
 
 // Late evening in Dhaka, when the UTC date is still the day before.

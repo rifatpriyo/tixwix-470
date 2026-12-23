@@ -36,4 +36,13 @@ export class PostPurchaseRepository {
       error: response.error,
     });
   }
+  /** What these bookings of the visitor are for. Row security leaves out
+      everyone else's. */
+  async bookedEvents(ids: string[]) {
+    const { data, error } = await this.db
+      .from("bookings")
+      .select("id,confirmed_event_title")
+      .in("id", ids);
+    return checkoutResult({ data, error });
+  }
 }

@@ -30,9 +30,12 @@ function Stepper({
               active ? "font-semibold" : "text-muted-foreground",
             )}
           >
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-start gap-1.5">
               {done ? (
-                <CheckIcon aria-hidden className="shrink-0 text-primary" />
+                <CheckIcon
+                  aria-hidden
+                  className="mt-0.5 shrink-0 text-primary"
+                />
               ) : (
                 <span aria-hidden className="tabular-nums">
                   {index + 1}

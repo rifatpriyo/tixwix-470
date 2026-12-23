@@ -9,12 +9,12 @@ import { EventRepository } from "@/repositories/events";
 import {
   catalogueSchema,
   draftSchema,
-  eventStatuses,
-  posterWidths,
   versionSchema,
-} from "@/lib/events";
+} from "@/lib/event-schemas";
+import { eventStatuses, posterWidths } from "@/lib/events";
 import { calendarFile } from "@/lib/calendar";
 import { AppError } from "@/lib/errors";
+import { smallCache } from "@/lib/small-cache";
 import { appOrigin } from "@/lib/config";
 const uuid = z.string().uuid();
 async function service(request: Request, admin = false) {
@@ -219,6 +219,10 @@ export function uploadPoster(request: Request, id: string) {
     return json({ path }, 201);
   });
 }
+/** Posters made ready lately, so a crowd on one page does not have every
+    picture worked out again for each of them. A new poster gets a new path, so
+    what is kept here never goes out of date. */
+const readyPosters = smallCache<Blob>(32 * 1024 * 1024, (image) => image.size);
 async function resizePoster(original: Blob, width: number) {
   try {
     const image = await sharp(Buffer.from(await original.arrayBuffer()), {
@@ -248,9 +252,18 @@ export function posterImage(request: Request, id: string) {
     const repo = context ? new EventRepository(context.db) : publicEvents();
     const event = await repo.find(id);
     if (!event?.poster) throw new AppError(404, "Poster unavailable.");
-    const data = await repo.posterFile(event.poster);
-    if (!data) throw new AppError(404, "Poster unavailable.");
-    const image = width ? await resizePoster(data, width) : data;
+    // Everyone has to pass the line above, whatever is kept.
+    const path = event.poster;
+    const original = async () => {
+      const data = await repo.posterFile(path);
+      if (!data) throw new AppError(404, "Poster unavailable.");
+      return data;
+    };
+    const image = width
+      ? await readyPosters(`${width} ${path}`, async () =>
+          resizePoster(await original(), width),
+        )
+      : await original();
     return new Response(image, {
       headers: {
         "Content-Type": image.type,

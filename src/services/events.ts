@@ -4,13 +4,8 @@ import type { Database, Viewer } from "@/lib/domain";
 import { EventRepository } from "@/repositories/events";
 import { requireRole } from "@/services/authorization";
 import { AppError } from "@/lib/errors";
-import {
-  draftSchema,
-  eventInput,
-  submissionSchema,
-  type EventInput,
-  type EventStatus,
-} from "@/lib/events";
+import { draftSchema, submissionSchema } from "@/lib/event-schemas";
+import { eventInput, type EventInput, type EventStatus } from "@/lib/events";
 import { supabaseConfig } from "@/lib/config";
 
 export function publicEvents() {

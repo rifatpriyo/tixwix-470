@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Cross2Icon } from "@radix-ui/react-icons";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import * as DialogPrimitive from "radix-ui/dialog";
 import { cn } from "@/lib/utils";
 
 // Radix traps focus, closes on Escape and returns focus to the trigger.

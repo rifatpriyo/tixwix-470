@@ -124,7 +124,12 @@ export function AdminEventView({
             </h2>
             <RecordTable
               label="Sessions"
-              rows={event.sessions}
+              rows={[...event.sessions].sort(
+                // A session without a start comes last.
+                (a, b) =>
+                  Date.parse(a.starts_at ?? "9999-01-01") -
+                  Date.parse(b.starts_at ?? "9999-01-01"),
+              )}
               rowKey={({ id }) => id}
               columns={[
                 {

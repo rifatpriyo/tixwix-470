@@ -19,7 +19,7 @@ export async function Navigation({ theme }: { theme: Theme }) {
     <header className="sticky top-0 z-40 border-b bg-background">
       <nav
         aria-label="Main navigation"
-        className="mx-auto flex h-16 max-w-(--site-width) items-center gap-1 px-4 sm:px-8 md:gap-4"
+        className="mx-auto flex h-16 max-w-(--site-width) items-center gap-1 px-4 sm:px-8 md:gap-2 lg:gap-4"
       >
         <Link href="/" className="mr-auto rounded-md md:mr-2">
           <Logo />

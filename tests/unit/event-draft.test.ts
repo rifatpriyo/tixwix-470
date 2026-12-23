@@ -8,7 +8,8 @@ import {
   nextStep,
   previewEvent,
 } from "@/lib/event-draft";
-import { submissionSchema, type EventDetail } from "@/lib/events";
+import { submissionSchema } from "@/lib/event-schemas";
+import { type EventDetail } from "@/lib/events";
 import { seatingSchema } from "@/lib/reservations";
 
 const now = Date.parse("2026-12-01T06:00:00Z");

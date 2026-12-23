@@ -14,6 +14,7 @@ import { HoldTimer } from "@/components/hold-timer";
 import { amounts, OrderStub } from "@/components/order-stub";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
@@ -480,9 +481,7 @@ export function CheckoutPanel({
                   </p>
                   {demo && !activeAttempt && (
                     <label className="mt-4 flex min-h-12 items-center gap-3 rounded-lg border border-input px-4 py-3 text-base has-checked:border-primary">
-                      <input
-                        type="checkbox"
-                        className="size-5 shrink-0 accent-primary"
+                      <Checkbox
                         checked={acceptedPolicy === policy.id}
                         onChange={(event) =>
                           setAcceptedPolicy(

@@ -78,16 +78,22 @@ const Preview = dynamic(() => import("@/components/seat-preview"), {
 });
 
 /** The side panel needs this much room; below it there is a bottom sheet. The
-    `md:` classes here change at the same width. */
-const wideScreen = "(min-width: 48rem)";
-const useWide = () =>
+    `md:` and `lg:` classes of the grid change at the same widths. */
+const widths = {
+  panel: "(min-width: 48rem)",
+  panelAndWideHall: "(min-width: 64rem)",
+};
+/** Beside the panel, a tablet would draw more seats across than this too small
+    to tap, or make the map scroll. */
+const wideHall = 12;
+const useWide = (needed: keyof typeof widths) =>
   useSyncExternalStore(
     (changed) => {
-      const query = matchMedia(wideScreen);
+      const query = matchMedia(widths[needed]);
       query.addEventListener("change", changed);
       return () => query.removeEventListener("change", changed);
     },
-    () => matchMedia(wideScreen).matches,
+    () => matchMedia(widths[needed]).matches,
     () => true,
   );
 const none: Seat[] = [];
@@ -151,7 +157,6 @@ export function SeatBooking({
   /** True once the saved choice, if any, is back. */
   const [restored, setRestored] = useState(false);
   const [leaving, leave] = useTransition();
-  const wide = useWide();
   const router = useRouter();
   const request = useRef<CheckoutInput | null>(null);
   /** The last request this tab sent, which may have become a reservation. */
@@ -328,6 +333,7 @@ export function SeatBooking({
     () => seatPlan(seats, sections).width,
     [seats, sections],
   );
+  const wide = useWide(across > wideHall ? "panelAndWideHall" : "panel");
   const room = roomOf(current?.preview ?? null, event.category);
   const mapped = !!room && seats.length > 0;
   const called = (seat: Seat) => seatName(seat, sections);
@@ -496,7 +502,7 @@ export function SeatBooking({
   const buy = (
     <Button
       size="lg"
-      className="max-md:px-4 md:w-full"
+      className={wide ? "w-full" : "max-sm:px-4"}
       disabled={locked || !current?.eligible || !count}
       onClick={checkout}
     >
@@ -614,7 +620,8 @@ export function SeatBooking({
       ) : (
         <div
           className={cn(
-            "mt-4 grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-10",
+            "mt-4 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-10",
+            across <= wideHall && "md:grid-cols-[minmax(0,1fr)_18rem]",
             across > 26 && "grand-hall",
           )}
         >
@@ -793,7 +800,7 @@ export function SeatBooking({
               </div>
             </aside>
           ) : (
-            <div className="sticky bottom-0 z-20 -mx-4 space-y-3 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:-mx-8 sm:px-8">
+            <div className="bottom-bar sticky bottom-0 z-20 -mx-4 space-y-3 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:-mx-8 sm:px-8">
               {notes}
               <Sheet open={sheet} onOpenChange={setSheet}>
                 <div className="flex items-center justify-between gap-3">

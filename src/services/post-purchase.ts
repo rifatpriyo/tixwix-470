@@ -3,10 +3,12 @@ import type { z } from "zod";
 import type { Viewer } from "@/lib/domain";
 import type {
   bookingAction,
+  Notice,
   operationsAction,
   reviewAction,
   waitlistAction,
 } from "@/lib/post-purchase";
+import { byLabel } from "@/lib/utils";
 import { PostPurchaseRepository } from "@/repositories/post-purchase";
 import { requireRole } from "@/services/authorization";
 import {
@@ -20,9 +22,10 @@ export class PostPurchaseService {
     private readonly viewer: Viewer,
   ) {}
 
-  booking(id: string) {
+  async booking(id: string) {
     requireRole(this.viewer, "customer");
-    return this.repository.run("booking_care", { p_booking: id });
+    const care = await this.repository.run("booking_care", { p_booking: id });
+    return { ...care, options: byLabel(care.options) };
   }
   async changeBooking(id: string, input: z.infer<typeof bookingAction>) {
     requireRole(this.viewer, "customer");
@@ -108,8 +111,36 @@ export class PostPurchaseService {
       }),
     };
   }
-  inbox(page: number) {
-    return this.repository.run("notification_inbox", { p_page: page });
+  async inbox(page: number) {
+    const notices = await this.repository.run("notification_inbox", {
+      p_page: page,
+    });
+    const titles = await this.eventTitles(notices).catch(
+      () => new Map<string, string>(),
+    );
+    return notices.map((notice) => {
+      const title = titles.get(notice.booking_id ?? notice.waitlist_id ?? "");
+      return title ? { ...notice, event_title: title } : notice;
+    });
+  }
+  /** Event titles by the booking or waitlist entry a notification points at.
+      "Session canceled" and the host's words may not say which event. */
+  private async eventTitles(notices: Notice[]) {
+    const bookings = notices.flatMap(({ booking_id }) => booking_id ?? []);
+    const [booked, waiting] = await Promise.all([
+      bookings.length
+        ? this.repository.bookedEvents([...new Set(bookings)])
+        : [],
+      notices.some(({ waitlist_id }) => waitlist_id)
+        ? this.repository.run("list_waitlist", { p_page: 1, p_entry: null })
+        : [],
+    ]);
+    return new Map([
+      ...booked.flatMap(({ id, confirmed_event_title: title }) =>
+        title ? [[id, title] as const] : [],
+      ),
+      ...waiting.map((entry) => [entry.id, entry.event_title] as const),
+    ]);
   }
   readNotice(id: string) {
     return this.repository.run("read_notification", { p_id: id });

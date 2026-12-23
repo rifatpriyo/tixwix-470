@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LinkPending } from "@/components/link-pending";
+import { ScrollStrip } from "@/components/scroll-strip";
 import { currentHref, type NavGroup } from "@/lib/navigation";
 
 /** Beside the page on a wide screen. On smaller ones, a strip with the links of
@@ -24,14 +24,6 @@ export function WorkspaceNav({
   const section =
     groups.find(({ links }) => links.some(({ href }) => href === current)) ??
     groups[0];
-  const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const box = strip.current;
-    const link = box?.querySelector<HTMLElement>("[aria-current]");
-    if (box && link)
-      box.scrollLeft =
-        link.offsetLeft - (box.clientWidth - link.offsetWidth) / 2;
-  }, [current]);
   return (
     <>
       <nav
@@ -59,10 +51,7 @@ export function WorkspaceNav({
         ))}
       </nav>
       <nav aria-label={section.title} className="-mx-4 sm:-mx-8 lg:hidden">
-        <div
-          ref={strip}
-          className="relative flex [scrollbar-width:none] gap-1 overflow-x-auto border-b px-2 sm:px-6"
-        >
+        <ScrollStrip current={current} className="gap-1 border-b px-2 sm:px-6">
           {section.links.map(({ href, label }) => (
             <Link
               key={href}
@@ -74,7 +63,7 @@ export function WorkspaceNav({
               <LinkPending />
             </Link>
           ))}
-        </div>
+        </ScrollStrip>
       </nav>
     </>
   );

@@ -1,0 +1,593 @@
+// Fills the stand-in database (tests/support/stand-in.mjs) with a believable
+// week: hosts, published events, drafts, bookings, refunds and a waitlist.
+// Everything goes through the site's own steps, so nothing here can show a state
+// that the real site could not reach. Used by scripts/demo-site.mjs and by
+// tests/flow/accessibility.spec.ts.
+import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
+import sharp from "sharp";
+import { posterArt } from "../src/app/lab/poster-art.ts";
+import { demoEvents, hosts } from "./demo-events.mjs";
+
+/** Only good for a database that lives in this computer's memory. */
+export const password = "house-lights-2026";
+export const accounts = {
+  customer: "customer@demo.test",
+  guest: "guest@demo.test",
+  host: "host@demo.test",
+  sports: "sports@demo.test",
+  admin: "admin@demo.test",
+  applicant: "applicant@demo.test",
+};
+const names = {
+  customer: "Nusrat Jahan",
+  guest: "Arif Hossain",
+  host: "Tin Roof Collective",
+  sports: "Northside Sports",
+  admin: "Site Administrator",
+  applicant: "Rupa Akter",
+};
+const day = 24 * 3_600_000;
+
+/** Films that do not exist, because real ones need licensed posters. */
+const films = [
+  {
+    key: "last-ferry-to-barishal",
+    title: "The Last Ferry to Barishal",
+    text: "A captain has one night to bring his boat home before the river is closed for good.",
+    art: 2,
+    opens: 1,
+  },
+  {
+    key: "paper-lantern-planet",
+    title: "Paper Lantern Planet",
+    text: "Two sisters build a rocket out of festival paper, and it flies. An animated film for ages six and up.",
+    art: 3,
+    opens: 2,
+  },
+];
+
+function unwrap(step, { data, error }) {
+  if (error) throw new Error(`${step}: ${error.code ?? ""} ${error.message}`);
+  return data;
+}
+
+export async function fillWorld(standIn, site) {
+  for (const address of [standIn, site])
+    if (new URL(address).hostname !== "127.0.0.1")
+      throw new Error("This only fills the stand-in on this computer.");
+  const connect = (key) =>
+    createClient(standIn, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  const service = connect("sb_secret_standin");
+  const people = {};
+  for (const [name, email] of Object.entries(accounts)) {
+    const { user } = unwrap(
+      `Create ${email}`,
+      await service.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { display_name: names[name] },
+      }),
+    );
+    const db = connect("sb_publishable_standin");
+    const { session } = unwrap(
+      `Sign in ${email}`,
+      await db.auth.signInWithPassword({ email, password }),
+    );
+    let cookie = "";
+    people[name] = {
+      id: user.id,
+      db,
+      /** The site's own API, as this person. */
+      async api(path, body) {
+        const reply = await fetch(`${site}/api/${path}`, {
+          method: body ? "POST" : "GET",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            "Content-Type": "application/json",
+          },
+          body: body && JSON.stringify(body),
+        });
+        const answer = await reply.json();
+        if (!reply.ok)
+          throw new Error(`${path}: ${reply.status} ${JSON.stringify(answer)}`);
+        return answer;
+      },
+      /** Opens a page in this person's session. */
+      async visit(path) {
+        if (!cookie) {
+          const reply = await fetch(`${site}/api/auth/login`, {
+            method: "POST",
+            headers: { Origin: site, "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          cookie = reply.headers
+            .getSetCookie()
+            .map((line) => line.split(";")[0])
+            .join("; ");
+        }
+        const reply = await fetch(site + path, { headers: { cookie } });
+        if (!reply.ok) throw new Error(`${path}: ${reply.status}`);
+        await reply.text();
+      },
+    };
+  }
+  const { customer, guest, admin, applicant } = people;
+  unwrap(
+    "Administrator",
+    await service
+      .from("user_roles")
+      .insert({ user_id: admin.id, role: "admin" }),
+  );
+
+  const apply = async (person, organizer, email, about) =>
+    unwrap(
+      "Apply",
+      await person.db.rpc("submit_host_application", {
+        p_organizer_name: organizer,
+        p_contact_email: email,
+        p_contact_phone: "+8801700000000",
+        p_description: about,
+      }),
+    );
+  for (const [person, name] of [
+    ["host", "live"],
+    ["sports", "sports"],
+  ]) {
+    const { id } = await apply(
+      people[person],
+      names[person],
+      accounts[person],
+      hosts[name].about,
+    );
+    unwrap(
+      "Approve",
+      await admin.db.rpc("review_host_application", {
+        p_application_id: id,
+        p_decision: "approved",
+        p_feedback: null,
+      }),
+    );
+  }
+
+  async function draft(host, event, sessions = event.sessions) {
+    const [ticket, ...tickets] = event.tickets;
+    const fields = {
+      title: event.title,
+      description: event.description,
+      category: event.category,
+      venue_name: event.venue[0],
+      address: event.venue[1],
+      city: event.venue[2],
+      ...sessions[0],
+      ticket_name: ticket[0],
+      price_minor: ticket[1] * 100,
+      capacity: ticket[2],
+      poster: null,
+    };
+    const save = async (id, version, poster) =>
+      unwrap(
+        `Save ${event.title}`,
+        await host.db.rpc("save_event", {
+          p_id: id,
+          p_version: version,
+          p_data: { ...fields, poster },
+        }),
+      );
+    let saved = await save(null, null, null);
+    if (event.poster?.art !== undefined) {
+      const path = `${host.id}/${saved.id}/${randomUUID()}.webp`;
+      const art = await sharp(
+        Buffer.from(posterArt(event.category, event.poster.art)),
+      )
+        .webp({ quality: 88 })
+        .toBuffer();
+      unwrap(
+        "Poster",
+        await host.db.storage
+          .from("event-posters")
+          .upload(path, art, { contentType: "image/webp" }),
+      );
+      saved = await save(saved.id, saved.version, path);
+    }
+    let { version } = saved;
+    if (event.layout)
+      ({ version } = unwrap(
+        `Seats of ${event.title}`,
+        await host.db.rpc("save_seating", {
+          p_event: saved.id,
+          p_version: version,
+          p_layout: await event.layout(saved.id),
+        }),
+      ));
+    if (sessions.length > 1)
+      unwrap(
+        "Sessions",
+        await service
+          .from("event_sessions")
+          .insert(sessions.slice(1).map((s) => ({ event_id: saved.id, ...s }))),
+      );
+    if (tickets.length)
+      unwrap(
+        "Tickets",
+        await service.from("event_ticket_categories").insert(
+          tickets.map(([name, taka, capacity]) => ({
+            event_id: saved.id,
+            name,
+            price_minor: taka * 100,
+            capacity,
+          })),
+        ),
+      );
+    return { id: saved.id, slug: saved.slug, version };
+  }
+  const move = async (person, event, action, feedback = null) => {
+    ({ version: event.version } = unwrap(
+      `${action} ${event.slug}`,
+      await person.db.rpc("transition_event", {
+        p_id: event.id,
+        p_version: event.version,
+        p_action: action,
+        p_feedback: feedback,
+      }),
+    ));
+    return event;
+  };
+  const publish = async (host, event) => {
+    const saved = await draft(host, event);
+    await move(host, saved, "submit");
+    return move(admin, saved, "publish");
+  };
+  /** One block of numbered seats, as the older editor made it. */
+  const block =
+    (host, [rows, columns]) =>
+    async (id) => {
+      const { data } = await host.db
+        .from("event_ticket_categories")
+        .select("id,name,price_minor")
+        .eq("event_id", id);
+      return {
+        room: null,
+        categories: data,
+        sections: [
+          {
+            name: "Main",
+            category: 0,
+            level: "floor",
+            beside: false,
+            rows,
+            columns,
+            aisles: columns >= 10 ? [columns / 2] : [],
+            accessible: ["A1"],
+            blocked: [],
+          },
+        ],
+      };
+    };
+
+  const now = Date.now();
+  const at = (days, hour, minutes) => {
+    const midnight =
+      Math.floor((now + 6 * 3_600_000) / day) * day - 6 * 3_600_000;
+    const start = midnight + days * day + hour * 3_600_000;
+    return {
+      starts_at: new Date(start).toISOString(),
+      ends_at: new Date(start + minutes * 60_000).toISOString(),
+    };
+  };
+  /** @type {Record<string, { id: string; slug: string; version: number }>} */
+  const events = {};
+  for (const event of demoEvents(now)) {
+    if (event.poster.art === undefined) continue;
+    const host = event.host === "sports" ? people.sports : people.host;
+    events[event.key] = await publish(host, {
+      ...event,
+      layout: event.seats && block(host, event.seats),
+    });
+  }
+  for (const film of films)
+    events[film.key] = await publish(people.host, {
+      title: film.title,
+      description: `${film.text}\n\nDemo listing for a course project. The film, cinema and prices are made up.`,
+      category: "movie",
+      venue: ["Lantern Cinema", "Road 27, Dhanmondi", "Dhaka"],
+      sessions: [0, 1, 2, 4, 7, 9].flatMap((offset) =>
+        [14, 18, 21].map((hour) => at(film.opens + offset, hour, 120)),
+      ),
+      tickets: [["Standard seat", 450, 96]],
+      layout: block(people.host, [8, 12]),
+      poster: { art: film.art },
+    });
+  events["the-last-ferry"] = await publish(people.host, {
+    title: "Two Storeys High",
+    description:
+      "A play in two acts about one night on a river crossing, with live music from the wings.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+    category: "other",
+    venue: ["Meghna Hall", "Shahbagh", "Dhaka"],
+    sessions: [at(3, 19, 120), at(4, 19, 120)],
+    tickets: [["Stalls seat", 1200, 280]],
+    layout: async (id) => ({
+      room: "auditorium",
+      categories: [
+        ...(
+          await people.host.db
+            .from("event_ticket_categories")
+            .select("id,name,price_minor")
+            .eq("event_id", id)
+        ).data,
+        { id: null, name: "Balcony seat", price_minor: 70_000 },
+      ],
+      sections: [
+        {
+          name: "Stalls",
+          category: 0,
+          level: "floor",
+          beside: false,
+          rows: 14,
+          columns: 20,
+          aisles: [5, 15],
+          accessible: ["A1", "A2", "A19", "A20"],
+          blocked: ["N9", "N10", "N11", "N12"],
+        },
+        {
+          name: "Balcony",
+          category: 1,
+          level: "balcony",
+          beside: false,
+          rows: 6,
+          columns: 20,
+          aisles: [10],
+          accessible: [],
+          blocked: [],
+        },
+      ],
+    }),
+    poster: { art: 4 },
+  });
+  events["supper-club"] = await publish(people.host, {
+    title: "Supper Club Trio",
+    description:
+      "A jazz trio in a very small room. Four places.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+    category: "concert",
+    venue: ["Basement 27", "Road 11, Banani", "Dhaka"],
+    sessions: [at(6, 20, 90)],
+    tickets: [["Table place", 900, 4]],
+    poster: { art: 5 },
+  });
+
+  // What only the host sees, one of each state.
+  const sketch = (title, extra = {}) => ({
+    title,
+    description: "Local bands on a small stage by the river.",
+    category: "concert",
+    venue: ["Boat Club Lawn", "Ashulia Road", "Dhaka"],
+    sessions: [at(20, 18, 180)],
+    tickets: [["General admission", 400, 200]],
+    ...extra,
+  });
+  events.draft = await draft(people.host, {
+    ...sketch("Rooftop Rehearsal"),
+    description: "",
+    venue: ["", "", ""],
+  });
+  events.pending = await move(
+    people.host,
+    await draft(
+      people.host,
+      sketch("Riverside Sessions", { poster: { art: 0 } }),
+    ),
+    "submit",
+  );
+  events.pendingSports = await move(
+    people.sports,
+    await draft(
+      people.sports,
+      sketch("Dawn Badminton Open", { category: "sports", poster: { art: 1 } }),
+    ),
+    "submit",
+  );
+  events.returned = await move(
+    people.host,
+    await draft(people.host, sketch("Lantern Parade")),
+    "submit",
+  );
+  await move(
+    admin,
+    events.returned,
+    "request_changes",
+    "Say which gate opens first, and add the street address.",
+  );
+  await people.host.api(`manage/events/${events["the-last-ferry"].id}/promos`, {
+    id: null,
+    version: null,
+    campaign: {
+      code: "FERRY10",
+      kind: "percent",
+      value: 10,
+      starts_at: new Date(now - day).toISOString(),
+      ends_at: new Date(now + 20 * day).toISOString(),
+      minimum_subtotal_minor: 0,
+      usage_limit: 100,
+      per_customer_limit: 2,
+      enabled: true,
+    },
+  });
+  await apply(
+    applicant,
+    "Old Town Puppet Theatre",
+    accounts.applicant,
+    "We put on puppet shows for schools and families in Old Dhaka, about twice a month.",
+  );
+
+  // What customers have done.
+  const availability = async (event, nth = 0) => {
+    const { event: found } = await customer.api(`events/${event.slug}`);
+    const sessions = [...found.sessions].sort((a, b) =>
+      a.starts_at.localeCompare(b.starts_at),
+    );
+    return customer.api(`sessions/${sessions[nth].id}/availability`);
+  };
+  const hold = async (person, event, { seats = [], tickets = 0, nth = 0 }) => {
+    const hall = await availability(event, nth);
+    const { reservation } = await person.api("reservations", {
+      session_id: hall.session_id,
+      idempotency_key: randomUUID(),
+      seat_ids: seats.map((name) => {
+        const found = hall.seats.find((seat) =>
+          [seat.label, `${seat.section} ${seat.label}`].includes(name),
+        );
+        return found.id;
+      }),
+      general_admission: tickets
+        ? [
+            {
+              category_id: hall.categories.find(
+                ({ kind }) => kind === "general_admission",
+              ).id,
+              quantity: tickets,
+            },
+          ]
+        : [],
+    });
+    return reservation;
+  };
+  const pay = async (person, booking, outcome = "succeeded") => {
+    const { attempt } = await person.api(
+      `reservations/${booking.id}/payment-attempts`,
+      {
+        idempotency_key: randomUUID(),
+        quote_version: booking.quote_version ?? 1,
+        refund_policy_id: booking.refund_policy.id,
+      },
+    );
+    await person.api(
+      `reservations/${booking.id}/payment-attempts/${attempt.id}/demo`,
+      { outcome },
+    );
+    return booking;
+  };
+  const refund = async (person, booking, count, outcome) => {
+    const path = `reservations/${booking.id}/care`;
+    const { care } = await person.api(path);
+    const chosen = care.options.filter((o) => o.eligible).slice(0, count);
+    await person.api(path, {
+      action: "refund",
+      idempotency_key: randomUUID(),
+      ticket_ids: chosen.map(({ id }) => id),
+      mode: care.mode,
+      amount_minor: chosen.reduce((sum, o) => sum + o.refund_minor, 0),
+      change_id: care.schedule?.id ?? null,
+    });
+    const { care: after } = await person.api(path);
+    if (outcome)
+      await person.api(path, {
+        action: "demo",
+        refund_id: after.refunds.find(({ state }) => state !== "succeeded").id,
+        outcome,
+      });
+  };
+  /** The host calls a session off or moves it. */
+  const change = async (person, event, action, days, reason) => {
+    const path = `host/events/${event.id}/operations`;
+    const { operations } = await person.api(path);
+    const [session] = [...operations.sessions].sort((a, b) =>
+      a.starts_at.localeCompare(b.starts_at),
+    );
+    await person.api(path, {
+      action,
+      idempotency_key: randomUUID(),
+      session_id: session.id,
+      reason,
+      new_start:
+        action === "reschedule"
+          ? new Date(Date.parse(session.starts_at) + days * day).toISOString()
+          : null,
+      expected: {
+        [session.id]: {
+          revision: session.revision,
+          starts_at: session.starts_at,
+          ends_at: session.ends_at,
+        },
+      },
+    });
+  };
+  /** @type {Record<string, { id: string }>} */
+  const bookings = {};
+  bookings.theatre = await pay(
+    customer,
+    await hold(customer, events["the-last-ferry"], {
+      seats: ["Stalls F9", "Stalls F10", "Balcony A10"],
+    }),
+  );
+  bookings.film = await pay(
+    customer,
+    await hold(customer, events["last-ferry-to-barishal"], {
+      seats: ["E6", "E7"],
+    }),
+  );
+  bookings.kites = await pay(
+    customer,
+    await hold(customer, events["kite-day"], { tickets: 2 }),
+  );
+  for (const [key, seats] of [
+    ["monsoon-static", ["C3", "C4", "C5", "F8", "F9"]],
+    ["the-last-ferry", ["Stalls C8", "Stalls C9", "Stalls G4", "Balcony B3"]],
+    ["last-ferry-to-barishal", ["D5", "D6", "D7", "D8", "G2", "G3"]],
+    ["five-a-side-final", ["A1", "A2", "B6"]],
+  ])
+    await pay(guest, await hold(guest, events[key], { seats }));
+  // Nothing left in the small room, so the customer waits for a place.
+  bookings.full = await pay(
+    guest,
+    await hold(guest, events["supper-club"], { tickets: 4 }),
+  );
+  const club = await availability(events["supper-club"]);
+  await customer.api("waitlist", {
+    action: "join",
+    session_id: club.session_id,
+    category_id: club.categories[0].id,
+    quantity: 1,
+  });
+  await refund(customer, bookings.kites, 1, "succeeded");
+  bookings.fair = await pay(
+    guest,
+    await hold(guest, events["kite-day"], { tickets: 3 }),
+  );
+  await refund(guest, bookings.fair, 1, "uncertain");
+  bookings.moved = await pay(
+    customer,
+    await hold(customer, events["strings-after-dark"], { seats: ["B5", "B6"] }),
+  );
+  await change(
+    people.host,
+    events["strings-after-dark"],
+    "reschedule",
+    3,
+    "The hall needs a repair to its roof that week.",
+  );
+  bookings.off = await pay(
+    customer,
+    await hold(customer, events["tape-ball-cup"], { tickets: 2 }),
+  );
+  await change(
+    people.sports,
+    events["tape-ball-cup"],
+    "cancel",
+    0,
+    "The ground is flooded.",
+  );
+  /** The same work that npm run worker:post-purchase does. */
+  const work = async () => {
+    for (const name of ["run_waitlist_sweep", "deliver_notices"])
+      unwrap(name, await service.rpc(name, { p_limit: 50 }));
+  };
+  await work();
+  // The last thing: a hold runs out ten minutes after this.
+  bookings.hold = await hold(customer, events["monsoon-static"], {
+    seats: ["D5", "D6"],
+  });
+  return { events, bookings, people, work };
+}

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import * as DialogPrimitive from "radix-ui/dialog";
 import { DialogCloseButton, DialogOverlay } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 

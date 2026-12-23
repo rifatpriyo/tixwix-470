@@ -201,8 +201,10 @@ export function SeatMap({
 }) {
   const plan = useMemo(() => seatPlan(seats, sections), [seats, sections]);
   const [large, setLarge] = useState(false);
-  /** The map is wider than the page and scrolls sideways. */
-  const [scrolls, setScrolls] = useState(false);
+  /** The map is wider than the page and scrolls sideways. Null until that has
+      been measured: the seats wait for it, because placing hundreds of them
+      twice takes a slow phone most of a second. */
+  const [scrolls, setScrolls] = useState<boolean | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const hint = useId();
   const about = useId();
@@ -331,7 +333,8 @@ export function SeatMap({
             aria-describedby={hint}
             onKeyDown={move}
           >
-            {plan.bands.map((band, index) => (
+            {/* The width of the plan does not depend on the seats in it. */}
+            {(scrolls === null ? [] : plan.bands).map((band, index) => (
               <div
                 key={band.key}
                 role="rowgroup"

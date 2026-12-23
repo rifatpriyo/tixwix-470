@@ -88,6 +88,8 @@ export type Database = {
         event_id: string;
         inventory_kind: "numbered" | "general_admission";
       }>;
+      /** Only what the site reads from it. */
+      bookings: Table<{ id: string; confirmed_event_title: string | null }>;
     };
     Views: { event_details: { Row: EventDetail; Relationships: [] } };
     Functions: {

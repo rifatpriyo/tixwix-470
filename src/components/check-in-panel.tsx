@@ -16,7 +16,7 @@ import {
   SpeakerLoudIcon,
   SpeakerOffIcon,
 } from "@radix-ui/react-icons";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import * as DialogPrimitive from "radix-ui/dialog";
 import { DoorResult } from "@/components/door-result";
 import { QrScanner } from "@/components/qr-scanner";
 import { Badge } from "@/components/ui/badge";

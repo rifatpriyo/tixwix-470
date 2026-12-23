@@ -16,6 +16,10 @@ export const calledOff = (booking: MyBooking) =>
   !!booking.tickets?.length &&
   booking.tickets.every(({ status }) => status === "canceled");
 
+/** The date changed, and the tickets do not work before the visitor answers. */
+export const needsAnswer = (booking: MyBooking) =>
+  !!booking.tickets?.some(({ status }) => status === "schedule_hold");
+
 /** Soonest first, then what is over, latest first. */
 export function splitBookings<T extends ConfirmedBooking>(
   bookings: T[],

@@ -1,4 +1,5 @@
-import { eventInput, submissionSchema, type EventInput } from "@/lib/events";
+import { submissionSchema } from "@/lib/event-schemas";
+import { eventInput, type EventInput } from "@/lib/events";
 import type { CheckInResult } from "@/lib/checkout";
 import { labDraft, labEvents } from "./fixtures";
 import type { LayoutInput, SeatingLayout } from "@/lib/seating";

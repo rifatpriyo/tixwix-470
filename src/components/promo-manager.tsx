@@ -11,6 +11,7 @@ import {
 import { Field } from "@/components/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
 import { RecordTable } from "@/components/ui/record-table";
@@ -276,10 +277,8 @@ function CampaignForm({
             hint="Blank means no limit."
           />
           <label className="flex min-h-11 items-center gap-2.5 text-sm font-medium @lg:col-span-full">
-            <input
+            <Checkbox
               name="enabled"
-              type="checkbox"
-              className="size-5 accent-primary"
               defaultChecked={campaign?.enabled ?? true}
             />
             Campaign enabled

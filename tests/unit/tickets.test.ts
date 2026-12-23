@@ -2,10 +2,18 @@ import jsqr from "jsqr";
 import sharp, { type Sharp } from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import type { ConfirmedBooking, Ticket } from "@/lib/checkout";
-import { calledOff, daysAway, splitBookings } from "@/lib/my-tickets";
+import {
+  calledOff,
+  daysAway,
+  needsAnswer,
+  splitBookings,
+} from "@/lib/my-tickets";
+import { noticeAbout, type Notice } from "@/lib/post-purchase";
 import { ticketDocument, ticketQr } from "@/lib/ticket-document";
 import type { CheckoutRepository } from "@/repositories/checkout";
+import type { PostPurchaseRepository } from "@/repositories/post-purchase";
 import { CheckoutService } from "@/services/checkout";
+import { PostPurchaseService } from "@/services/post-purchase";
 
 const code = "1A2B3C4D5E6F70818293A4B5C6D7E8F9";
 const ticket: Ticket = {
@@ -174,5 +182,82 @@ describe("my tickets", () => {
     expect(found[0].tickets).toEqual([{ label: "Main D5", status: "valid" }]);
     expect(found[1].tickets).toBeUndefined();
     expect(JSON.stringify(found)).not.toContain(code);
+  });
+  it("puts seats in the order people count in", async () => {
+    const bookingTickets = async () =>
+      ["F10", "F9", "E12", "F1"].map((label) => ({ ...ticket, label }));
+    const found = await service({ bookingTickets }).bookingTickets("a");
+    expect(found.map(({ label }) => label)).toEqual(["E12", "F1", "F9", "F10"]);
+  });
+  it("knows when a changed date waits for an answer", () => {
+    const booked = (status: Ticket["status"]) => ({
+      ...booking("a", "2027-01-05T12:00:00Z"),
+      tickets: [{ label: "D5", status }],
+    });
+    expect(needsAnswer(booked("schedule_hold"))).toBe(true);
+    for (const status of ["valid", "canceled", "refund_pending"] as const)
+      expect(needsAnswer(booked(status))).toBe(false);
+    expect(needsAnswer(booking("a", "2027-01-05T12:00:00Z"))).toBe(false);
+  });
+});
+
+describe("notifications (mocked database)", () => {
+  const notice = (id: string, about: Partial<Notice>): Notice => ({
+    id,
+    kind: "cancellation",
+    title: "Session canceled",
+    message: "The hall has no power.",
+    booking_id: null,
+    waitlist_id: null,
+    delivered_at: "2027-01-05T12:00:00Z",
+    read_at: null,
+    ...about,
+  });
+  const sent = [
+    notice("1", { booking_id: "b1" }),
+    notice("2", { booking_id: "b2" }),
+    notice("3", { waitlist_id: "w1" }),
+    notice("4", {}),
+  ];
+  const inbox = (repository: Partial<PostPurchaseRepository>) =>
+    new PostPurchaseService(repository as PostPurchaseRepository, {
+      id: "1",
+      email: "a@example.com",
+      roles: ["customer"],
+    }).inbox(1);
+  it("say which event they are about, as far as it is known", async () => {
+    const bookedEvents = vi.fn(async () => [
+      { id: "b1", confirmed_event_title: "Port City Final" },
+      // Held, but never paid for.
+      { id: "b2", confirmed_event_title: null },
+    ]);
+    const run = vi.fn(async (name: string) =>
+      name === "notification_inbox"
+        ? sent
+        : [{ id: "w1", event_title: "Paper Lantern Planet" }],
+    ) as unknown as PostPurchaseRepository["run"];
+    const found = await inbox({ run, bookedEvents });
+    expect(found.map(({ event_title }) => event_title)).toEqual([
+      "Port City Final",
+      undefined,
+      "Paper Lantern Planet",
+      undefined,
+    ]);
+    expect(bookedEvents).toHaveBeenCalledWith(["b1", "b2"]);
+  });
+  it("still arrive when the events cannot be looked up", async () => {
+    const run = vi.fn(async (name: string) => {
+      if (name === "notification_inbox") return sent;
+      throw new Error("offline");
+    }) as unknown as PostPurchaseRepository["run"];
+    const bookedEvents = async () => Promise.reject(new Error("offline"));
+    expect(await inbox({ run, bookedEvents })).toEqual(sent);
+  });
+  it("do not repeat a name the message has already", () => {
+    const event_title = "Port City Final";
+    expect(noticeAbout(notice("1", { event_title }))).toBe(event_title);
+    const message = "Your tickets for Port City Final are ready.";
+    expect(noticeAbout(notice("1", { event_title, message }))).toBeNull();
+    expect(noticeAbout(notice("1", {}))).toBeNull();
   });
 });

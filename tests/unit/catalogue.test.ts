@@ -5,7 +5,8 @@ import {
   dateRange,
   needsFullSearch,
 } from "@/lib/catalogue";
-import { catalogueSchema, dhakaDay, dhakaTime, fromPrice } from "@/lib/events";
+import { catalogueSchema } from "@/lib/event-schemas";
+import { dhakaDay, dhakaTime, fromPrice } from "@/lib/events";
 import { EventRepository } from "@/repositories/events";
 
 const parse = (query: Record<string, string> = {}) =>

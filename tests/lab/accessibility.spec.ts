@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { faults } from "../support/axe";
 import { open } from "./open";
 
 const screens = [
@@ -97,18 +97,7 @@ for (const theme of ["dark", "light"])
       await open(page, `/lab/${screen}`);
       // Seats and prices arrive after the page.
       await page.waitForLoadState("networkidle");
-      const { violations } = await new AxeBuilder({ page })
-        .exclude("nextjs-portal")
-        // The placeholder makes room for a page, which brings its own heading.
-        .disableRules(screen === "work-loading" ? ["page-has-heading-one"] : [])
-        .analyze();
-      expect(
-        violations.flatMap(({ id, nodes }) =>
-          nodes.map(({ target, failureSummary }) => ({
-            id,
-            target: target.join(" "),
-            failureSummary,
-          })),
-        ),
-      ).toEqual([]);
+      // The placeholder makes room for a page, which brings its own heading.
+      const without = screen === "work-loading" ? ["page-has-heading-one"] : [];
+      expect(await faults(page, without)).toEqual([]);
     });

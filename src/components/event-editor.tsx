@@ -23,10 +23,10 @@ import {
   previewEvent,
   type DraftValues,
 } from "@/lib/event-draft";
+import { draftSchema } from "@/lib/event-schemas";
 import {
   categories,
   dhakaDate,
-  draftSchema,
   posterUrl,
   type EventDetail,
   type EventRecord,
@@ -333,6 +333,15 @@ export function EventEditor({
     defaultValue: start.values[name],
     error: errors[name],
   });
+  // Why the event cannot be submitted yet, though the draft itself is saved.
+  const hallNotSaved = (
+    <>
+      The hall has unsaved changes.{" "}
+      <a href="#save-seating" className="text-link">
+        Save it before you submit
+      </a>
+    </>
+  );
 
   return (
     <div className="grid items-start gap-x-12 gap-y-12 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
@@ -382,7 +391,7 @@ export function EventEditor({
           noValidate
           aria-busy={!!busy}
           // Fields come to rest clear of the header and the bar below.
-          className="[&_:is(input,select,textarea)]:scroll-mt-28 [&_:is(input,select,textarea)]:scroll-mb-40"
+          className="[&_:is(input,select,textarea)]:scroll-my-9"
           onSubmit={(e) => {
             e.preventDefault();
             void save({ ...values, ...typedIn(e.currentTarget) });
@@ -578,7 +587,7 @@ export function EventEditor({
             </section>
           )}
         </div>
-        <div className="sticky bottom-0 z-10 -mx-4 mt-10 flex flex-wrap items-center gap-x-5 gap-y-3 border-t bg-background px-4 py-3 sm:-mx-0 sm:px-0">
+        <div className="bottom-bar sticky bottom-0 z-10 -mx-4 mt-10 flex flex-wrap items-center gap-x-5 gap-y-3 border-t bg-background px-4 py-3 sm:-mx-0 sm:px-0">
           <p
             ref={status}
             role="status"
@@ -598,7 +607,13 @@ export function EventEditor({
                     className="shrink-0 text-primary"
                   />
                 )}
-                <span>{message.text}</span>
+                <span>
+                  {message.text === saved && hall ? (
+                    <>Draft saved. {hallNotSaved}</>
+                  ) : (
+                    message.text
+                  )}
+                </span>
               </>
             )}
           </p>
@@ -609,7 +624,7 @@ export function EventEditor({
                 : dirty
                   ? "Unsaved changes. Save them before you submit."
                   : hall
-                    ? "The hall has unsaved changes. "
+                    ? hallNotSaved
                     : !record
                       ? "Nothing is saved yet."
                       : record.status === "published"
@@ -617,11 +632,6 @@ export function EventEditor({
                         : left
                           ? "Saved. "
                           : "Everything is saved."}
-              {!locked && !dirty && hall && (
-                <a href="#save-seating" className="text-link">
-                  Save it before you submit
-                </a>
-              )}
               {/* On a phone the list is far below. */}
               {record &&
                 !dirty &&

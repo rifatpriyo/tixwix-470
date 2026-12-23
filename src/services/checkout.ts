@@ -10,6 +10,7 @@ import type {
   demoOutcome,
 } from "@/lib/checkout";
 import { AppError } from "@/lib/errors";
+import { byLabel } from "@/lib/utils";
 import { CheckoutRepository } from "@/repositories/checkout";
 import { requireRole } from "@/services/authorization";
 import {
@@ -55,9 +56,9 @@ export class CheckoutService {
     this.requireManager();
     return this.repository.saveCampaign(event, input);
   }
-  bookingTickets(booking: string) {
+  async bookingTickets(booking: string) {
     requireRole(this.viewer, "customer");
-    return this.repository.bookingTickets(booking);
+    return byLabel(await this.repository.bookingTickets(booking));
   }
   ticket(id: string) {
     requireRole(this.viewer, "customer");

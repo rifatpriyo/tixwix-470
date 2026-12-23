@@ -8,7 +8,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StubCard } from "@/components/ui/stub-card";
 import { listed } from "@/lib/best-seats";
 import { dhakaDay, dhakaTime, textLang, type EventLook } from "@/lib/events";
-import { calledOff, daysAway, type MyBooking } from "@/lib/my-tickets";
+import {
+  calledOff,
+  daysAway,
+  needsAnswer,
+  type MyBooking,
+} from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
 
 /** "3 tickets: D4, D5 and D6", as far as it is known. */
@@ -23,6 +28,24 @@ function Admissions({ booking }: { booking: MyBooking }) {
       </span>{" "}
       <span lang={textLang(names.join())}>{listed(names)}</span>
     </p>
+  );
+}
+
+/** The tickets are on hold until the visitor accepts the new date or not. */
+function DateChanged({ booking }: { booking: MyBooking }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 rounded-lg bg-warning-soft px-3.5 py-1 text-sm text-warning-soft-foreground">
+      <p className="py-1 font-medium">
+        The date changed. Your tickets are on hold until you answer.
+      </p>
+      <Link
+        href={`/checkout/${booking.id}/tickets#booking-options`}
+        className="inline-flex min-h-9 items-center rounded-sm font-semibold underline underline-offset-4"
+      >
+        Answer now
+        <span className="sr-only"> for {booking.event_title}</span>
+      </Link>
+    </div>
   );
 }
 
@@ -102,6 +125,7 @@ export function NextBooking({
           <div className="mt-3">
             <Admissions booking={booking} />
           </div>
+          {needsAnswer(booking) && <DateChanged booking={booking} />}
         </div>
       </div>
     </StubCard>
@@ -142,6 +166,7 @@ function BookingRow({
         ) : (
           <Admissions booking={booking} />
         )}
+        {needsAnswer(booking) && <DateChanged booking={booking} />}
       </div>
       <TicketsLink
         booking={booking}

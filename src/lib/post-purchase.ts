@@ -192,7 +192,13 @@ export type Notice = {
   waitlist_id: string | null;
   delivered_at: string;
   read_at: string | null;
+  /** The event it is about, when that is known. The database does not send
+      it with the notification. */
+  event_title?: string;
 };
+/** The event's name, unless the message says it already. */
+export const noticeAbout = ({ event_title, message }: Notice) =>
+  event_title && !message.includes(event_title) ? event_title : null;
 export type ReviewQueues = {
   refunds: RefundRecord[];
   legacy_reviews: {

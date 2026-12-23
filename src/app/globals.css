@@ -1,6 +1,24 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Bangla letters without the width axis: 152 KB instead of 438 KB. Bangla
+   headings are therefore a little wider than Latin ones. The descriptors must
+   stay the same as in the package's wdth.css, so that browsers see one family
+   and take this file, the last one, for these letters. */
+@font-face {
+  font-family: "Anek Bangla Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  src: url("../../node_modules/@fontsource-variable/anek-bangla/files/anek-bangla-bengali-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8,
+    U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC,
+    U+A8F1;
+}
+
 /* "House lights" design system. docs/ui-overhaul/PLAN.md explains the idea.
    Components use the names in @theme below, never a raw colour. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -187,6 +205,14 @@ body:has([data-workspace]) {
     scrollbar-color: var(--border-strong) transparent;
     /* Keeps anchors clear of the sticky header. */
     scroll-padding-top: 5rem;
+    /* The same for a bar at the bottom, so that it never hides what the
+       keyboard has reached. */
+    &:has(.bottom-bar) {
+      scroll-padding-bottom: 8rem;
+    }
+    &:has(.bottom-bar textarea) {
+      scroll-padding-bottom: 13rem;
+    }
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
@@ -222,6 +248,7 @@ body:has([data-workspace]) {
   }
   p {
     @apply leading-relaxed;
+    text-wrap: pretty;
   }
 }
 
@@ -253,6 +280,34 @@ body:has([data-workspace]) {
   /* Text fields share one look, whichever element draws them. */
   .control {
     @apply w-full min-w-0 rounded-md border border-input bg-field px-3 text-base text-foreground transition-colors placeholder:text-muted-foreground hover:border-foreground/60 disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-destructive md:text-sm;
+  }
+
+  /* A box or radio button to tick. High contrast mode gets the browser's own,
+     because it takes our colours away. */
+  .tick {
+    @apply inline-grid cursor-pointer appearance-none place-content-center border border-input bg-field transition-colors checked:border-primary checked:bg-primary hover:not-checked:border-foreground/60 disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  .tick::before {
+    content: "";
+    width: 0.75rem;
+    height: 0.75rem;
+    background: var(--primary-foreground);
+    clip-path: polygon(12% 46%, 0 60%, 40% 96%, 100% 20%, 87% 7%, 39% 69%);
+    visibility: hidden;
+  }
+  .tick[type="radio"]::before {
+    clip-path: circle(36%);
+  }
+  .tick:checked::before {
+    visibility: visible;
+  }
+  @media (forced-colors: active) {
+    .tick {
+      appearance: auto;
+    }
+    .tick::before {
+      content: none;
+    }
   }
 
   /* A ticket stub: two notches where it tears, joined by a perforation.

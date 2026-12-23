@@ -14,17 +14,21 @@ import type { WaitlistEntry } from "@/lib/post-purchase";
 import type { Inventory } from "@/lib/reservations";
 
 export function WaitlistJoin({ inventory }: { inventory: Inventory }) {
-  const [category, setCategory] = useState("");
+  const left = (id: string) =>
+    inventory.categories.find((item) => item.id === id)?.remaining ??
+    inventory.seats.filter((seat) => seat.available && seat.category_id === id)
+      .length;
+  // Nothing to choose when the only kind of ticket is sold out.
+  const [category, setCategory] = useState(() => {
+    const [only, ...others] = inventory.categories;
+    return only && !others.length && !left(only.id) ? only.id : "";
+  });
   const [quantity, setQuantity] = useState(1);
   const [joined, setJoined] = useState(false);
   const field = useId();
   const { run, busy, error } = usePostPurchaseAction("/api/waitlist");
   const chosen = inventory.categories.find((item) => item.id === category);
-  const available =
-    chosen?.remaining ??
-    inventory.seats.filter(
-      (seat) => seat.available && seat.category_id === category,
-    ).length;
+  const available = left(category);
   const enough = !!chosen && quantity <= available;
   return (
     <form

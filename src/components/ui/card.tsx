@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Slot } from "radix-ui";
+import * as Slot from "radix-ui/slot";
 import { cn } from "@/lib/utils";
 
 /** `interactive` is for a card that is one link; pair it with `asChild`. */

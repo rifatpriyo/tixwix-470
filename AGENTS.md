@@ -10,7 +10,7 @@ F2 (sections, a balcony, several prices, up to 600 seats) works only where the o
 
 Still partial, so do not call them complete: F9 (no real payment gateway) and F19 (only "best seats together").
 
-The interface is being redesigned in parts. `docs/ui-overhaul/PLAN.md` is the owner's request for that work and describes the design direction. Do one part at a time, when asked.
+The interface was redesigned in seven parts. `docs/ui-overhaul/PLAN.md` is the owner's request and describes the design direction. `docs/ui-overhaul/RESULT.md` records what was done, how it was tested and what is still untested: correct it when that changes.
 
 Preserve existing work and unrelated changes. Never reset a shared/production database. Do not commit credentials, `.env.local`, generated browser reports, or privileged keys.
 

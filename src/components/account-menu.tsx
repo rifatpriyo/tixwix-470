@@ -7,7 +7,7 @@ import {
   HamburgerMenuIcon,
   PersonIcon,
 } from "@radix-ui/react-icons";
-import { Popover } from "radix-ui";
+import * as Popover from "radix-ui/popover";
 import { HouseLights } from "@/components/house-lights";
 import { Logout } from "@/components/logout";
 import { buttonVariants } from "@/components/ui/button";
