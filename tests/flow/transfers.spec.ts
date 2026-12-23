@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import type { Ticket } from "../../src/lib/checkout";
 import { apiAs, buy, checkIn, deliverNotices } from "./api";
-import { onlyTheStandIn, person, seed, signIn } from "./support";
+import { button, fits, onlyTheStandIn, person, seed, signIn } from "./support";
 
-// Giving a ticket to somebody else, all over the API. The database is embedded
-// and has the real migrations, so its rules are the real ones.
+// Giving a ticket to somebody else: over the API, and from the ticket page. The
+// database is embedded and has the real migrations, so its rules are the real ones.
 test.beforeAll(({ request }) => onlyTheStandIn(request));
 
 async function people(request: Parameters<typeof seed>[0]) {
@@ -285,4 +285,86 @@ test("a holder never learns what the ticket cost or who paid how", async ({
           /price|amount|minor|total|currency|promo|discount|payment|paid|refund/,
         );
   }
+});
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  test("sends a ticket from its page, takes it back and sends it again", async ({
+    page,
+    request,
+  }) => {
+    const { event, buyer, friend } = await people(request);
+    const bought = await buy(buyer, event.slug, { seats: ["D1", "D2"] });
+    const [ticket, kept] = bought.tickets;
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn(page, person(event, "customer"));
+    await page.goto(`/checkout/${bought.booking}/tickets`);
+    const dialog = page.getByRole("dialog");
+    const card = page.getByRole("listitem", { name: "Main D1", exact: true });
+    const send = async (address: string) => {
+      await button(page, "Send ticket 1").tap();
+      await dialog.getByLabel("Their email address").fill(address);
+      await button(page, "Send offer").tap();
+    };
+
+    await send(buyer.email);
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "This is your own address, and you already have this ticket.",
+    );
+    await button(page, "Go back").tap();
+    // Nobody has this address, and the page says just the same.
+    await send("nobody-yet@example.test");
+    await expect(dialog).toHaveAccessibleName(
+      "Waiting for nobody-yet@example.test",
+    );
+    await fits(page);
+    await button(page, "Take offer back").tap();
+    await expect(dialog).toHaveCount(0);
+    await expect(button(page, "Send ticket 1")).toBeFocused();
+    await expect(card.getByText("You took the offer back.")).toBeVisible();
+
+    await send(friend.email);
+    await expect(dialog).toHaveAccessibleName(`Waiting for ${friend.email}`);
+    await button(page, "Close").tap();
+    const waiting = card.getByText(`Waiting for ${friend.email}`);
+    await expect(waiting).toBeFocused();
+    // Nothing has changed at the door yet.
+    await expect(
+      card.getByRole("img", { name: /^Admission QR/ }),
+    ).toBeVisible();
+    await page.getByRole("checkbox", { name: /Main D1/ }).tap();
+    await button(page, "Review cancellation").tap();
+    await expect(
+      page.getByText(`Your offer to ${friend.email} ends too.`),
+    ).toBeVisible();
+    await button(page, "Go back").tap();
+
+    // They accept while the page is still open, so taking it back is too late.
+    const { offers } = (await friend.send("transfers")).body;
+    expect(offers).toHaveLength(1);
+    await friend.send(`transfers/${offers[0].id}`, { action: "accept" });
+    await button(page, "Take offer back for ticket 1").tap();
+    await expect(
+      card.getByText("It was too late: they have accepted the ticket."),
+    ).toBeFocused();
+    await expect(card.getByText("Passed on", { exact: true })).toBeVisible();
+    await expect(card).toContainText(friend.email);
+    await expect(card.getByRole("img")).toHaveCount(0);
+    await expect(card.getByRole("link")).toHaveCount(0);
+    await expect(page.getByText("You passed this ticket on.")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Download ticket 2" }),
+    ).toHaveAttribute("href", `/api/tickets/${kept.id}/download`);
+    await fits(page);
+
+    await page.goto("/dashboard/tickets");
+    const upcoming = page.getByRole("region", { name: "Upcoming" });
+    await expect(upcoming).toContainText("1 ticket: Main D2. 1 passed on.");
+    const [held] = (await friend.send("transfers")).body.tickets;
+    expect(held).toMatchObject({ id: ticket.id, status: "valid" });
+  });
 });
