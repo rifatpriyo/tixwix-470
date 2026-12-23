@@ -1,7 +1,16 @@
 import { expect, test } from "@playwright/test";
 import type { Ticket } from "../../src/lib/checkout";
 import { apiAs, buy, checkIn, deliverNotices } from "./api";
-import { button, fits, onlyTheStandIn, person, seed, signIn } from "./support";
+import { randomUUID } from "node:crypto";
+import {
+  button,
+  fits,
+  onlyTheStandIn,
+  person,
+  scan,
+  seed,
+  signIn,
+} from "./support";
 
 // Giving a ticket to somebody else: over the API, and from the ticket page. The
 // database is embedded and has the real migrations, so its rules are the real ones.
@@ -267,6 +276,19 @@ test("a holder never learns what the ticket cost or who paid how", async ({
     page.getByRole("heading", { name: "The ticket is yours" }).first(),
   ).toBeVisible();
   friend.seen.push(await page.content());
+  // The pages of the tickets themselves, and of an offer.
+  await page.goto(`/tickets/${second.id}`);
+  await expect(page.getByRole("img", { name: /^Admission QR/ })).toHaveCount(2);
+  await expect(page.getByText("From customer")).toBeVisible();
+  await expect(
+    page.getByText("Refunds go to the person who bought the tickets."),
+  ).toBeVisible();
+  friend.seen.push(await page.content());
+  await page.goto(`/${offers[1]}`);
+  await expect(
+    page.getByRole("heading", { name: "The ticket is yours" }),
+  ).toBeVisible();
+  friend.seen.push(await page.content());
 
   const keys = (value: unknown): string[] =>
     value && typeof value === "object"
@@ -293,6 +315,76 @@ test.describe("on a phone", () => {
     isMobile: true,
     hasTouch: true,
   });
+  test("somebody without an account gets a ticket that opens the door", async ({
+    page,
+    request,
+  }) => {
+    const { event, host, buyer } = await people(request);
+    const bought = await buy(buyer, event.slug, { seats: ["A3", "A4"] });
+    const [ticket] = bought.tickets;
+    const email = `new-${randomUUID().slice(0, 8)}@example.test`;
+    const { body } = await buyer.send(`tickets/${ticket.id}/transfer`, {
+      email,
+    });
+    const link = `/transfers/${body.transfer.id}`;
+    const main = page.getByRole("main");
+    const title = page.getByRole("heading", { level: 1 });
+
+    const first = await page.goto(link);
+    expect(first?.status()).toBe(200);
+    await expect(title).toHaveText("A ticket may be waiting for you");
+    // Nothing gives away that there is an offer, not even in the source.
+    const source = await page.content();
+    for (const secret of [ticket.event_title, ticket.label, email])
+      expect(source).not.toContain(secret);
+    await main.getByRole("link", { name: "Create account" }).tap();
+    await page.getByLabel("Your name").fill("Arif Hossain");
+    await page.getByLabel("Email address").fill(email);
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill(`${randomUUID()}Aa1!`);
+    await button(page, "Create account").tap();
+
+    await expect(page).toHaveURL(new RegExp(`${link}$`));
+    await expect(title).toHaveText("customer wants to give you a ticket");
+    await expect(main).toContainText(ticket.event_title);
+    await expect(main).toContainText("Main A3");
+    await expect(page.locator("meta[name=robots]")).toHaveAttribute(
+      "content",
+      "noindex",
+    );
+    await fits(page);
+    await button(page, "Accept ticket").tap();
+    await expect(title).toHaveText("The ticket is yours");
+    await expect(title).toBeFocused();
+    await expect(page.locator(".ticket-out")).toHaveCount(1);
+    // The page has caught up with the database, and it is still there.
+    await expect(button(page, "Accept ticket")).toHaveCount(0);
+    await fits(page);
+    await main.getByRole("link", { name: "Show my ticket" }).tap();
+
+    await expect(page).toHaveURL(new RegExp(`/tickets/${ticket.id}$`));
+    await expect(main.getByText("From customer")).toBeVisible();
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await expect(main).not.toContainText(/BDT/);
+    await expect(
+      page.getByRole("link", { name: "Download ticket 1" }),
+    ).toHaveAttribute("href", `/api/tickets/${ticket.id}/download`);
+    await expect(button(page, "Send ticket 1")).toBeVisible();
+    await fits(page);
+    await page.getByRole("button", { name: /Show at the door/ }).tap();
+    const code = (await scan(page.getByTestId("door-code")))!;
+    expect(code).toMatch(/^[0-9A-F]{32}$/);
+    expect(code).not.toBe(ticket.code);
+    const door = (shown: string) =>
+      checkIn(host, event.event_id, bought.session, shown);
+    expect(await door(ticket.code)).toEqual({
+      status: "invalid",
+      reason: "transferred",
+    });
+    expect(await door(code)).toMatchObject({ status: "accepted" });
+  });
+
   test("sends a ticket from its page, takes it back and sends it again", async ({
     page,
     request,
@@ -367,4 +459,152 @@ test.describe("on a phone", () => {
     const [held] = (await friend.send("transfers")).body.tickets;
     expect(held).toMatchObject({ id: ticket.id, status: "valid" });
   });
+});
+
+test("an existing customer finds the offer, accepts it and passes the ticket on", async ({
+  page,
+  request,
+}) => {
+  const { event, buyer, friend, stranger } = await people(request);
+  const bought = await buy(buyer, event.slug, { seats: ["B3", "B4"] });
+  const [ticket, kept] = bought.tickets;
+  const offer = async (who: typeof buyer, id: string, email: string) => {
+    const { body } = await who.send(`tickets/${id}/transfer`, { email });
+    return `/transfers/${body.transfer.id}`;
+  };
+  const link = await offer(buyer, ticket.id, friend.email);
+  await deliverNotices(request);
+  const main = page.getByRole("main");
+  const title = page.getByRole("heading", { level: 1 });
+
+  // The wrong account: the same page as for a link that leads nowhere.
+  await signIn(page, person(event, "other"));
+  const texts = [];
+  for (const path of [
+    link,
+    `/transfers/${randomUUID()}`,
+    "/transfers/no-id-at-all",
+  ]) {
+    expect((await page.goto(path))?.status()).toBe(404);
+    await expect(title).toHaveText("There is no offer here for you");
+    texts.push(await main.innerText());
+  }
+  expect(new Set(texts).size).toBe(1);
+  expect(texts[0]).toContain(stranger.email);
+  expect((await page.goto(`/tickets/${ticket.id}`))?.status()).toBe(404);
+  await expect(title).toHaveText("You do not have this ticket");
+
+  // From there to the right one, and straight back to the offer.
+  await page.goto(link);
+  await button(page, "Use another account").click();
+  await expect(page).toHaveURL(
+    new RegExp(`/login\\?next=${encodeURIComponent(link)}$`),
+  );
+  const { email, password } = person(event, "customer_b");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await button(page, "Sign in").click();
+  await expect(page).toHaveURL(new RegExp(`${link}$`));
+  await expect(title).toHaveText("customer wants to give you a ticket");
+
+  // It waits in every place that somebody may look at.
+  for (const path of ["/dashboard", "/dashboard/tickets"]) {
+    await page.goto(path);
+    await expect(main.getByRole("heading", { level: 2 }).first()).toHaveText(
+      "A ticket is waiting for you",
+    );
+  }
+  await page.goto("/dashboard/notifications");
+  await expect(page.getByRole("link", { name: "Open offer" })).toHaveAttribute(
+    "href",
+    link,
+  );
+  await page.goto("/dashboard");
+  await page.getByRole("link", { name: /^See the offer/ }).click();
+  await expect(page).toHaveURL(new RegExp(`${link}$`));
+  await button(page, "Accept ticket").focus();
+  await page.keyboard.press("Enter");
+  await expect(title).toHaveText("The ticket is yours");
+  await expect(title).toBeFocused();
+
+  await deliverNotices(request);
+  await page.goto("/dashboard/tickets");
+  await expect(
+    page.getByRole("region", { name: /waiting for you/ }),
+  ).toHaveCount(0);
+  const upcoming = page.getByRole("region", { name: "Upcoming" });
+  await expect(upcoming).toContainText("1 ticket: Main B3");
+  await expect(upcoming).toContainText("From customer");
+  await page.goto("/dashboard/notifications");
+  await page.getByRole("link", { name: "Open ticket" }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/tickets/${ticket.id}$`));
+
+  // They pass it on, and it is accepted before they change their mind. There is
+  // no ticket to show any more, so the offer says what happened.
+  const next = await offer(friend, ticket.id, stranger.email);
+  await page.reload();
+  await expect(page.getByText(`Waiting for ${stranger.email}`)).toBeVisible();
+  await stranger.send(next.slice(1), { action: "accept" });
+  await button(page, "Take offer back for ticket 1").click();
+  await expect(page).toHaveURL(new RegExp(`${next}$`));
+  await expect(title).toHaveText("Your ticket was accepted");
+  await expect(main).toContainText(`${stranger.email} has it now`);
+  await page.goto(link);
+  await expect(title).toHaveText("You accepted this ticket");
+  await expect(main.getByRole("link", { name: "Show my ticket" })).toHaveCount(
+    0,
+  );
+  await expect(main).not.toContainText(stranger.email);
+  await page.goto(`/tickets/${ticket.id}`);
+  await expect(title).toHaveText("You do not have this ticket");
+  expect(kept.status).toBe("valid");
+});
+
+test("the sender's page follows the offer, and a buyer's ticket is with its booking", async ({
+  page,
+  request,
+}) => {
+  const { event, buyer, friend } = await people(request);
+  const bought = await buy(buyer, event.slug, { seats: ["C3"] });
+  const [ticket] = bought.tickets;
+  const offer = async () => {
+    const { body } = await buyer.send(`tickets/${ticket.id}/transfer`, {
+      email: friend.email,
+    });
+    return `/transfers/${body.transfer.id}`;
+  };
+  const title = page.getByRole("heading", { level: 1 });
+  // Signed out, a ticket's address leads back to the ticket.
+  await page.goto(`/tickets/${ticket.id}`);
+  const { email, password } = person(event, "customer");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await button(page, "Sign in").click();
+  await expect(page).toHaveURL(
+    new RegExp(`/checkout/${bought.booking}/tickets$`),
+  );
+
+  const taken = await offer();
+  await page.goto(taken);
+  await expect(title).toHaveText(`Waiting for ${friend.email}`);
+  await button(page, "Take offer back").click();
+  await expect(title).toHaveText("You took the offer back");
+  await expect(title).toBeFocused();
+  await expect(page.getByText("The ticket is still yours.")).toBeVisible();
+
+  const declined = await offer();
+  await friend.send(declined.slice(1), { action: "decline" });
+  await page.goto(declined);
+  await expect(title).toHaveText("They said no");
+
+  const accepted = await offer();
+  await page.goto(accepted);
+  await friend.send(accepted.slice(1), { action: "accept" });
+  await button(page, "Take offer back").click();
+  await expect(title).toHaveText("Your ticket was accepted");
+  await expect(page.getByText("Your answer came too late.")).toBeVisible();
+  // The older offers do not say "still yours" now.
+  await page.goto(taken);
+  await expect(title).toHaveText("You took the offer back");
+  await expect(page.getByText("still yours")).toHaveCount(0);
 });

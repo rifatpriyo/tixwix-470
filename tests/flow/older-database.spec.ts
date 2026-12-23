@@ -55,6 +55,10 @@ test("says that tickets cannot be sent, and everything else still works", async 
   await expect(page.getByRole("checkbox", { name: /Main A1/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Download/ })).toHaveCount(2);
   await expect(page.getByRole("button", { name: /Send/ })).toHaveCount(0);
+  // The addresses of the feature lead nowhere, or to the booking.
+  expect((await page.goto(`/${unknown}`))?.status()).toBe(404);
+  await page.goto(`/tickets/${tickets[0].id}`);
+  await expect(page).toHaveURL(new RegExp(`/checkout/${booking}/tickets$`));
   await page.goto("/dashboard/notifications");
   // The older inbox sends no title, so the site looks it up in the booking.
   await expect(page.getByText(title).first()).toBeVisible();

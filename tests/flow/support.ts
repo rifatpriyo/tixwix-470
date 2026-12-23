@@ -3,8 +3,11 @@ import {
   type APIRequestContext,
   type Browser,
   type BrowserContextOptions,
+  type Locator,
   type Page,
 } from "@playwright/test";
+import jsqr from "jsqr";
+import sharp from "sharp";
 import type { TestUser } from "../support/event-users";
 
 export const standIn = "http://127.0.0.1:54390";
@@ -25,6 +28,14 @@ export async function signIn(page: Page, { email, password }: TestUser) {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await button(page, "Sign in").click();
   await expect(page).toHaveURL(/\/dashboard$/);
+}
+/** Reads the code in a picture of the page, as a scanner at the door does. */
+export async function scan(target: Locator) {
+  const { data, info } = await sharp(await target.screenshot())
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return jsqr(new Uint8ClampedArray(data), info.width, info.height)?.data;
 }
 /** A browser of their own for one more person. */
 export async function another(
