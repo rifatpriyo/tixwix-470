@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { verifyCheckout } from "./checkout.mjs";
 import { verifyPostPurchase } from "./post-purchase.mjs";
 import { verifySeating, verifySeatingUpgrade } from "./seating.mjs";
+import { verifyTransfers } from "./transfers.mjs";
 const directory = resolve(".qa", `postgres-${randomUUID()}`);
 mkdirSync(directory, { recursive: true });
 const port = Number(process.env.TIXWIX_TEST_PG_PORT ?? 55439);
@@ -442,6 +443,7 @@ try {
   });
   await verifyPostPurchase({ owner, rpc, as, ids, hold, check });
   await verifySeating({ owner, rpc, as, ids, check, hold });
+  await verifyTransfers({ owner, rpc, ids, check, hold });
   await owner.query("create database upgrade");
   const old = new Client({ ...config, database: "upgrade" });
   await old.connect();
