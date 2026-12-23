@@ -5,8 +5,13 @@ import type { ConfirmedBooking, Ticket } from "@/lib/checkout";
 import {
   calledOff,
   daysAway,
+  givenTickets,
   needsAnswer,
+  ownTickets,
+  passedOn,
   splitBookings,
+  stillOn,
+  type MyEntry,
 } from "@/lib/my-tickets";
 import { noticeAbout, type Notice } from "@/lib/post-purchase";
 import { ticketDocument, ticketQr } from "@/lib/ticket-document";
@@ -199,6 +204,76 @@ describe("my tickets", () => {
       expect(needsAnswer(booked(status))).toBe(false);
     expect(needsAnswer(booking("a", "2027-01-05T12:00:00Z"))).toBe(false);
   });
+  it("counts a ticket that was passed on as somebody else's", () => {
+    const booked = (...statuses: Ticket["status"][]) => ({
+      ...booking("a", "2027-01-05T12:00:00Z"),
+      tickets: statuses.map((status, n) => ({ label: `D${n}`, status })),
+    });
+    const some = booked("passed_on", "valid");
+    expect(ownTickets(some)?.map(({ label }) => label)).toEqual(["D1"]);
+    expect([passedOn(some), stillOn(some)]).toEqual([false, true]);
+    // None left: not the next event, but nobody called it off either.
+    for (const none of [
+      booked("passed_on", "passed_on"),
+      booked("passed_on", "canceled"),
+    ])
+      expect([passedOn(none), calledOff(none), stillOn(none)]).toEqual([
+        true,
+        false,
+        false,
+      ]);
+    const off = booked("canceled");
+    expect([passedOn(off), stillOn(off)]).toEqual([false, false]);
+    // Nothing is known about the tickets, so nothing is said about them.
+    const unknown = booking("a", "2027-01-05T12:00:00Z");
+    expect(ownTickets(unknown)).toBeUndefined();
+    expect([passedOn(unknown), stillOn(unknown)]).toEqual([false, true]);
+  });
+  it("lists what somebody was given once for each session, among the bookings", () => {
+    const given = (
+      id: string,
+      session_id: string,
+      starts_at: string,
+      label: string,
+      received_from: string | null,
+    ): Ticket => ({
+      ...ticket,
+      id,
+      booking_id: null,
+      event_id: "e",
+      session_id,
+      starts_at,
+      label,
+      transfer: { refusal: null, offer: null, passed_to: null, received_from },
+    });
+    const entries = givenTickets([
+      given("t1", "s1", "2027-01-06T12:00:00Z", "F10", "Nusrat"),
+      given("t2", "s2", "2027-01-08T12:00:00Z", "A1", null),
+      given("t3", "s1", "2027-01-06T12:00:00Z", "F9", "Nusrat"),
+      given("t4", "s1", "2027-01-06T12:00:00Z", "F11", "Arif"),
+    ]);
+    expect(entries).toMatchObject([
+      { id: "t2", from: [] },
+      {
+        id: "t3",
+        session_id: "s1",
+        event_id: "e",
+        from: ["Nusrat", "Arif"],
+        tickets: [{ label: "F9" }, { label: "F10" }, { label: "F11" }],
+      },
+    ]);
+    expect(JSON.stringify(entries)).not.toContain(code);
+    const { upcoming } = splitBookings<MyEntry>(
+      [
+        booking("last", "2027-01-09T12:00:00Z"),
+        booking("first", "2027-01-05T12:00:00Z"),
+        ...entries,
+      ],
+      now,
+    );
+    expect(upcoming.map(({ id }) => id)).toEqual(["first", "t3", "t2", "last"]);
+    expect(upcoming.every(stillOn)).toBe(true);
+  });
 });
 
 describe("notifications (mocked database)", () => {
@@ -244,6 +319,24 @@ describe("notifications (mocked database)", () => {
       undefined,
     ]);
     expect(bookedEvents).toHaveBeenCalledWith(["b1", "b2"]);
+  });
+  it("keep the title that the database sends, and look up only the others", async () => {
+    const bookedEvents = vi.fn(async () => [
+      { id: "b2", confirmed_event_title: "Port City Final" },
+    ]);
+    const run = vi.fn(async () => [
+      // Somebody who was given a ticket has no booking to look it up in.
+      notice("1", { ticket_id: "t1", event_title: "Two Storeys High" }),
+      notice("2", { booking_id: "b1", event_title: "Kite Day" }),
+      notice("3", { booking_id: "b2" }),
+    ]) as unknown as PostPurchaseRepository["run"];
+    const found = await inbox({ run, bookedEvents });
+    expect(found.map(({ event_title }) => event_title)).toEqual([
+      "Two Storeys High",
+      "Kite Day",
+      "Port City Final",
+    ]);
+    expect(bookedEvents).toHaveBeenCalledWith(["b2"]);
   });
   it("still arrive when the events cannot be looked up", async () => {
     const run = vi.fn(async (name: string) => {

@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { apiAs, buy, checkIn, deliverNotices } from "./api";
+import { onlyTheStandIn, person, seed, signIn } from "./support";
+
+// Only for playwright.flow-older.config.ts, whose database does not have
+// 20261224090000_ticket_transfers.sql. The site must work there as it did before.
+test.beforeAll(({ request }) => onlyTheStandIn(request));
+
+test("says that tickets cannot be sent, and everything else still works", async ({
+  page,
+  request,
+}) => {
+  const event = await seed(request);
+  const buyer = await apiAs(request, person(event, "customer"));
+  const host = await apiAs(request, person(event, "host"));
+  const { booking, session, tickets } = await buy(buyer, event.slug, {
+    seats: ["A1", "A2"],
+  });
+  for (const ticket of tickets) expect(ticket).not.toHaveProperty("transfer");
+
+  expect(await buyer.send("transfers?page=1")).toMatchObject({
+    status: 200,
+    body: { offers: [], tickets: [], page: 1, has_more: false },
+  });
+  const unknown = `transfers/${randomUUID()}`;
+  expect((await buyer.send(unknown)).status).toBe(404);
+  for (const reply of [
+    await buyer.send(`tickets/${tickets[0].id}/transfer`, {
+      email: "friend@example.test",
+    }),
+    await buyer.send(unknown, { action: "accept" }),
+  ])
+    expect(reply).toMatchObject({
+      status: 503,
+      body: { error: "Tickets cannot be sent on this site yet." },
+    });
+  const file = await buyer.send(`tickets/${tickets[0].id}/download`);
+  expect(file.status).toBe(200);
+  await deliverNotices(request);
+
+  await signIn(page, person(event, "customer"));
+  const title = tickets[0].event_title;
+  await expect(
+    page.getByRole("region", { name: "Your next event" }),
+  ).toContainText(title);
+  await expect(page.getByText("We couldn’t load this.")).toHaveCount(0);
+  await page.goto("/dashboard/tickets");
+  await expect(page.getByRole("region", { name: "Upcoming" })).toContainText(
+    "2 tickets: Main A1 and Main A2",
+  );
+  await page.getByRole("link", { name: "View tickets" }).click();
+  await expect(page).toHaveURL(new RegExp(`/checkout/${booking}/tickets$`));
+  await expect(page.getByRole("img", { name: /^Admission QR/ })).toHaveCount(2);
+  await expect(page.getByRole("checkbox", { name: /Main A1/ })).toBeVisible();
+  await page.goto("/dashboard/notifications");
+  // The older inbox sends no title, so the site looks it up in the booking.
+  await expect(page.getByText(title).first()).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open booking" }).first(),
+  ).toBeVisible();
+
+  const operations = await host.send(
+    `host/events/${event.event_id}/operations`,
+  );
+  expect(operations.status).toBe(200);
+  expect(operations.body.operations.sessions[0]).not.toHaveProperty(
+    "passed_on",
+  );
+  expect(
+    await checkIn(host, event.event_id, session, tickets[0].code),
+  ).toMatchObject({ status: "accepted" });
+  expect(await checkIn(host, event.event_id, session, "0".repeat(32))).toEqual({
+    status: "invalid",
+  });
+});
