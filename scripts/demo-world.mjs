@@ -1,7 +1,8 @@
 // Fills the stand-in database (tests/support/stand-in.mjs) with a believable
 // week: hosts, published events, drafts, bookings, refunds and a waitlist.
 // Everything goes through the site's own steps, so nothing here can show a state
-// that the real site could not reach. Used by scripts/demo-site.mjs.
+// that the real site could not reach. Used by scripts/demo-site.mjs and by
+// tests/flow/accessibility.spec.ts.
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -76,6 +77,7 @@ export async function fillWorld(standIn, site) {
       `Sign in ${email}`,
       await db.auth.signInWithPassword({ email, password }),
     );
+    let cookie = "";
     people[name] = {
       id: user.id,
       db,
@@ -93,6 +95,23 @@ export async function fillWorld(standIn, site) {
         if (!reply.ok)
           throw new Error(`${path}: ${reply.status} ${JSON.stringify(answer)}`);
         return answer;
+      },
+      /** Opens a page in this person's session. */
+      async visit(path) {
+        if (!cookie) {
+          const reply = await fetch(`${site}/api/auth/login`, {
+            method: "POST",
+            headers: { Origin: site, "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          cookie = reply.headers
+            .getSetCookie()
+            .map((line) => line.split(";")[0])
+            .join("; ");
+        }
+        const reply = await fetch(site + path, { headers: { cookie } });
+        if (!reply.ok) throw new Error(`${path}: ${reply.status}`);
+        await reply.text();
       },
     };
   }
@@ -560,12 +579,15 @@ export async function fillWorld(standIn, site) {
     0,
     "The ground is flooded.",
   );
-  // The same work that npm run worker:post-purchase does.
-  for (const work of ["run_waitlist_sweep", "deliver_notices"])
-    unwrap(work, await service.rpc(work, { p_limit: 50 }));
+  /** The same work that npm run worker:post-purchase does. */
+  const work = async () => {
+    for (const name of ["run_waitlist_sweep", "deliver_notices"])
+      unwrap(name, await service.rpc(name, { p_limit: 50 }));
+  };
+  await work();
   // The last thing: a hold runs out ten minutes after this.
   bookings.hold = await hold(customer, events["monsoon-static"], {
     seats: ["D5", "D6"],
   });
-  return { events, bookings, people };
+  return { events, bookings, people, work };
 }

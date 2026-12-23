@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { standInEnv } from "./tests/support/stand-in-env.mjs";
 
 // Buys, uses and refunds tickets in the real app. The database is embedded, and
 // tests/support/stand-in.mjs answers in place of Supabase, so no project, key
@@ -33,15 +34,7 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 120000,
       // These win over .env.local.
-      env: {
-        APP_URL: site,
-        NEXT_PUBLIC_SUPABASE_URL: standIn,
-        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_standin",
-        TIXWIX_DEMO_PAYMENTS: "true",
-        TIXWIX_DEMO_PAYMENT_SECRET: "only-for-the-stand-in-0123456789abcdef",
-        TIXWIX_PAYMENT_SERVICE_KEY: "sb_secret_standin",
-        TIXWIX_WORKER_SERVICE_KEY: "sb_secret_standin",
-      },
+      env: standInEnv(site, standIn),
     },
   ],
 });
