@@ -839,7 +839,7 @@ export function labCare(kind: LabTickets): BookingCare {
 }
 /** Bookings from every part of "My tickets". */
 export function labMyBookings(): MyBooking[] {
-  const [music, , film, comedy, sport, , , talk] = labEvents();
+  const [music, bangla, film, comedy, sport, , , talk] = labEvents();
   const booking = (
     index: number,
     event: EventDetail,
@@ -859,6 +859,10 @@ export function labMyBookings(): MyBooking[] {
     booking(0, music, at(2, 19), seats("Main D5", "Main D6", "Standing floor")),
     booking(1, film, at(4, 18), seats("Main F7", "Main F8")),
     booking(2, comedy, at(9, 20), [{ label: "Seat", status: "canceled" }]),
+    booking(7, bangla, at(11, 19), [
+      { label: "Lawn", status: "schedule_hold" },
+      { label: "Lawn", status: "schedule_hold" },
+    ]),
     booking(3, talk, at(16, 17)),
     booking(4, sport, at(-3, 15)),
     booking(5, film, at(-12, 18)),
@@ -894,6 +898,18 @@ export const labNotices = (): Notice[] => [
     waitlist_id: labId(10, 0),
     delivered_at: at(0, 9),
     read_at: null,
+    event_title: labEvents()[3].title,
+  },
+  {
+    id: labId(11, 2),
+    kind: "reschedule",
+    title: "Session rescheduled",
+    message: "The hall has no power on the first date. We are sorry.",
+    booking_id: labId(6, 7),
+    waitlist_id: null,
+    delivered_at: at(0, 8),
+    read_at: null,
+    event_title: labEvents()[1].title,
   },
   {
     id: labId(11, 1),

@@ -9,6 +9,7 @@ import {
   type SeatingInput,
 } from "@/lib/reservations";
 import { layoutSchema, type LayoutInput } from "@/lib/seating";
+import { byLabel } from "@/lib/utils";
 export class ReservationService {
   constructor(
     readonly repository: ReservationRepository,
@@ -18,9 +19,10 @@ export class ReservationService {
     requireRole(this.viewer, "customer");
     return this.repository.create(checkoutSchema.parse(input));
   }
-  get(id: string, release = false) {
+  async get(id: string, release = false) {
     requireRole(this.viewer, "customer");
-    return this.repository.get(id, release);
+    const booking = await this.repository.get(id, release);
+    return { ...booking, items: byLabel(booking.items) };
   }
   seating(event: string, input: SeatingInput) {
     requireRole(this.viewer, "host");

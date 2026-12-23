@@ -233,7 +233,7 @@ function ChangeForm({
             />
             <FieldHelp
               id={`${name}-reason`}
-              hint={`Name the event. The notification says only “${cancel ? "Session canceled" : "Session rescheduled"}” and then your words.`}
+              hint={`Ticket holders read this in a notification, under “${cancel ? "Session canceled" : "Session rescheduled"}” and the event’s name.`}
             />
           </div>
         </fieldset>

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
-import { dhakaDate } from "@/lib/events";
-import type { Notice } from "@/lib/post-purchase";
+import { dhakaDate, textLang } from "@/lib/events";
+import { noticeAbout, type Notice } from "@/lib/post-purchase";
 import { cn } from "@/lib/utils";
 
 export function NotificationCard({ notice }: { notice: Notice }) {
@@ -19,6 +19,7 @@ export function NotificationCard({ notice }: { notice: Notice }) {
     if (read && answered.current) state.current?.focus();
   }, [read]);
   const link = "text-link inline-flex min-h-9 items-center text-sm";
+  const about = noticeAbout(notice);
   return (
     <article className="relative py-5 pl-5">
       {!read && (
@@ -45,7 +46,17 @@ export function NotificationCard({ notice }: { notice: Notice }) {
           (Asia/Dhaka)
         </p>
       </div>
-      <p className="mt-1 max-w-prose text-sm break-words">{notice.message}</p>
+      {about && (
+        <p lang={textLang(about)} className="mt-1 text-sm font-medium">
+          {about}
+        </p>
+      )}
+      <p
+        lang={textLang(notice.message)}
+        className="mt-1 max-w-prose text-sm break-words"
+      >
+        {notice.message}
+      </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden">
         {notice.booking_id && (
           <Link
