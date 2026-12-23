@@ -16,16 +16,11 @@ export default async function Login({
   return (
     <div className="page grid gap-10 md:grid-cols-2">
       <div className="max-w-md pt-3">
-        <p className="mb-5 text-sm font-medium text-primary">Welcome back</p>
-        <h1 className="page-title">
-          Your people.
-          <br />
-          Your experiences.
-        </h1>
+        <h1 className="page-title">Welcome back</h1>
         <p className="mt-5 text-muted-foreground">
           {back
             ? "Sign in and you go straight back to where you were."
-            : "Sign in to manage your account, follow your host application, or review organizer submissions."}
+            : "Your tickets, refunds and waitlists are in your account. So are the events you host."}
         </p>
       </div>
       <section className="panel w-full max-w-lg">

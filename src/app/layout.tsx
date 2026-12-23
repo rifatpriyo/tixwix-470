@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   // Share images need a whole address.
   metadataBase: new URL(appOrigin("http://localhost:3000")),
   title: {
-    default: "TixWix | Good things happen together",
+    default: "TixWix | Tickets for events in Bangladesh",
     template: "%s | TixWix",
   },
   description:
