@@ -28,7 +28,7 @@ export default async function MyTickets({
   const service = new CheckoutService(new CheckoutRepository(db), viewer);
   // eslint-disable-next-line react-hooks/purity -- rendered once, on the server.
   const now = Date.now();
-  const [bookings, { tickets }] = await Promise.all([
+  const [bookings, { offers, tickets }] = await Promise.all([
     service.allBookings(),
     new TransferService(new TransferRepository(db), viewer).allReceived(),
   ]);
@@ -47,6 +47,7 @@ export default async function MyTickets({
   const next = detailed.find(stillOn);
   return (
     <MyTicketsView
+      offers={offers}
       upcoming={detailed}
       past={past.slice((page - 1) * pageSize, page * pageSize)}
       look={next ? await entryLook(context, next) : null}

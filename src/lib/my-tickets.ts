@@ -80,8 +80,10 @@ export const passedOn = (entry: MyEntry) =>
 export const stillOn = (entry: MyEntry) =>
   !calledOff(entry) && !passedOn(entry);
 
-/** The date changed, and the tickets do not work before the visitor answers. */
+/** The date changed, and the tickets do not work before the visitor answers.
+    Only a buyer is asked. */
 export const needsAnswer = (entry: MyEntry) =>
+  !isGiven(entry) &&
   !!entry.tickets?.some(({ status }) => status === "schedule_hold");
 
 /** Soonest first, then what is over, latest first. */

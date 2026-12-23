@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { TicketOffers } from "@/components/ticket-offers";
 import { Pages } from "@/components/pages";
 import { EventPoster } from "@/components/event-poster";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,7 @@ import {
   stillOn,
   type MyEntry,
 } from "@/lib/my-tickets";
+import type { Transfer } from "@/lib/transfers";
 import { cn } from "@/lib/utils";
 
 /** "3 tickets: D4, D5 and D6. 1 passed on.", as far as it is known. */
@@ -38,6 +40,23 @@ function Admissions({ booking }: { booking: MyEntry }) {
         <>
           . <span className="whitespace-nowrap">{passed} passed on.</span>
         </>
+      )}
+    </p>
+  );
+}
+
+/** Who gave the tickets, on what this person did not buy. */
+function From({ booking }: { booking: MyEntry }) {
+  if (!isGiven(booking)) return null;
+  const names = listed(booking.from);
+  return (
+    <p className="mt-1 text-sm break-words">
+      {names ? (
+        <>
+          From <span lang={textLang(names)}>{names}</span>
+        </>
+      ) : (
+        "Given to you"
       )}
     </p>
   );
@@ -68,10 +87,15 @@ function TicketsLink({
   booking: MyEntry;
   className: string;
 }) {
-  // What somebody was given has no page of its own yet, and no booking.
-  if (isGiven(booking)) return null;
   return (
-    <Link href={`/checkout/${booking.id}/tickets`} className={className}>
+    <Link
+      href={
+        isGiven(booking)
+          ? `/tickets/${booking.id}`
+          : `/checkout/${booking.id}/tickets`
+      }
+      className={className}
+    >
       View tickets
       <span className="sr-only"> for {booking.event_title}</span>
     </Link>
@@ -138,6 +162,7 @@ export function NextBooking({
           </p>
           <div className="mt-3">
             <Admissions booking={booking} />
+            <From booking={booking} />
           </div>
           {needsAnswer(booking) && <DateChanged booking={booking} />}
         </div>
@@ -184,6 +209,7 @@ function BookingRow({
         ) : (
           <Admissions booking={booking} />
         )}
+        <From booking={booking} />
         {needsAnswer(booking) && <DateChanged booking={booking} />}
       </div>
       <TicketsLink
@@ -195,6 +221,7 @@ function BookingRow({
 }
 
 export function MyTicketsView({
+  offers,
   upcoming,
   past,
   look,
@@ -202,6 +229,8 @@ export function MyTicketsView({
   page,
   pages,
 }: {
+  /** Tickets that other people want to give this person. */
+  offers?: Transfer[];
   /** Soonest first. */
   upcoming: MyEntry[];
   /** One page of the ones that are over, latest first. */
@@ -217,10 +246,11 @@ export function MyTicketsView({
   return (
     <>
       <PageHeader title="My tickets" />
+      <TicketOffers offers={offers} />
       {!upcoming.length && !past.length && page === 1 ? (
         <EmptyState
           title="No tickets yet"
-          description="Tickets you buy are kept here, with the code for the door."
+          description="Tickets you buy or are given are kept here, with the code for the door."
         >
           <Link href="/events" className={buttonVariants()}>
             Explore events

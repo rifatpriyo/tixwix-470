@@ -36,3 +36,22 @@ export type ReceivedTickets = { offers: Transfer[]; tickets: Ticket[] };
     has no `transfer`, and nobody can send it. */
 export const canSend = ({ status, transfer }: Ticket) =>
   status === "valid" && !!transfer && !transfer.refusal && !transfer.offer;
+
+/** "Balcony A10", or "Standing floor · Admission 2" where nobody has a seat. */
+export const ticketName = ({
+  is_numbered,
+  label,
+  category_name,
+  admission_number,
+}: Pick<
+  Transfer,
+  "is_numbered" | "label" | "category_name" | "admission_number"
+>) =>
+  is_numbered ? label : `${category_name} · Admission ${admission_number}`;
+
+/** How an offer ends for somebody who gives this answer in time. */
+export const answered: Record<TransferAction, TransferState> = {
+  accept: "accepted",
+  decline: "declined",
+  cancel: "canceled",
+};

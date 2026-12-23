@@ -1,10 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PaperPlaneIcon } from "@radix-ui/react-icons";
 import { Field } from "@/components/field";
+import { OfferActions } from "@/components/offer-actions";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
-import { ShareButton } from "@/components/share-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -119,48 +120,6 @@ function OfferForm({
   );
 }
 
-/** What can be done while a ticket waits for an answer. */
-function OfferActions({
-  offer,
-  ticket,
-  suffix = "",
-  busy,
-  onTakeBack,
-}: {
-  offer: Offer;
-  ticket: Ticket;
-  /** Tells the buttons of one card from those of the next. */
-  suffix?: string;
-  busy: boolean;
-  onTakeBack: () => void;
-}) {
-  return (
-    <div className="grid w-full min-w-0 gap-3">
-      <ShareButton
-        size="default"
-        // In the dialog it is what has to be done next.
-        variant={suffix ? "outline" : "default"}
-        className="flex min-w-0 flex-col items-stretch gap-0 text-center [&>[role=status]:not(:empty)]:mt-2"
-        title={`A ticket for ${ticket.event_title}`}
-        text={`I want to give you a ticket for ${ticket.event_title}. Sign in to TixWix with the address I sent it to, and accept it.`}
-        path={`/transfers/${offer.id}`}
-        aria-label={suffix ? `Share link${suffix}` : undefined}
-      >
-        Share link
-      </ShareButton>
-      <Button
-        variant="outline"
-        className="needs-script"
-        disabled={busy}
-        aria-label={suffix ? `Take offer back${suffix}` : undefined}
-        onClick={onTakeBack}
-      >
-        Take offer back
-      </Button>
-    </div>
-  );
-}
-
 const Failed = ({ error }: { error: string }) =>
   error && (
     <Notice tone="danger" role="alert">
@@ -179,6 +138,7 @@ export function SendTicket({
   /** Its number on the page, for the names of its buttons. */
   place: number;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   /** The answer to the form, until the page has it too. */
   const [sent, setSent] = useState<Offer | null>(null);
@@ -225,6 +185,10 @@ export function SendTicket({
     acted.current = true;
     void take.run({ action: "cancel" }, ({ transfer }) => {
       if (!transfer || transfer.state === "pending") return;
+      // Somebody who was given it has no card for it any more, and maybe no
+      // page. The offer's own page says what happened.
+      if (transfer.state === "accepted" && !ticket.booking_id)
+        return router.push(`/transfers/${transfer.id}`);
       setEnd(transfer.state);
       setSent(null);
       setOpen(false);
@@ -270,7 +234,7 @@ export function SendTicket({
           </div>
           <OfferActions
             offer={offer}
-            ticket={ticket}
+            event_title={ticket.event_title}
             suffix={` for ticket ${place}`}
             busy={take.busy}
             onTakeBack={takeBack}
@@ -322,7 +286,7 @@ export function SendTicket({
               </div>
               <OfferActions
                 offer={shown}
-                ticket={ticket}
+                event_title={ticket.event_title}
                 busy={take.busy}
                 onTakeBack={takeBack}
               />
