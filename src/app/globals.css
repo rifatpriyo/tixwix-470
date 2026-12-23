@@ -1,6 +1,24 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Bangla letters without the width axis: 152 KB instead of 438 KB. Bangla
+   headings are therefore a little wider than Latin ones. The descriptors must
+   stay the same as in the package's wdth.css, so that browsers see one family
+   and take this file, the last one, for these letters. */
+@font-face {
+  font-family: "Anek Bangla Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  src: url("../../node_modules/@fontsource-variable/anek-bangla/files/anek-bangla-bengali-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8,
+    U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC,
+    U+A8F1;
+}
+
 /* "House lights" design system. docs/ui-overhaul/PLAN.md explains the idea.
    Components use the names in @theme below, never a raw colour. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

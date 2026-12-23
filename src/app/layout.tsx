@@ -4,8 +4,8 @@ import "@fontsource/geist/400.css";
 import "@fontsource/geist/500.css";
 import "@fontsource/geist/600.css";
 import "@fontsource/geist/700.css";
-// Split by script: browsers fetch the 440 KB Bangla file only on pages that
-// contain Bangla text.
+// Split by script, and globals.css puts a smaller file in place of the Bangla
+// one. Browsers fetch it only on pages that contain Bangla text.
 import "@fontsource-variable/anek-bangla/wdth.css";
 import "./globals.css";
 import { Footer } from "@/components/footer";

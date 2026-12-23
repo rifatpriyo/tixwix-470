@@ -6,7 +6,7 @@ Prompt used:
 
 > Create a photorealistic editorial photograph for the TixWix event platform landing page. Portrait 4:5 composition. View from behind a small concert audience toward a distant stage, dramatic but restrained teal stage lighting, charcoal shadows, subtle film grain, authentic concert atmosphere. No identifiable celebrities, no logos, no text, no UI, no watermarks. This is decorative brand photography, not a specific real event. Keep a strong luminous stage in the upper middle and audience silhouettes in the bottom third.
 
-Geist fonts are self-hosted from `@fontsource/geist`; Radix icons supply interface icons. Headings and all Bangla text use Anek Bangla from `@fontsource-variable/anek-bangla` (SIL Open Font License 1.1, copyright 2021 The Anek Project Authors). Browsers fetch its 440 KB Bangla file only on pages that contain Bangla text.
+Geist fonts are self-hosted from `@fontsource/geist`; Radix icons supply interface icons. Headings and all Bangla text use Anek Bangla from `@fontsource-variable/anek-bangla` (SIL Open Font License 1.1, copyright 2021 The Anek Project Authors). Browsers fetch its 152 KB Bangla file only on pages that contain Bangla text. That file has no width axis; the one that has it is 438 KB.
 
 The 3D hall in `src/lib/hall` is made entirely in code. Its rooms, seats, stage, instruments and lamps are geometry, and its wood, carpet, brick and grass are drawn on canvases in `src/lib/hall/paint.ts`. No model, texture or lighting file is downloaded. The screen shows the event's own published poster. The five rooms are illustrations, not measured venues, and the page says so beside every seat view.
 
