@@ -9,10 +9,9 @@ import { EventRepository } from "@/repositories/events";
 import {
   catalogueSchema,
   draftSchema,
-  eventStatuses,
-  posterWidths,
   versionSchema,
-} from "@/lib/events";
+} from "@/lib/event-schemas";
+import { eventStatuses, posterWidths } from "@/lib/events";
 import { calendarFile } from "@/lib/calendar";
 import { AppError } from "@/lib/errors";
 import { smallCache } from "@/lib/small-cache";

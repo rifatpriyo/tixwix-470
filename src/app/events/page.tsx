@@ -1,4 +1,4 @@
-import { catalogueSchema } from "@/lib/events";
+import { catalogueSchema } from "@/lib/event-schemas";
 import { publicEvents } from "@/services/events";
 import { supabaseConfigured } from "@/lib/config";
 import { ExploreView } from "@/components/screens/explore-view";

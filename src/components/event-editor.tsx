@@ -23,10 +23,10 @@ import {
   previewEvent,
   type DraftValues,
 } from "@/lib/event-draft";
+import { draftSchema } from "@/lib/event-schemas";
 import {
   categories,
   dhakaDate,
-  draftSchema,
   posterUrl,
   type EventDetail,
   type EventRecord,

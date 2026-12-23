@@ -3,9 +3,8 @@ import {
   draftSchema,
   submissionSchema,
   catalogueSchema,
-  bdt,
-  dhakaInput,
-} from "@/lib/events";
+} from "@/lib/event-schemas";
+import { bdt, dhakaInput } from "@/lib/events";
 const draft = {
   title: "",
   description: "",

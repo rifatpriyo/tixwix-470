@@ -1,6 +1,7 @@
 import { HomeView } from "@/components/screens/home-view";
 import { supabaseConfigured } from "@/lib/config";
-import { catalogueSchema, type EventDetail } from "@/lib/events";
+import { catalogueSchema } from "@/lib/event-schemas";
+import { type EventDetail } from "@/lib/events";
 import { publicEvents } from "@/services/events";
 export const dynamic = "force-dynamic";
 
