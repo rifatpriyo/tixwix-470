@@ -145,6 +145,29 @@ test.describe("the seating editor", () => {
     await fits(page);
   });
 
+  test("says why a saved draft cannot be submitted yet", async ({ page }) => {
+    await open(page, "/lab/editor-draft");
+    const hall = seating(page);
+    await page.getByLabel("City", { exact: true }).fill("Dhaka");
+    await hall.getByRole("button", { name: /^Theatre with balcony/ }).click();
+    await button(page, "Save draft").click();
+    const status = page.getByRole("status");
+    await expect(status).toContainText(
+      "Draft saved. The hall has unsaved changes.",
+    );
+    await expect(
+      status.getByRole("link", { name: "Save it before you submit" }),
+    ).toBeVisible();
+    await expect(button(page, "Submit for review")).toBeDisabled();
+    await fits(page);
+    // Taking the template back leaves nothing in the way.
+    await hall.getByRole("button", { name: "Undo" }).click();
+    await expect(status).toHaveText(
+      "Draft saved. Submit it for review when you are ready.",
+    );
+    await expect(button(page, "Submit for review")).toBeEnabled();
+  });
+
   test("a template, a section and a price can be taken back", async ({
     page,
   }) => {

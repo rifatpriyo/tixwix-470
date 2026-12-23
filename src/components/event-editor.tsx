@@ -333,6 +333,15 @@ export function EventEditor({
     defaultValue: start.values[name],
     error: errors[name],
   });
+  // Why the event cannot be submitted yet, though the draft itself is saved.
+  const hallNotSaved = (
+    <>
+      The hall has unsaved changes.{" "}
+      <a href="#save-seating" className="text-link">
+        Save it before you submit
+      </a>
+    </>
+  );
 
   return (
     <div className="grid items-start gap-x-12 gap-y-12 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
@@ -598,7 +607,13 @@ export function EventEditor({
                     className="shrink-0 text-primary"
                   />
                 )}
-                <span>{message.text}</span>
+                <span>
+                  {message.text === saved && hall ? (
+                    <>Draft saved. {hallNotSaved}</>
+                  ) : (
+                    message.text
+                  )}
+                </span>
               </>
             )}
           </p>
@@ -609,7 +624,7 @@ export function EventEditor({
                 : dirty
                   ? "Unsaved changes. Save them before you submit."
                   : hall
-                    ? "The hall has unsaved changes. "
+                    ? hallNotSaved
                     : !record
                       ? "Nothing is saved yet."
                       : record.status === "published"
@@ -617,11 +632,6 @@ export function EventEditor({
                         : left
                           ? "Saved. "
                           : "Everything is saved."}
-              {!locked && !dirty && hall && (
-                <a href="#save-seating" className="text-link">
-                  Save it before you submit
-                </a>
-              )}
               {/* On a phone the list is far below. */}
               {record &&
                 !dirty &&
