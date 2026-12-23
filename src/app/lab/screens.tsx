@@ -7,6 +7,7 @@ import {
 } from "./gallery";
 import { HallStand } from "./hall-stand";
 import { LabCheckout } from "./lab-checkout";
+import { LabTicketPage } from "./lab-ticket-page";
 import {
   labApplication,
   labApplications,
@@ -28,7 +29,9 @@ import {
   labHost,
   labHostGroups,
   labManySessions,
+  labAddress,
   labMyBookings,
+  labPassedOn,
   labNotices,
   labOperations,
   labPayments,
@@ -71,7 +74,6 @@ import { EventView } from "@/components/screens/event-view";
 import { EventOperations } from "@/components/event-operations";
 import PageLoading from "@/components/page-loading";
 import { PromoManager } from "@/components/promo-manager";
-import { BookingTicketsView } from "@/components/screens/booking-tickets-view";
 import { DashboardView } from "@/components/screens/dashboard-view";
 import { ExploreView } from "@/components/screens/explore-view";
 import { HomeView } from "@/components/screens/home-view";
@@ -304,7 +306,14 @@ const hall =
       </Page>
     );
   };
-async function Tickets({ kind }: { kind: LabTickets }) {
+async function Tickets({
+  kind,
+  send,
+}: {
+  kind: LabTickets;
+  /** Opens "Send ticket" for the first ticket, and sends it to this address. */
+  send?: string;
+}) {
   const cards = await Promise.all(
     labTickets(kind).map(async (ticket) => ({
       ticket,
@@ -312,12 +321,12 @@ async function Tickets({ kind }: { kind: LabTickets }) {
     })),
   );
   return (
-    <BookingTicketsView
-      id={cards[0].ticket.booking_id!}
-      cards={cards}
-      care={labCare(kind)}
-      event={labEvents()[0]}
-      demo
+    <LabTicketPage
+      id={cards[0].ticket.booking_id ?? ""}
+      first={cards}
+      care={kind === "given" ? null : labCare(kind)}
+      event={labEvents()[kind === "sent-long" ? 1 : 0]}
+      send={send}
     />
   );
 }
@@ -466,6 +475,42 @@ export const screens: Record<string, Screen> = {
       ],
     ),
   ),
+  ...Object.fromEntries(
+    (
+      [
+        ["empty", "empty", "", "valid"],
+        ["wrong", "not an address", "arif@example", "valid"],
+        ["sending", "sending", "slow@example.com", "valid"],
+        ["refused", "refused", "refused@example.com", "valid"],
+        ["sent", "sent", "arif@example.com", "valid"],
+        ["long", "sent to a long address, Bangla", labAddress, "sent-long"],
+        ["given", "by somebody who was given it", "", "given"],
+      ] as const
+    ).map(([name, title, to, kind]): [string, Screen] => [
+      `send-${name}`,
+      {
+        title: `Send ticket, ${title}`,
+        render: () => <Tickets kind={kind} send={to} />,
+      },
+    ]),
+  ),
+  "my-tickets-passed-on": {
+    title: "My tickets, a booking passed on completely",
+    render: () => {
+      const now = Date.now();
+      return work(
+        "/dashboard/tickets",
+        <MyTicketsView
+          {...splitBookings(labPassedOn(), now)}
+          look={labEvents()[2]}
+          now={now}
+          page={1}
+          pages={1}
+        />,
+        ["customer"],
+      );
+    },
+  },
   "my-tickets": {
     title: "My tickets",
     render: () => {

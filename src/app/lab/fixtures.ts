@@ -1,5 +1,6 @@
 import type { Ticket } from "@/lib/checkout";
 import type { MyBooking } from "@/lib/my-tickets";
+import type { Transfer } from "@/lib/transfers";
 import type { HostApplication, Review } from "@/lib/domain";
 import { dateRange, sessionToShow } from "@/lib/catalogue";
 import type {
@@ -722,16 +723,79 @@ export const labTicketPages = {
   uncertain: "refund under review",
   rescheduled: "new date to accept or decline",
   canceled: "canceled by the organizer",
+  sent: "one waiting for an answer, one passed on",
+  "sent-long": "sent to long addresses, Bangla",
+  given: "given by somebody else",
+  started: "after the session started",
+  older: "before the migration for sending them",
 };
 export type LabTickets = keyof typeof labTicketPages;
-export function labTickets(kind: LabTickets): Ticket[] {
+/** The longest address there can be before the @, and a long name after it. */
+export const labAddress = `${"nusrat.jahan.of.the.monsoon.static.fan.club".padEnd(64, "x")}@a-very-long-name-for-a-mail-server.example.com`;
+/** An offer of a lab ticket, as the API answers with it. */
+export const labTransfer = (
+  ticket: number,
+  to_email: string,
+  state: Transfer["state"] = "pending",
+): Transfer => {
   const event = labEvents()[0];
+  return {
+    id: labId(14, ticket),
+    role: "sender",
+    state,
+    created_at: at(0, 9),
+    expires_at: at(2, 9),
+    decided_at: state === "pending" ? null : at(0, 10),
+    to_email,
+    from_name: "Nadia",
+    ticket_id: state === "accepted" ? null : labId(7, ticket),
+    event_id: event.id,
+    event_title: event.title,
+    venue_name: event.venue!.name,
+    starts_at: event.sessions[0].starts_at!,
+    label: "Main D5",
+    category_name: "Hall seat",
+    is_numbered: true,
+    admission_number: 1,
+  };
+};
+/** What a ticket says about sending it. */
+function labSending(kind: LabTickets, index: number, status: Ticket["status"]) {
+  const long = kind === "sent-long";
+  const sent = long || kind === "sent";
+  const refusals: Partial<Record<Ticket["status"], string>> = {
+    canceled: "This ticket was canceled.",
+    refund_pending: "A refund for this ticket is in progress.",
+    schedule_hold: "This ticket is on hold because the date changed.",
+  };
+  const { id, to_email, expires_at } = labTransfer(
+    index + 1,
+    long ? labAddress : "arif@example.com",
+  );
+  return {
+    refusal:
+      kind === "started"
+        ? "This session has started."
+        : (refusals[status] ?? null),
+    offer: sent && index === 2 ? { id, to_email, expires_at } : null,
+    passed_to:
+      status === "passed_on" ? (long ? labAddress : "rupa@example.com") : null,
+    received_from: kind === "given" ? "Nusrat Jahan" : null,
+  };
+}
+export function labTickets(kind: LabTickets): Ticket[] {
+  const event = labEvents()[kind === "sent-long" ? 1 : 0];
   const status: Ticket["status"][] = {
     valid: ["valid", "valid", "valid"] as const,
     refund: ["valid", "refund_pending", "canceled"] as const,
     uncertain: ["valid", "refund_pending", "valid"] as const,
     rescheduled: ["schedule_hold", "schedule_hold", "schedule_hold"] as const,
     canceled: ["canceled", "canceled", "canceled"] as const,
+    sent: ["valid", "passed_on", "valid"] as const,
+    "sent-long": ["valid", "passed_on", "valid"] as const,
+    given: ["valid", "valid", "valid"] as const,
+    started: ["valid", "valid", "valid"] as const,
+    older: ["valid", "valid", "valid"] as const,
   }[kind].slice();
   return (
     [
@@ -746,12 +810,15 @@ export function labTickets(kind: LabTickets): Ticket[] {
     ] as const
   ).map(([label, category_name, is_numbered, code], index) => ({
     id: labId(7, index + 1),
-    booking_id: labId(6, 0),
+    booking_id: kind === "given" ? null : labId(6, 0),
     session_id: event.sessions[0].id,
     event_title: event.title,
     venue_name: event.venue!.name,
     starts_at: event.sessions[kind === "rescheduled" ? 1 : 0].starts_at!,
-    checked_in_at: null,
+    // Somebody is inside already on the first of these.
+    checked_in_at: kind === "started" && !index ? at(0, 9) : null,
+    transfer:
+      kind === "older" ? undefined : labSending(kind, index, status[index]),
     category_name,
     label,
     is_numbered,
@@ -799,15 +866,20 @@ export function labCare(kind: LabTickets): BookingCare {
       .map((ticket, index) => {
         const paid = ticket.is_numbered ? 110_000 : 55_000;
         const busy = refunding && index === 1;
+        const passed = ticket.status === "passed_on";
         return {
           id: ticket.id,
           label: ticket.is_numbered
             ? ticket.label
             : `${ticket.label} · Admission 1`,
           paid_minor: paid,
-          refund_minor: moved || off ? paid : paid * 0.8,
-          eligible: !busy,
-          reason: busy ? "A refund for this ticket is in progress." : null,
+          refund_minor: passed ? 0 : moved || off ? paid : paid * 0.8,
+          eligible: !busy && !passed,
+          reason: busy
+            ? "A refund for this ticket is in progress."
+            : passed
+              ? "You passed this ticket on."
+              : null,
         };
       })
       .filter((_, index) => kind !== "refund" || index < 2),
@@ -857,7 +929,10 @@ export function labMyBookings(): MyBooking[] {
     labels.map((label) => ({ label, status: "valid" as const }));
   return [
     booking(0, music, at(2, 19), seats("Main D5", "Main D6", "Standing floor")),
-    booking(1, film, at(4, 18), seats("Main F7", "Main F8")),
+    booking(1, film, at(4, 18), [
+      ...seats("Main F7", "Main F8"),
+      { label: "Main F9", status: "passed_on" },
+    ]),
     booking(2, comedy, at(9, 20), [{ label: "Seat", status: "canceled" }]),
     booking(7, bangla, at(11, 19), [
       { label: "Lawn", status: "schedule_hold" },
@@ -869,6 +944,21 @@ export function labMyBookings(): MyBooking[] {
     booking(6, comedy, at(-40, 20)),
   ];
 }
+/** The first booking is for nobody but other people now. */
+export const labPassedOn = () =>
+  labMyBookings()
+    .slice(0, 2)
+    .map((booking, index) =>
+      index
+        ? booking
+        : {
+            ...booking,
+            tickets: booking.tickets?.map(({ label }) => ({
+              label,
+              status: "passed_on" as const,
+            })),
+          },
+    );
 export const labWaitlist = (): WaitlistEntry[] =>
   (
     ["offered", "queued", "accepted", "expired", "declined", "closed"] as const
