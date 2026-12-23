@@ -182,7 +182,9 @@ function ChangeForm({
               <option value="">
                 {affected.length === 1
                   ? "The only session"
-                  : `All ${affected.length} sessions`}
+                  : affected.length === 2
+                    ? "Both sessions"
+                    : `All ${affected.length} sessions`}
               </option>
               {affected.map((s) => (
                 <option key={s.id} value={s.id}>

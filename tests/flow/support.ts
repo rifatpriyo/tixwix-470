@@ -7,7 +7,7 @@ import {
 } from "@playwright/test";
 import type { TestUser } from "../support/event-users";
 
-const standIn = "http://127.0.0.1:54390";
+export const standIn = "http://127.0.0.1:54390";
 export type Seed = { event_id: string; slug: string; users: TestUser[] };
 /** An event of its own for each test, with people nobody else signs in as. */
 export const seed = async (request: APIRequestContext): Promise<Seed> =>
