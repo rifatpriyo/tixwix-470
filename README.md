@@ -4,6 +4,14 @@
 
 TixWix supports **approved host → event draft → correction → resubmission → administrator publication → public discovery**, building on Division 1 registration, roles, host verification and dashboards.
 
+![The home page: a stage with the next events, and a search box](docs/images/homepage.png)
+
+![The event page: a hall of 400 seats in 3D, with two seats chosen](docs/images/hall.png)
+
+![On a phone: the seat map, a ticket with its QR code, and the answer at the door](docs/images/phone.png)
+
+The events in these pictures are invented. [What the redesign changed, how it was tested and what is untested](docs/ui-overhaul/RESULT.md) is recorded separately.
+
 The Sprint 1 migrations were applied to development Supabase project `euuastddghdsyodcnfhp`. The Sprint 2 handoffs describe verification against isolated databases. Review and apply the Sprint 2 migrations to an isolated demo stack to exercise the reservation and payment workflows. Vercel preview deployment remains pending.
 
 ## Features and scope
@@ -33,9 +41,20 @@ Next.js 16 App Router, Node.js Route Handlers, TypeScript, React 19, Tailwind CS
 
 Authorization uses verified caller identity and protected database roles. Most application requests use the publishable key and caller identity. The opt-in demo callback uses a server-only Supabase key after verifying the signature. Public output excludes organizer contacts and moderation notes.
 
+## Try it without Supabase
+
+Use Node **22.23.4** from `.nvmrc` or supported Node **24 LTS**. Stop any development server first.
+
+```powershell
+npm ci
+npm run demo:local
+```
+
+This starts the whole site at [http://127.0.0.1:3000](http://127.0.0.1:3000) with invented events, bookings and accounts for a customer, two hosts and an administrator. It prints the accounts and their password when it is ready. It needs no project and no keys. The database is this project's own migrations in an embedded PostgreSQL, held in memory, so everything is gone when you press Ctrl+C. `tests/support/stand-in.mjs` answers in place of Supabase, so it does not show that hosted Supabase works.
+
 ## Run locally
 
-Use Node **22.23.4** from `.nvmrc` or supported Node **24 LTS**.
+Use the same Node version with your own Supabase project.
 
 ```powershell
 npm ci
@@ -53,12 +72,7 @@ APP_URL=http://127.0.0.1:3000
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Configure the application for a local or isolated Supabase project. Use `supabase migration up --local` after starting the local stack. This applies the reservation and checkout migrations in order. See [setup](docs/setup.md) for Auth and administrator bootstrap and the [Sprint 2 Division 2 handoff](docs/sprint-2-division-2.md) for the seed, demo payment settings, and browser checks.
 
-If Node is missing from PATH in this Windows workspace, the verification runtime is in ignored `.qa/node-v24.11.0-win-x64`:
-
-```powershell
-$env:PATH = (Resolve-Path '.qa/node-v24.11.0-win-x64').Path + ';' + $env:PATH
-npm run dev
-```
+Check `node -v` first. On an older version, such as 22.11, `npm test` and `npm run dev` stop with errors about `require()` of an ES module. If the development server still shows such an error after you update Node, delete the generated `.next/dev` folder.
 
 ## Verification
 
@@ -73,7 +87,7 @@ npm run test:e2e -- --workers=2
 npm run test:flow
 ```
 
-The [Division 2 report](docs/sprint-1-division-2.md) records actual results and opt-in hosted integration/browser commands. Mocked identity and embedded PostgreSQL tests are distinguished from real Supabase tests; skipped suites are not passes. Run a production build before browser checks and free port 3000 first. `npm run test:flow` books, pays for, shows and refunds tickets in the real app. It also takes an event from a host's first draft through review to a ticket scanned at the door. It uses the migrations in an embedded database behind a small stand-in for Supabase, so it needs no project or keys and proves nothing about hosted Supabase. Stop the development server before it. Reports, credentials and local configuration remain ignored.
+The [Division 2 report](docs/sprint-1-division-2.md) records actual results and opt-in hosted integration/browser commands. Mocked identity and embedded PostgreSQL tests are distinguished from real Supabase tests; skipped suites are not passes. Run a production build before browser checks and free port 3000 first. `npm run test:flow` books, pays for, shows and refunds tickets in the real app. It also takes an event from a host's first draft through review to a ticket scanned at the door. It uses the migrations in an embedded database behind a small stand-in for Supabase, so it needs no project or keys and proves nothing about hosted Supabase. Stop the development server before it. The browser tests also scan the main pages for accessibility faults with axe: signed-out pages in `npm run test:e2e`, signed-in pages in `npm run test:flow`, both in light and dark. Reports, credentials and local configuration remain ignored.
 
 ## Design lab
 
@@ -81,7 +95,9 @@ The [Division 2 report](docs/sprint-1-division-2.md) records actual results and 
 
 ## Faculty demonstration
 
-Use separate approved-host and admin browser profiles, plus an incognito visitor.
+There is a [five-minute script](docs/ui-overhaul/RESULT.md#five-minute-faculty-demo) that needs only `npm run demo:local`. It covers finding an event, the 3D hall, payment, tickets, a host's correction, review and the door.
+
+The steps below show drafts and moderation on a real Supabase project. Use separate approved-host and admin browser profiles, plus an incognito visitor.
 
 1. At `/host`, create **Dhaka Unplugged**. Save only the title, leave, and reopen to show draft persistence.
 2. Complete a Concert event in Dhaka with a future Dhaka schedule, poster, **BDT 500 General Admission** ticket and positive capacity. Save, then submit separately.
@@ -96,6 +112,7 @@ Full instructions: [Division 2 handoff](docs/sprint-1-division-2.md).
 
 | Document                                           | Purpose                                                         |
 | -------------------------------------------------- | --------------------------------------------------------------- |
+| [Redesign result](docs/ui-overhaul/RESULT.md)      | What changed, evidence, what is untested, and a faculty demo    |
 | [Halls with sections](docs/seating-sections.md)    | What the seating migration changes, and how to try and apply it |
 | [Sprint 2 Division 2](docs/sprint-2-division-2.md) | Demo payments, promos, tickets, check-in, and API contracts     |
 | [Sprint 2 Division 1](docs/sprint-2-division-1.md) | Seating, preview, and reservation handoff                       |
@@ -106,8 +123,6 @@ Full instructions: [Division 2 handoff](docs/sprint-1-division-2.md).
 | [Setup](docs/setup.md)                             | Auth, bootstrap and future Vercel connection                    |
 | [Architecture](docs/architecture.md)               | Original MVC mapping                                            |
 | [Assets](docs/assets.md)                           | Imagery and font provenance                                     |
-
-The image in `docs/images/homepage.png` is the historical Division 1 interface, not the current catalogue. The interface continues to evolve.
 
 **Maintainer:** [Rifat Sadeq Priyo](https://github.com/rifatpriyo) · **Course:** CSE470
 

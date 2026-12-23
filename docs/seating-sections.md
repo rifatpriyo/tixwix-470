@@ -20,7 +20,8 @@ None of this touches the hosted project.
 
 1. **Look at the screens.** Run `npm run dev` and open `/lab/editor-hall` (the host's editor), `/lab/event-theatre` (400 seats with a balcony), `/lab/event-full` (600 seats) and `/lab/admin-event-hall` (what the reviewer sees). These use made-up data.
 2. **Watch the whole journey.** Stop the development server, then run `npm run test:flow`. It makes a 400-seat hall, sends it for review, publishes it, books it and checks a guest in. It uses the real app on an embedded database.
-3. **Use it yourself.** With Docker and the Supabase CLI, run `supabase start` and `supabase migration up --local`, then point `.env.local` at the local stack. See [setup](setup.md). This path has not been tried on this computer.
+3. **Use it yourself, with invented events.** Stop the development server and run `npm run demo:local`. It prints a link to a hall of 400 seats and the accounts to sign in with. Nothing is kept when it stops.
+4. **Use it on a local Supabase.** With Docker and the Supabase CLI, run `supabase start` and `supabase migration up --local`, then point `.env.local` at the local stack. See [setup](setup.md). This path has not been tried on this computer.
 
 The database checks are `npm test` (embedded PostgreSQL) and `npm run test:postgres` (a real local PostgreSQL server, with two buyers at once). Both include an upgrade from data made before this migration.
 
