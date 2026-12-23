@@ -60,8 +60,8 @@ async function register(email, password, metadata) {
     created_at: new Date().toISOString(),
   };
   await db.query(
-    "insert into auth.users(id, raw_user_meta_data, email_confirmed_at) values ($1, $2, now())",
-    [user.id, user.user_metadata],
+    "insert into auth.users(id, email, raw_user_meta_data, email_confirmed_at) values ($1, $2, $3, now())",
+    [user.id, user.email, user.user_metadata],
   );
   users.set(user.email, { user, password });
   return user;
