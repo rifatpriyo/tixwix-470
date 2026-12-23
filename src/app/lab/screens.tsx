@@ -313,7 +313,7 @@ async function Tickets({ kind }: { kind: LabTickets }) {
   );
   return (
     <BookingTicketsView
-      id={cards[0].ticket.booking_id}
+      id={cards[0].ticket.booking_id!}
       cards={cards}
       care={labCare(kind)}
       event={labEvents()[0]}

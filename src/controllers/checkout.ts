@@ -127,6 +127,8 @@ export function ticketDownload(request: Request, id: string) {
   return endpoint(async () => {
     const service = await workflow(request);
     const ticket = await service.ticket(idSchema.parse(id));
+    if (ticket.status === "passed_on")
+      throw new AppError(409, "You passed this ticket on.", "CONFLICT");
     if (ticket.status !== "valid" || !ticket.code)
       throw new AppError(
         409,

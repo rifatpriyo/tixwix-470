@@ -115,10 +115,13 @@ export class PostPurchaseService {
     const notices = await this.repository.run("notification_inbox", {
       p_page: page,
     });
-    const titles = await this.eventTitles(notices).catch(
-      () => new Map<string, string>(),
-    );
+    // A newer database sends the title itself, also to somebody who was given a
+    // ticket and has no booking to look it up in.
+    const titles = await this.eventTitles(
+      notices.filter(({ event_title }) => !event_title),
+    ).catch(() => new Map<string, string>());
     return notices.map((notice) => {
+      if (notice.event_title) return notice;
       const title = titles.get(notice.booking_id ?? notice.waitlist_id ?? "");
       return title ? { ...notice, event_title: title } : notice;
     });

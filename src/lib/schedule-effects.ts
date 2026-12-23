@@ -40,30 +40,41 @@ export const eligibleSessions = (
     many people are on the waitlist is not known here. */
 export function scheduleEffects(
   action: ScheduleAction,
-  sessions: Pick<SessionOperation, "unused">[],
+  sessions: Pick<SessionOperation, "unused" | "passed_on">[],
 ) {
   const unused = sessions.reduce((sum, session) => sum + session.unused, 0);
+  // Held by somebody other than the buyer. An older database does not say.
+  const passed = sessions.reduce(
+    (sum, { passed_on = 0 }) => sum + passed_on,
+    0,
+  );
+  const asked = unused - passed;
   const one = sessions.length === 1;
-  const tickets = unused === 1 ? "1 unused ticket" : `${unused} unused tickets`;
+  const count = (n: number) =>
+    n === 1 ? "1 unused ticket" : `${n} unused tickets`;
   const sold =
     action === "cancel"
       ? [
           unused
-            ? `${tickets} ${unused === 1 ? "stops" : "stop"} working at the door.`
+            ? `${count(unused)} ${unused === 1 ? "stops" : "stop"} working at the door.`
             : "Nobody has an unused ticket.",
           ...(unused
             ? [
-                "Their owners can ask for all their money back. Nothing is paid back until they ask.",
+                `${passed ? "The people who bought them" : "Their owners"} can ask for all their money back. Nothing is paid back until they ask.`,
               ]
             : []),
         ]
       : [
-          unused
-            ? `${tickets} ${unused === 1 ? "is" : "are"} put on hold until the owner accepts the new time or asks for all their money back.`
-            : "Nobody has an unused ticket.",
-          ...(unused
+          ...(unused ? [] : ["Nobody has an unused ticket."]),
+          ...(asked
             ? [
+                `${count(asked)} ${asked === 1 ? "is" : "are"} put on hold until the owner accepts the new time or asks for all their money back.`,
                 "Everyone who accepts gets a new code. Tickets they downloaded before stop working.",
+              ]
+            : []),
+          ...(passed
+            ? [
+                `${count(passed)} that the buyer passed on ${passed === 1 ? "goes" : "go"} along to the new time without a question, with a new code.`,
               ]
             : []),
         ];

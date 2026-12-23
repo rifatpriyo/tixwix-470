@@ -147,8 +147,12 @@ export type ReconciliationEntry = Reconciliation & {
 
 export type Ticket = {
   id: string;
-  booking_id: string;
+  /** Null for somebody who was given the ticket. */
+  booking_id: string | null;
   session_id: string;
+  /** This and `transfer` are missing on a database without
+      20261224090000_ticket_transfers.sql. */
+  event_id?: string;
   event_title: string;
   venue_name: string;
   starts_at: string;
@@ -157,8 +161,19 @@ export type Ticket = {
   is_numbered: boolean;
   admission_number: number;
   code: string;
-  status: "valid" | "canceled" | "refund_pending" | "schedule_hold";
+  /** "passed_on": what the buyer sees when somebody else has the ticket. */
+  status:
+    "valid" | "canceled" | "refund_pending" | "schedule_hold" | "passed_on";
   checked_in_at: string | null;
+  transfer?: {
+    /** Why it cannot be sent now, as a sentence. */
+    refusal: string | null;
+    offer: { id: string; to_email: string; expires_at: string } | null;
+    /** The address that this person typed, once it was accepted. */
+    passed_to: string | null;
+    /** A display name, on a ticket that this person was given. */
+    received_from: string | null;
+  };
 };
 
 export type ConfirmedBooking = {
@@ -183,7 +198,12 @@ export type CheckInResult =
       label?: string;
       category_name?: string;
     }
-  | { status: "invalid" | "wrong_session" };
+  | {
+      status: "invalid";
+      /** The ticket was passed on, and this is the code from before. */
+      reason?: "transferred";
+    }
+  | { status: "wrong_session" };
 
 export const ticketCode = (code: string) =>
   code.match(/.{1,4}/g)?.join("-") ?? code;

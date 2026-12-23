@@ -171,6 +171,9 @@ export type SessionOperation = {
   revision: number;
   canceled_at: string | null;
   unused: number;
+  /** How many of the unused tickets somebody other than the buyer has. Missing
+      on a database without 20261224090000_ticket_transfers.sql. */
+  passed_on?: number;
 };
 export type EventOperations = {
   title: string;
@@ -190,10 +193,13 @@ export type Notice = {
   message: string;
   booking_id: string | null;
   waitlist_id: string | null;
+  /** These two and the title come from the database only when it has
+      20261224090000_ticket_transfers.sql. */
+  ticket_id?: string | null;
+  transfer_id?: string | null;
   delivered_at: string;
   read_at: string | null;
-  /** The event it is about, when that is known. The database does not send
-      it with the notification. */
+  /** The event it is about, when that is known. */
   event_title?: string;
 };
 /** The event's name, unless the message says it already. */
