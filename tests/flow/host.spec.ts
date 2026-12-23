@@ -147,6 +147,18 @@ test.describe("at the door, on a phone", () => {
     await buyer.context().close();
 
     await signIn(door, person(event, "host"));
+    // Somebody may be faster than the page's script. The code stays out of the
+    // address then, and out of every log.
+    await door.route(/\.js/, async (route) => {
+      await new Promise((next) => setTimeout(next, 2000));
+      await route.continue().catch(() => {});
+    });
+    await door.goto("/check-in", { waitUntil: "commit" });
+    await door.getByLabel("Ticket code").fill("TOO-EARLY");
+    await button(door, "Check in").tap({ noWaitAfter: true });
+    await door.waitForTimeout(1000);
+    expect(door.url()).not.toContain("TOO-EARLY");
+    await door.unrouteAll({ behavior: "ignoreErrors" });
     await door.goto(`/check-in?event=${event.event_id}`);
     await fits(door);
     const camera = await fakeCamera(door);

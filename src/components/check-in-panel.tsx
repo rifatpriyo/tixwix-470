@@ -374,8 +374,9 @@ export function CheckInPanel({
           <div className="flex gap-3">
             <Input
               ref={codeField}
+              // It has no name: somebody faster than the page's script would
+              // send the form by hand, and the code would be in the address.
               id="admission-code"
-              name="admission-code"
               value={code}
               onChange={({ target }) => setCode(target.value)}
               required
