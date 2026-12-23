@@ -8,6 +8,8 @@ F5 (price and availability filters, full sorting) works only where the owner has
 
 F2 (sections, a balcony, several prices, up to 600 seats) works only where the owner has applied `20261223090000_seating_sections.sql`. Elsewhere the host gets the older editor for one section of 8 rows of 12 seats, and the older availability answer is drawn as before; keep that fallback. `docs/seating-sections.md` is the note for the owner.
 
+F20 (giving a ticket to somebody else) works only where the owner has applied `20261224090000_ticket_transfers.sql`. Elsewhere tickets have no `transfer` field, the site hides the feature and the requests answer 404 or 503; keep that fallback. `docs/ticket-transfer/OWNER-NOTE.md` is the note for the owner, and `docs/ticket-transfer/RESULT.md` records what was tested and what was not. The rules R1 to R11 are in the `PLAN.md` beside them.
+
 Still partial, so do not call them complete: F9 (no real payment gateway) and F19 (only "best seats together").
 
 The interface was redesigned in seven parts. `docs/ui-overhaul/PLAN.md` is the owner's request and describes the design direction. `docs/ui-overhaul/RESULT.md` records what was done, how it was tested and what is still untested: correct it when that changes.
