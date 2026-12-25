@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { HowWasIt } from "@/components/rate-event";
 import { TicketOffers } from "@/components/ticket-offers";
 import { Pages } from "@/components/pages";
 import { EventPoster } from "@/components/event-poster";
@@ -19,6 +20,7 @@ import {
   stillOn,
   type MyEntry,
 } from "@/lib/my-tickets";
+import type { Visit } from "@/lib/ratings";
 import type { Transfer } from "@/lib/transfers";
 import { cn } from "@/lib/utils";
 
@@ -224,6 +226,7 @@ function BookingRow({
 
 export function MyTicketsView({
   offers,
+  reviews,
   upcoming,
   past,
   look,
@@ -233,6 +236,8 @@ export function MyTicketsView({
 }: {
   /** Tickets that other people want to give this person. */
   offers?: Transfer[];
+  /** What they can review now, and the name that everybody would read. */
+  reviews?: { visits: Visit[]; name: string } | null;
   /** Soonest first. */
   upcoming: MyEntry[];
   /** One page of the ones that are over, latest first. */
@@ -281,6 +286,7 @@ export function MyTicketsView({
               </p>
             )}
           </section>
+          <HowWasIt {...reviews} />
           {(past.length > 0 || page > 1) && (
             <section aria-labelledby="past" className="mt-12">
               <h2 id="past" className="text-2xl">

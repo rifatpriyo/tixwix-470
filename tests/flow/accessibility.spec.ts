@@ -46,6 +46,7 @@ test("a customer's pages have no accessibility faults", async ({ page }) => {
     "a sold-out event": `/events/${events["supper-club"].slug}`,
     account: "/dashboard",
     "my tickets": "/dashboard/tickets",
+    "my reviews": "/dashboard/reviews",
     "my waitlist": "/dashboard/waitlist",
     notifications: "/dashboard/notifications",
     "host application": "/dashboard/host-application",
@@ -86,6 +87,9 @@ test("a host's pages have no accessibility faults", async ({ page }) => {
     "schedule and refunds": `/host/events/${events["the-last-ferry"].id}/operations`,
     "promo campaigns": `/manage/events/${events["the-last-ferry"].id}/promos`,
     "ticket check-in": "/check-in",
+    "a report about all events": "/host/reports",
+    "a report about one event": `/host/reports?event=${events["the-last-ferry"].id}`,
+    "a report without anything": "/host/reports?from=2020-01-01&to=2020-01-31",
   });
 });
 test("an administrator's pages have no accessibility faults", async ({
@@ -96,6 +100,8 @@ test("an administrator's pages have no accessibility faults", async ({
     "review events": "/admin/events",
     "review event": `/admin/events/${world.events.pending.id}`,
     "review applications": "/admin/host-applications",
+    "reported reviews": "/admin/reviews",
+    "hidden reviews": "/admin/reviews?list=hidden",
     "payment reconciliation": "/admin/payments",
     "refunds and notifications": "/admin/post-purchase",
   });

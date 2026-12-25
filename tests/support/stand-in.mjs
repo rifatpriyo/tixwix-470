@@ -156,6 +156,49 @@ async function seed() {
   return { event_id: event.id, slug: event.slug, users: people };
 }
 
+/** Moves a sale, with its payment, some days into the past. The real site cannot
+    do this. A report about the last month needs it, because everything here is
+    bought in the same minute. */
+async function moveSale({ booking, days }) {
+  const { affectedRows } = await db.query(
+    `with paid as (
+      update public.payment_attempts set created_at = created_at - make_interval(days => $2)
+      where booking_id = $1)
+    update public.bookings set created_at = created_at - make_interval(days => $2),
+      confirmed_at = confirmed_at - make_interval(days => $2)
+    where id = $1 and state = 'confirmed'`,
+    [booking, days],
+  );
+  return affectedRows ? [204] : [404, { message: "No such sale" }];
+}
+
+/** Lets an event be over: its last session ended so many days ago, and each one
+    before it a day earlier. The real site can only wait. */
+async function endEvent({ event_id, days = 0 }) {
+  const moved = await db.transaction(async (tx) => {
+    // Otherwise a session with bookings cannot be moved to a time that is over.
+    await tx.exec("set local session_replication_role = replica");
+    const { affectedRows } = await tx.query(
+      `with moved as (
+        select id, now() - make_interval(days => $2::int
+          + (row_number() over (order by starts_at desc) - 1)::int) as over
+        from public.event_sessions where event_id = $1 and canceled_at is null)
+      update public.event_sessions s
+      set starts_at = over - interval '3 hours', ends_at = over - interval '1 minute'
+      from moved where moved.id = s.id`,
+      [event_id, days],
+    );
+    await tx.query(
+      `update public.bookings b set confirmed_starts_at = s.starts_at
+      from public.event_sessions s
+      where s.id = b.session_id and b.event_id = $1 and b.state = 'confirmed'`,
+      [event_id],
+    );
+    return affectedRows;
+  });
+  return moved ? [204] : [404, { message: "No such event" }];
+}
+
 function signIn({ email, password }) {
   const found = users.get(email);
   if (!found || found.password !== password) return null;
@@ -318,6 +361,8 @@ async function answer(request, url, body) {
   const { pathname, searchParams } = url;
   if (pathname === "/stand-in/calls") return [200, calls];
   if (pathname === "/stand-in/seed") return [200, await seed()];
+  if (pathname === "/stand-in/move-sale") return moveSale(body);
+  if (pathname === "/stand-in/end-event") return endEvent(body);
   const bearer = (request.headers.authorization ?? "").replace("Bearer ", "");
   const person = sessions.get(bearer);
   const role = person

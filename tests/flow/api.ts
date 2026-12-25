@@ -112,11 +112,115 @@ export async function checkIn(
   return body.result;
 }
 
-/** The same work that npm run worker:post-purchase does for notices. */
-export async function deliverNotices(request: APIRequestContext) {
-  const reply = await request.post(`${standIn}/rest/v1/rpc/deliver_notices`, {
-    headers: { apikey: "sb_secret_standin" },
-    data: { p_limit: 50 },
+/** Lets an event be over. Only the stand-in can do this. */
+export async function endEvent(request: APIRequestContext, event_id: string) {
+  const reply = await request.post(`${standIn}/stand-in/end-event`, {
+    data: { event_id },
   });
-  expect(reply.ok()).toBe(true);
+  expect(reply.status(), await reply.text()).toBe(204);
+}
+
+/** The same work that npm run worker:post-purchase does for notices, again and
+    again as there. One round takes the oldest ones, and those can all be from
+    other tests. */
+export async function deliverNotices(request: APIRequestContext) {
+  await expect(async () => {
+    const reply = await request.post(`${standIn}/rest/v1/rpc/deliver_notices`, {
+      headers: { apikey: "sb_secret_standin" },
+      data: { p_limit: 100 },
+    });
+    expect(reply.ok()).toBe(true);
+    const done: Record<string, number> = await reply.json();
+    expect(Object.values(done).reduce((sum, count) => sum + count, 0)).toBe(0);
+  }).toPass({ intervals: [0], timeout: 20_000 });
+}
+
+/** A promo code for an event, as its host makes one. */
+export async function addPromo(
+  host: Person,
+  event_id: string,
+  code: string,
+  percent: number,
+) {
+  const now = Date.now();
+  const { status, text } = await host.send(`manage/events/${event_id}/promos`, {
+    id: null,
+    version: null,
+    campaign: {
+      code,
+      kind: "percent",
+      value: percent,
+      starts_at: new Date(now - 60_000).toISOString(),
+      ends_at: new Date(now + 3_600_000).toISOString(),
+      minimum_subtotal_minor: 0,
+      usage_limit: null,
+      per_customer_limit: null,
+      enabled: true,
+    },
+  });
+  expect(status, text).toBe(201);
+}
+
+/** Asks for the money back for one ticket. The payment service says yes, unless
+    it is asked to leave the refund open. Answers with the amount. */
+export async function refund(
+  buyer: Person,
+  booking: string,
+  ticket: string,
+  outcome: "succeeded" | "open" = "succeeded",
+): Promise<number> {
+  const path = `reservations/${booking}/care`;
+  const { care } = (await buyer.send(path)).body;
+  const option = care.options.find(({ id }: { id: string }) => id === ticket);
+  const asked = await buyer.send(path, {
+    action: "refund",
+    idempotency_key: randomUUID(),
+    ticket_ids: [ticket],
+    mode: care.mode,
+    change_id: care.schedule?.id ?? null,
+    amount_minor: option.refund_minor,
+  });
+  expect(asked.status, asked.text).toBeLessThan(300);
+  if (outcome === "succeeded") {
+    const done = await buyer.send(path, {
+      action: "demo",
+      refund_id: asked.body.refund.id,
+      outcome,
+    });
+    expect(done.status, done.text).toBeLessThan(300);
+  }
+  return option.refund_minor;
+}
+
+/** Makes somebody an approved host: they apply, and an administrator agrees. */
+export async function approveHost(
+  request: APIRequestContext,
+  applicant: TestUser,
+  admin: TestUser,
+) {
+  const call = async (who: TestUser, fn: string, data: object) => {
+    const headers = { apikey: "sb_publishable_standin" };
+    const signedIn = await request.post(
+      `${standIn}/auth/v1/token?grant_type=password`,
+      { headers, data: { email: who.email, password: who.password } },
+    );
+    const { access_token } = await signedIn.json();
+    const reply = await request.post(`${standIn}/rest/v1/rpc/${fn}`, {
+      headers: { ...headers, Authorization: `Bearer ${access_token}` },
+      data,
+    });
+    expect(reply.status(), await reply.text()).toBe(200);
+    return reply.json();
+  };
+  const { id } = await call(applicant, "submit_host_application", {
+    p_organizer_name: "Another Hall",
+    p_contact_email: "another@example.test",
+    p_contact_phone: "+8801712345679",
+    p_description: "Another organizer, with nothing to do with the first one.",
+  });
+  await call(admin, "review_host_application", {
+    p_application_id: id,
+    p_decision: "approved",
+    p_feedback: null,
+  });
 }

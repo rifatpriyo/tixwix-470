@@ -95,6 +95,7 @@ for (const [who, paths] of [
       "/",
       "/events",
       `/events/${theatre.slug}`,
+      `/events/${events.over.slug}`,
       `/transfers/${offers.waiting.id}`,
       `/tickets/${offers.accepted.ticket_id}`,
     ],
@@ -104,6 +105,7 @@ for (const [who, paths] of [
     [
       "/dashboard",
       "/dashboard/tickets",
+      "/dashboard/reviews",
       "/dashboard/waitlist",
       "/dashboard/notifications",
       "/dashboard/host-application",
@@ -118,6 +120,8 @@ for (const [who, paths] of [
       `/host/events/${theatre.id}`,
       `/host/events/${theatre.id}/operations`,
       `/manage/events/${theatre.id}/promos`,
+      "/host/reports",
+      `/host/reports?event=${theatre.id}`,
       "/check-in",
     ],
   ],
@@ -129,6 +133,7 @@ for (const [who, paths] of [
       "/admin/host-applications",
       "/admin/payments",
       "/admin/post-purchase",
+      "/admin/reviews",
     ],
   ],
 ])
@@ -140,15 +145,20 @@ TixWix is ready: ${site}
 Design lab:      ${site}/lab
 
 Password for every account: ${password}
-${line("customer", "has tickets, a refund, a moved show and a place on a waitlist")}
-${line("guest", "was given one ticket by the customer, and is offered another")}
+${line("customer", "has tickets, a refund, a moved show, a place on a waitlist and an evening to review")}
+${line("guest", "was given two tickets by the customer, and is offered another")}
+${line("regular", "bought tickets all month, and stayed at home on one evening")}
 ${line("host", "runs concerts, films and a play; one draft was sent back")}
 ${line("sports", "runs the sports events")}
-${line("admin", "has events and an application to review")}
+${line("admin", "has events, an application and a reported review to look at")}
 ${line("applicant", "waits for approval as a host")}
+${line("visitor", "wrote the review that somebody reported")}
 
 A hall of 400 seats: ${site}/events/${theatre.slug}
 Promo code there:    FERRY10
+The host's report:   ${site}/host/reports?event=${theatre.id}
+An evening with reviews:
+  ${site}/events/${events.over.slug}
 A ticket that waits for the guest's answer:
   ${site}/transfers/${offers.waiting.id}
 

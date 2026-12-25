@@ -19,6 +19,7 @@ export function accountGroups(roles: Role[]): NavGroup[] {
         ...(customer
           ? [
               { href: "/dashboard/tickets", label: "My tickets" },
+              { href: "/dashboard/reviews", label: "My reviews" },
               { href: "/dashboard/waitlist", label: "My waitlist" },
             ]
           : []),
@@ -39,6 +40,7 @@ export function accountGroups(roles: Role[]): NavGroup[] {
       title: "Hosting",
       links: [
         { href: "/host", label: "Host dashboard" },
+        { href: "/host/reports", label: "Reports" },
         { href: "/host/events/new", label: "Create event" },
         checkIn,
       ],
@@ -49,6 +51,7 @@ export function accountGroups(roles: Role[]): NavGroup[] {
       links: [
         { href: "/admin/events", label: "Review events" },
         { href: "/admin/host-applications", label: "Review applications" },
+        { href: "/admin/reviews", label: "Reported reviews" },
         { href: "/admin/payments", label: "Payment reconciliation" },
         { href: "/admin/post-purchase", label: "Refunds and notifications" },
         ...(host ? [] : [checkIn]),

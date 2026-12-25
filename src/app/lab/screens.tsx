@@ -6,8 +6,22 @@ import {
   WorkspaceErrorState,
 } from "./gallery";
 import { HallStand } from "./hall-stand";
+import { LabCases } from "./lab-cases";
 import { LabCheckout } from "./lab-checkout";
+import {
+  LabReporting,
+  LabReviews,
+  type LabForm,
+  type LabReportForm,
+} from "./lab-reviews";
 import { LabTicketPage } from "./lab-ticket-page";
+import { labReport, labReportEvent, type LabReport } from "./report-fixtures";
+import {
+  labCases,
+  labRatings,
+  labVisits,
+  type LabReviews as LabRatings,
+} from "./review-fixtures";
 import {
   labApplication,
   labApplications,
@@ -59,11 +73,13 @@ import { AuthForm } from "@/components/auth-form";
 import { EventEditor } from "@/components/event-editor";
 import { EventFrame } from "@/components/event-frame";
 import { EventHistory } from "@/components/event-history";
+import { EventReviews, OrganizerAverage } from "@/components/event-reviews";
 import { CheckInView } from "@/components/screens/check-in-view";
 import { AdminApplicationView } from "@/components/screens/admin-application-view";
 import { AdminApplicationsView } from "@/components/screens/admin-applications-view";
 import { AdminEventView } from "@/components/screens/admin-event-view";
 import { AdminEventsView } from "@/components/screens/admin-events-view";
+import { AdminReviewsView } from "@/components/screens/admin-reviews-view";
 import { PaymentsView } from "@/components/screens/payments-view";
 import { RefundReviewView } from "@/components/screens/refund-review-view";
 import { PageHeader } from "@/components/page-header";
@@ -82,6 +98,7 @@ import { PromoManager } from "@/components/promo-manager";
 import { DashboardView } from "@/components/screens/dashboard-view";
 import { ExploreView } from "@/components/screens/explore-view";
 import { HomeView } from "@/components/screens/home-view";
+import { MyReviewsView } from "@/components/screens/my-reviews-view";
 import { MyTicketsView } from "@/components/screens/my-tickets-view";
 import {
   OfferMissing,
@@ -91,6 +108,7 @@ import { OfferView } from "@/components/screens/offer-view";
 import { WaitlistView } from "@/components/screens/waitlist-view";
 import { BasicSeating } from "@/components/seating-basic";
 import { SeatingEditor } from "@/components/seating-editor";
+import { ReportsNotReady, ReportView } from "@/components/screens/report-view";
 import { catalogueSchema } from "@/lib/event-schemas";
 import { posterUrl, type EventDetail } from "@/lib/events";
 import type { Role } from "@/lib/domain";
@@ -115,6 +133,18 @@ const work = (
     {children}
   </WorkspaceFrame>
 );
+/** Its links and filters lead to the screen with all events. */
+const report = (title: string, kind: LabReport, event?: string): Screen => ({
+  title: `Report, ${title}`,
+  render: (params) =>
+    work(
+      "/host/reports",
+      <ReportView
+        {...labReport(kind, { event, ...params })}
+        path="/lab/reports"
+      />,
+    ),
+});
 const person = (...roles: Role[]) => ({
   id: labApplication.applicant_id,
   email: "nadia@example.com",
@@ -243,6 +273,69 @@ const event = (
     />
   );
 };
+/** The page of an event with what people who were there say. */
+const reviewed = (
+  kind: LabRatings,
+  {
+    slug = labSlug.general,
+    page = 1,
+    signedIn = false,
+  }: { slug?: string; page?: number; signedIn?: boolean } = {},
+) => {
+  const found = labEvent(slug)!;
+  const ratings = labRatings(kind);
+  const view = (
+    <EventView
+      event={found}
+      seated={labSeated().includes(found.id)}
+      now={Date.now()}
+      organizerAverage={<OrganizerAverage ratings={ratings} />}
+      reviews={
+        <EventReviews
+          event={found.id}
+          ratings={ratings}
+          organizer={found.organizer_name}
+          page={page}
+          href={(to) =>
+            to > 1
+              ? "/lab/event-reviews-last#reviews"
+              : "/lab/event-reviews#reviews"
+          }
+        />
+      }
+    />
+  );
+  // The site's header says who is there. The lab's is always signed out.
+  return signedIn ? <div data-signed-in>{view}</div> : view;
+};
+const cases = (list: "waiting" | "hidden") =>
+  admin(
+    "/admin/reviews",
+    <LabCases
+      key={list}
+      first={labCases().filter(({ waiting, hidden_reason }) =>
+        list === "waiting" ? waiting : hidden_reason !== null,
+      )}
+      list={list}
+    />,
+  );
+const reporting = (title: string, step: LabReportForm): Screen => ({
+  title: `Report a review, ${title}`,
+  render: () => (
+    <LabReporting key={step} step={step}>
+      {reviewed("one", { slug: labSlug.small })}
+    </LabReporting>
+  ),
+});
+const reviewForm = (title: string, form: LabForm): Screen => ({
+  title: `Review form, ${title}`,
+  render: () =>
+    work(
+      "/dashboard/reviews",
+      <LabReviews key={form} first={labVisits()} form={form} />,
+      ["customer"],
+    ),
+});
 /** The same page for a hall with sections and a balcony. */
 const grand = (kind: Parameters<typeof labGrand>[0]) => (
   <EventView event={labGrand(kind)} seated now={Date.now()} />
@@ -420,6 +513,32 @@ export const screens: Record<string, Screen> = {
   "event-general": {
     title: "Event, general admission",
     render: () => event(labSlug.general),
+  },
+  "event-reviews": {
+    title: "Event, many reviews",
+    render: () => reviewed("many"),
+  },
+  "event-reviews-last": {
+    title: "Event, the last page of reviews",
+    render: () => reviewed("last", { page: 22 }),
+  },
+  "event-reviews-signed-in": {
+    title: "Event, reviews with one of their own",
+    render: () => reviewed("many", { signedIn: true }),
+  },
+  "reporting-empty": reporting("just opened", "empty"),
+  "reporting-wrong": reporting("sent without a reason", "wrong"),
+  "reporting-sending": reporting("sending", "sending"),
+  "reporting-refused": reporting("no longer there", "refused"),
+  "reporting-sent": reporting("sent", "sent"),
+  "reporting-signed-out": reporting("signed out", "signed-out"),
+  "event-reviews-one": {
+    title: "Event, one review",
+    render: () => reviewed("one", { slug: labSlug.small }),
+  },
+  "event-reviews-organizer": {
+    title: "Event, only the organizer has reviews",
+    render: () => reviewed("organizer"),
   },
   "event-no-poster": {
     title: "Event, no poster",
@@ -624,6 +743,54 @@ export const screens: Record<string, Screen> = {
         ["customer"],
       ),
   },
+  "my-tickets-review": {
+    title: "My tickets, with events to review",
+    render: () => {
+      const now = Date.now();
+      return work(
+        "/dashboard/tickets",
+        <LabReviews
+          first={labVisits()}
+          tickets={{
+            ...splitBookings(labMyBookings(), now),
+            look: labEvents()[0],
+            now,
+            page: 1,
+            pages: 1,
+          }}
+        />,
+        ["customer"],
+      );
+    },
+  },
+  "my-reviews": {
+    title: "My reviews, waiting, written and hidden",
+    render: () =>
+      work("/dashboard/reviews", <LabReviews first={labVisits()} />, [
+        "customer",
+      ]),
+  },
+  "my-reviews-empty": {
+    title: "My reviews, none yet",
+    render: () =>
+      work("/dashboard/reviews", <MyReviewsView visits={[]} name="Nadia" />, [
+        "customer",
+      ]),
+  },
+  "my-reviews-missing": {
+    title: "My reviews, before the migration",
+    render: () =>
+      work("/dashboard/reviews", <MyReviewsView visits={null} name="Nadia" />, [
+        "customer",
+      ]),
+  },
+  "review-empty": reviewForm("just opened", "empty"),
+  "review-chosen": reviewForm("filled in, close to the limit", "chosen"),
+  "review-wrong": reviewForm("sent without stars", "wrong"),
+  "review-sending": reviewForm("sending", "sending"),
+  "review-refused": reviewForm("refused", "refused"),
+  "review-sent": reviewForm("sent", "sent"),
+  "review-hidden": reviewForm("for one that is hidden", "hidden"),
   waitlist: {
     title: "My waitlist, every state",
     render: () =>
@@ -766,6 +933,21 @@ export const screens: Record<string, Screen> = {
     title: "Host dashboard, no events yet",
     render: () =>
       work("/host", <HostView groups={[]} host={labHost} now={Date.now()} />),
+  },
+  reports: report("all events", "usual"),
+  "report-event": report("one event", "usual", labReportEvent),
+  "report-canceled": report(
+    "a canceled session and open refunds",
+    "canceled",
+    labReportEvent,
+  ),
+  "report-below": report("net sales below zero", "below", labReportEvent),
+  "report-year": report("a whole year", "year"),
+  "report-empty": report("nothing in the period", "empty", labReportEvent),
+  "report-none": report("no events yet", "none"),
+  "report-missing": {
+    title: "Report, the database is not ready",
+    render: () => work("/host/reports", <ReportsNotReady />),
   },
   "editor-new": {
     title: "Event editor, new event",
@@ -934,6 +1116,20 @@ export const screens: Record<string, Screen> = {
   "admin-event-live": {
     title: "Admin, an event that is live",
     render: () => adminEvent(0, "published"),
+  },
+  "admin-reviews": {
+    title: "Reported reviews, every kind that waits",
+    render: ({ list }) => cases(list === "hidden" ? "hidden" : "waiting"),
+  },
+  "admin-reviews-empty": {
+    title: "Reported reviews, nothing waits",
+    render: () =>
+      admin("/admin/reviews", <AdminReviewsView cases={[]} list="waiting" />),
+  },
+  "admin-reviews-missing": {
+    title: "Reported reviews, before the migration",
+    render: () =>
+      admin("/admin/reviews", <AdminReviewsView cases={null} list="waiting" />),
   },
   "admin-applications": {
     title: "Admin, applications to review",

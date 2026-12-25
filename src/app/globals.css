@@ -53,6 +53,9 @@
   --color-success-soft-foreground: var(--on-success-soft);
   /* Fill the whole screen at the door: come in, look twice, stop. */
   --color-pass: var(--pass);
+  /* Bars above and below the zero line of a chart. */
+  --color-chart: var(--chart);
+  --color-chart-below: var(--chart-below);
   --color-pass-foreground: var(--on-pass);
   --color-hold: var(--hold);
   --color-hold-foreground: var(--on-hold);
@@ -120,6 +123,8 @@
   --scrim: rgb(2 8 6 / 0.72);
   --elevation-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.28);
   --elevation-2: 0 2px 6px rgb(0 0 0 / 0.45), 0 24px 60px rgb(0 0 0 / 0.55);
+  --chart: #2fa893;
+  --chart-below: #d9743f;
   --category-concert: #b79bff;
   --category-movie: #f2b441;
   --category-comedy: #ff8e72;
@@ -164,6 +169,8 @@
   --elevation-1:
     0 1px 2px rgb(17 45 37 / 0.08), 0 6px 20px rgb(17 45 37 / 0.08);
   --elevation-2: 0 2px 6px rgb(17 45 37 / 0.1), 0 24px 60px rgb(17 45 37 / 0.2);
+  --chart: #0b8571;
+  --chart-below: #b9592c;
   --category-concert: #6a42c9;
   --category-movie: #875600;
   --category-comedy: #b23f1c;
@@ -363,6 +370,10 @@ body:has([data-workspace]) {
   .record-table :is(th, td):last-child {
     @apply pr-0;
   }
+  /* The last line, which adds up the others. */
+  .record-table tbody[data-total] :is(th, td) {
+    @apply font-semibold;
+  }
   .record-table [data-end] {
     @apply text-right tabular-nums;
   }
@@ -386,6 +397,47 @@ body:has([data-workspace]) {
     .record-table tbody td[data-label]::before {
       content: attr(data-label);
       @apply text-muted-foreground;
+    }
+  }
+}
+
+/* Bars from lib/reports.ts. Nothing is told by colour alone: the zero line, the
+   stripes and the empty frame say the same, also in high contrast mode. */
+@layer components {
+  .chart-bar {
+    position: absolute;
+    left: 50%;
+    width: min(100% - 2px, 1.5rem);
+    background: var(--chart);
+    border-radius: 4px 4px 0 0;
+    translate: -50% 0;
+  }
+  .chart-bar[data-below] {
+    background: var(--chart-below);
+    border-radius: 0 0 4px 4px;
+  }
+  .fill-sold {
+    background: var(--chart);
+  }
+  .fill-held {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--chart) 0 3px,
+      var(--field) 3px 6px
+    );
+  }
+  .fill-left {
+    background: var(--field);
+  }
+  @media (forced-colors: active) {
+    .chart-bar,
+    .fill-sold,
+    .fill-held,
+    .fill-left {
+      forced-color-adjust: none;
+      --chart: CanvasText;
+      --chart-below: CanvasText;
+      --field: Canvas;
     }
   }
 }

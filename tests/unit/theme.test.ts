@@ -55,12 +55,13 @@ describe.each(Object.entries(themes))("%s theme", (name, theme) => {
         `${ink} on ${ground}`,
       ).toBeGreaterThanOrEqual(4.5);
   });
-  it("keeps control borders and focus rings visible (WCAG 3:1)", () => {
+  it("keeps control borders, focus rings and bars visible (WCAG 3:1)", () => {
     for (const ground of grounds)
-      expect(
-        contrast(theme["border-strong"], theme[ground]),
-        `border-strong on ${ground}`,
-      ).toBeGreaterThanOrEqual(3);
+      for (const mark of ["border-strong", "chart", "chart-below"])
+        expect(
+          contrast(theme[mark], theme[ground]),
+          `${mark} on ${ground}`,
+        ).toBeGreaterThanOrEqual(3);
   });
   it("matches the browser toolbar colour", () => {
     expect(themeColor[name as "dark" | "light"]).toBe(theme.background);

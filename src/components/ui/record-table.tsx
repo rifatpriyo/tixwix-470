@@ -17,15 +17,36 @@ function RecordTable<Row>({
   label,
   columns,
   rows,
+  total,
   rowKey,
   className,
 }: {
   label: string;
   columns: Column<Row>[];
   rows: Row[];
+  /** One more row at the end, which adds up the others. */
+  total?: Row;
   rowKey: (row: Row) => string;
   className?: string;
 }) {
+  const line = (row: Row, key?: string) => (
+    <tr key={key} role="row">
+      {columns.map(({ name, cell, end, quiet }, index) => {
+        const Cell = index ? "td" : "th";
+        return (
+          <Cell
+            key={name}
+            role={index ? "cell" : "rowheader"}
+            scope={index ? undefined : "row"}
+            data-label={index && !quiet ? name : undefined}
+            data-end={end || undefined}
+          >
+            <div>{cell(row)}</div>
+          </Cell>
+        );
+      })}
+    </tr>
+  );
   return (
     <div className="@container">
       <table
@@ -49,25 +70,13 @@ function RecordTable<Row>({
           </tr>
         </thead>
         <tbody role="rowgroup">
-          {rows.map((row) => (
-            <tr key={rowKey(row)} role="row">
-              {columns.map(({ name, cell, end, quiet }, index) => {
-                const Cell = index ? "td" : "th";
-                return (
-                  <Cell
-                    key={name}
-                    role={index ? "cell" : "rowheader"}
-                    scope={index ? undefined : "row"}
-                    data-label={index && !quiet ? name : undefined}
-                    data-end={end || undefined}
-                  >
-                    <div>{cell(row)}</div>
-                  </Cell>
-                );
-              })}
-            </tr>
-          ))}
+          {rows.map((row) => line(row, rowKey(row)))}
         </tbody>
+        {total && (
+          <tbody role="rowgroup" data-total>
+            {line(total)}
+          </tbody>
+        )}
       </table>
     </div>
   );

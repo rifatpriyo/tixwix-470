@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { apiAs, buy, checkIn, deliverNotices } from "./api";
-import { onlyTheStandIn, person, seed, signIn } from "./support";
+import { another, onlyTheStandIn, person, seed, signIn } from "./support";
 
 // Only for playwright.flow-older.config.ts, whose database does not have
 // 20261224090000_ticket_transfers.sql. The site must work there as it did before.
@@ -9,6 +9,7 @@ test.beforeAll(({ request }) => onlyTheStandIn(request));
 
 test("says that tickets cannot be sent, and everything else still works", async ({
   page,
+  browser,
   request,
 }) => {
   const event = await seed(request);
@@ -65,6 +66,74 @@ test("says that tickets cannot be sent, and everything else still works", async 
   await expect(
     page.getByRole("link", { name: "Open booking" }).first(),
   ).toBeVisible();
+
+  // Reports came later than this database.
+  for (const path of ["host/reports", "host/reports/export"])
+    expect(await host.send(path)).toMatchObject({
+      status: 503,
+      body: {
+        error: "Reports are not ready on this site yet.",
+        code: "REPORTS_UNAVAILABLE",
+      },
+    });
+  const hosting = await another(browser, person(event, "host"));
+  for (const query of ["", `?event=${event.event_id}`]) {
+    await hosting.goto(`/host/reports${query}`);
+    await expect(
+      hosting.getByRole("heading", {
+        name: "Reports are not ready on this site yet",
+      }),
+    ).toBeVisible();
+  }
+  await hosting.context().close();
+
+  // And so did reviews.
+  expect((await buyer.send(`events/${event.slug}/reviews`)).status).toBe(404);
+  expect(await buyer.send("me/reviews")).toMatchObject({
+    status: 200,
+    body: { visits: [], has_more: false },
+  });
+  const admin = await apiAs(request, person(event, "admin"));
+  expect(await admin.send("admin/reviews")).toMatchObject({
+    status: 200,
+    body: { cases: [], has_more: false },
+  });
+  for (const reply of [
+    await buyer.send("me/reviews", { event_id: event.event_id, stars: 5 }),
+    await buyer.send(`reviews/${randomUUID()}/report`, { reason: "spam" }),
+    await admin.send(`admin/reviews/${randomUUID()}`, {
+      version: 1,
+      action: "keep",
+    }),
+  ])
+    expect(reply).toMatchObject({
+      status: 503,
+      body: {
+        error: "Reviews are not ready on this site yet.",
+        code: "REVIEWS_UNAVAILABLE",
+      },
+    });
+  await page.goto("/dashboard/reviews");
+  await expect(
+    page.getByRole("heading", {
+      name: "Reviews are not ready on this site yet",
+    }),
+  ).toBeVisible();
+  await page.goto("/dashboard/tickets");
+  await expect(page.getByRole("region", { name: "Upcoming" })).toBeVisible();
+  await expect(page.getByText("How was it?")).toHaveCount(0);
+  expect((await page.goto(`/events/${event.slug}`))?.status()).toBe(200);
+  await expect(page.getByText("Organized by")).toBeVisible();
+  await expect(page.getByText(/out of 5/)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Reviews" })).toHaveCount(0);
+  const deciding = await another(browser, person(event, "admin"));
+  await deciding.goto("/admin/reviews");
+  await expect(
+    deciding.getByRole("heading", {
+      name: "Reviews are not ready on this site yet",
+    }),
+  ).toBeVisible();
+  await deciding.context().close();
 
   const operations = await host.send(
     `host/events/${event.event_id}/operations`,

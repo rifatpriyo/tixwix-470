@@ -1,8 +1,10 @@
 // Fills the stand-in database (tests/support/stand-in.mjs) with a believable
 // week: hosts, published events, drafts, bookings, refunds and a waitlist.
 // Everything goes through the site's own steps, so nothing here can show a state
-// that the real site could not reach. Used by scripts/demo-site.mjs and by
-// tests/flow/accessibility.spec.ts.
+// that the real site could not reach. Two things are different, because the real
+// site can only wait for them: some sales are moved into the past, or a report
+// would have a single bar, and one event is ended, or nobody could review it.
+// Used by scripts/demo-site.mjs and by tests/flow/accessibility.spec.ts.
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -14,18 +16,22 @@ export const password = "house-lights-2026";
 export const accounts = {
   customer: "customer@demo.test",
   guest: "guest@demo.test",
+  regular: "regular@demo.test",
   host: "host@demo.test",
   sports: "sports@demo.test",
   admin: "admin@demo.test",
   applicant: "applicant@demo.test",
+  visitor: "visitor@demo.test",
 };
 const names = {
   customer: "Nusrat Jahan",
   guest: "Arif Hossain",
+  regular: "Bela Rahman",
   host: "Tin Roof Collective",
   sports: "Northside Sports",
   admin: "Site Administrator",
   applicant: "Rupa Akter",
+  visitor: "Tanvir Alam",
 };
 const day = 24 * 3_600_000;
 
@@ -115,7 +121,7 @@ export async function fillWorld(standIn, site) {
       },
     };
   }
-  const { customer, guest, admin, applicant } = people;
+  const { customer, guest, regular, admin, applicant } = people;
   unwrap(
     "Administrator",
     await service
@@ -537,8 +543,10 @@ export async function fillWorld(standIn, site) {
     ["the-last-ferry", ["Stalls C8", "Stalls C9", "Stalls G4", "Balcony B3"]],
     ["last-ferry-to-barishal", ["D5", "D6", "D7", "D8", "G2", "G3"]],
     ["five-a-side-final", ["A1", "A2", "B6"]],
-  ])
-    await pay(guest, await hold(guest, events[key], { seats }));
+  ]) {
+    const paid = await pay(guest, await hold(guest, events[key], { seats }));
+    if (key === "the-last-ferry") bookings.play = paid;
+  }
   // Two tickets on their way to somebody else: one has arrived, and one waits.
   const offer = async (from, to, booking, label) => {
     const { tickets } = await from.api(`reservations/${booking.id}/tickets`);
@@ -598,6 +606,159 @@ export async function fillWorld(standIn, site) {
     0,
     "The ground is flooded.",
   );
+  // The month before: somebody who buys often, twice with the promo code.
+  const moveSale = async (booking, days) => {
+    const moved = await fetch(`${standIn}/stand-in/move-sale`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ booking: booking.id, days }),
+    });
+    if (!moved.ok) throw new Error(`Move a sale: ${moved.status}`);
+  };
+  const past = async (days, event, seats, code) => {
+    let booking = await hold(regular, events[event], { seats });
+    if (code)
+      ({ reservation: booking } = await regular.api(
+        `reservations/${booking.id}/promo`,
+        { code },
+      ));
+    await pay(regular, booking);
+    await moveSale(booking, days);
+    return booking;
+  };
+  const theatre = "the-last-ferry";
+  bookings.early = await past(
+    26,
+    theatre,
+    ["Stalls J5", "Stalls J6", "Stalls J7"],
+    "FERRY10",
+  );
+  await past(19, theatre, ["Balcony C4", "Balcony C5"]);
+  await past(
+    12,
+    theatre,
+    ["Stalls K10", "Stalls K11", "Stalls K12"],
+    "FERRY10",
+  );
+  await past(12, "monsoon-static", ["B3", "B4"]);
+  await past(5, theatre, [
+    "Stalls L8",
+    "Stalls L9",
+    "Balcony D6",
+    "Balcony D7",
+  ]);
+  await past(3, "last-ferry-to-barishal", ["F2", "F3"]);
+  // Paid back today for a sale of 26 days ago.
+  await refund(regular, bookings.early, 1, "succeeded");
+  // The doors are open early for four people.
+  for (const [person, booking] of [
+    [regular, bookings.early],
+    [guest, bookings.play],
+  ]) {
+    const { tickets } = await person.api(`reservations/${booking.id}/tickets`);
+    for (const { code } of tickets
+      .filter(({ status }) => status === "valid")
+      .slice(0, 2))
+      await people.host.api("admission/check-in", {
+        event_id: events[theatre].id,
+        session_id: booking.session_id,
+        code,
+      });
+  }
+  // An evening that is over. Nusrat gave Arif one of two tickets, and both went.
+  // Bela has a ticket too and stayed at home.
+  events.over = await publish(people.host, {
+    title: "Courtyard Unplugged",
+    description:
+      "Songs without a stage, in a courtyard with string lights. Bring a cushion.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+    category: "concert",
+    venue: ["Banyan Courtyard", "Lake Road, Gulshan", "Dhaka"],
+    sessions: [at(2, 19, 120)],
+    tickets: [["Cushion", 500, 60]],
+    poster: { art: 1 },
+  });
+  const { visitor } = people;
+  for (const [person, tickets, days] of [
+    [customer, 2, 9],
+    [applicant, 1, 8],
+    [visitor, 1, 8],
+    [people.sports, 1, 6],
+    [regular, 1, 4],
+  ]) {
+    const booking = await pay(
+      person,
+      await hold(person, events.over, { tickets }),
+    );
+    await moveSale(booking, days);
+    if (person === regular) continue;
+    const bought = await person.api(`reservations/${booking.id}/tickets`);
+    const codes = bought.tickets.map(({ code }) => code);
+    if (person === customer) {
+      const passed = await customer.api(
+        `tickets/${bought.tickets[1].id}/transfer`,
+        { email: accounts.guest },
+      );
+      await guest.api(`transfers/${passed.transfer.id}`, { action: "accept" });
+      const { tickets: given } = await guest.api("transfers");
+      codes[1] = given.find(({ id }) => id === bought.tickets[1].id).code;
+    }
+    for (const code of codes)
+      await people.host.api("admission/check-in", {
+        event_id: events.over.id,
+        session_id: booking.session_id,
+        code,
+      });
+  }
+  // The real site can only wait. It is the next day now.
+  const ended = await fetch(`${standIn}/stand-in/end-event`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ event_id: events.over.id, days: 1 }),
+  });
+  if (!ended.ok) throw new Error(`End an event: ${ended.status}`);
+  // Nusrat has not written yet. One review is reported and one is hidden.
+  const write = async (person, stars, body) => {
+    const { review } = await person.api("me/reviews", {
+      event_id: events.over.id,
+      stars,
+      body,
+    });
+    return review;
+  };
+  const advert = await write(
+    people.sports,
+    1,
+    "Do not bother. Come to our five-a-side final instead, tickets from BDT 300!",
+  );
+  await write(
+    applicant,
+    4,
+    "Lovely songs and a kind crowd. It was hard to hear at the back near the road.",
+  );
+  const rude = await write(
+    visitor,
+    2,
+    "The man at the gate is an idiot. The music was all right.",
+  );
+  await write(
+    guest,
+    5,
+    "আমার এক বন্ধু টিকিটটা দিয়েছিল। খোলা আকাশের নিচে গান, দারুণ একটা সন্ধ্যা!",
+  );
+  await regular.api(`reviews/${advert.id}/report`, {
+    reason: "spam",
+    note: "",
+  });
+  const { cases } = await admin.api("admin/reviews?list=waiting");
+  await admin.api(`admin/reviews/${advert.id}`, {
+    version: cases[0].version,
+    action: "hide",
+    note: "This is an advertisement for another event.",
+  });
+  await people.host.api(`reviews/${rude.id}/report`, {
+    reason: "offensive",
+    note: "Our volunteer at the gate has read this.",
+  });
   /** The same work that npm run worker:post-purchase does. */
   const work = async () => {
     for (const name of ["run_waitlist_sweep", "deliver_notices"])

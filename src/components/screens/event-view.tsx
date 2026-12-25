@@ -48,6 +48,8 @@ export function EventView({
   now,
   session,
   preview,
+  organizerAverage,
+  reviews,
 }: {
   event: EventDetail;
   /** True when the event has numbered seats to choose from. */
@@ -58,6 +60,10 @@ export function EventView({
   /** For a reviewer: what stands where the public page sells tickets. Nothing
       on a preview leads anywhere or can be bought. */
   preview?: React.ReactNode;
+  /** What people who were there gave this organizer, in one line. */
+  organizerAverage?: React.ReactNode;
+  /** The section with reviews. Never on a preview. */
+  reviews?: React.ReactNode;
 }) {
   const Title = preview ? "h2" : "h1";
   const Heading = preview ? "h3" : "h2";
@@ -152,6 +158,7 @@ export function EventView({
                     {event.organizer_name}
                   </span>
                 </p>
+                {!preview && organizerAverage}
               </Fact>
             </ul>
             <div
@@ -209,7 +216,12 @@ export function EventView({
             </section>
           </div>
         </div>
-        {preview ?? <SeatBooking event={event} now={now} wanted={session} />}
+        {preview ?? (
+          <>
+            <SeatBooking event={event} now={now} wanted={session} />
+            {reviews}
+          </>
+        )}
       </div>
       {next && !preview && <TicketBar price={price} action={action} />}
     </>

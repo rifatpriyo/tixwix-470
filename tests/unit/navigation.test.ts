@@ -15,6 +15,9 @@ describe("account menu", () => {
       hrefs("customer").filter((href) => /^\/(host|admin|check-in)/.test(href)),
     ).toEqual([]);
     expect(hrefs("customer", "host")).toContain("/host/events/new");
+    // An administrator who hosts nothing has no report to read.
+    for (const roles of [["customer"], ["admin"], ["customer", "admin"]])
+      expect(hrefs(...(roles as Role[]))).not.toContain("/host/reports");
     expect(hrefs("customer", "admin")).toContain("/admin/payments");
     expect(hrefs("admin")).not.toContain("/dashboard/tickets");
   });
@@ -26,11 +29,26 @@ describe("account menu", () => {
       ...hrefs("customer"),
       ...hrefs("admin"),
     ]))
-      expect(existsSync(`src/app${href}/page.tsx`), href).toBe(true);
+      expect(
+        // The host dashboard has a folder of its own, so that its placeholder
+        // does not stand above the reports.
+        ["", "/(home)"].some((folder) =>
+          existsSync(`src/app${href}${folder}/page.tsx`),
+        ),
+        href,
+      ).toBe(true);
   });
 });
 
 describe("workspace menu", () => {
+  it("has the reports right after the host dashboard", () => {
+    const [, hosting] = workspaceGroups(["customer", "host"]);
+    expect(hosting.links.map(({ label }) => label)).toEqual([
+      "Host dashboard",
+      "Reports",
+      "Ticket check-in",
+    ]);
+  });
   it("has the same places as the account menu, without the action", () => {
     const places = workspaceGroups(["customer", "host", "admin"]).flatMap(
       ({ links }) => links.map(({ href }) => href),
@@ -49,6 +67,7 @@ describe("workspace menu", () => {
       ["/dashboard/tickets", host, "/dashboard/tickets"],
       ["/dashboard/unknown", host, "/dashboard"],
       ["/host/events/new", host, "/host"],
+      ["/host/reports", host, "/host/reports"],
       ["/host/events/1/operations", host, "/host"],
       ["/manage/events/1/promos", host, "/host"],
       ["/manage/events/1/promos", admin, "/admin/events"],

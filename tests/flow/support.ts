@@ -61,3 +61,26 @@ export async function onlyTheStandIn(request: APIRequestContext) {
   await request.get("/events");
   expect((await calls()).length).toBeGreaterThan(before.length);
 }
+/** Until React answers the buttons of the page. One that is pressed before does
+    nothing, as for a person who is faster than the script. React marks a button
+    while it still prepares the page, so this asks what React asks itself before
+    it hands out a click: whether anything around it waits to be put in place. */
+export const ready = (page: Page) =>
+  page.waitForFunction(() => {
+    type Fiber = { alternate: unknown; flags: number; return: Fiber | null };
+    const placementOrHydrating = 2 | 4096;
+    const buttons = [...document.querySelectorAll("main button")];
+    return (
+      buttons.length > 0 &&
+      buttons.every((item) => {
+        const key = Object.keys(item).find((name) =>
+          name.startsWith("__reactFiber$"),
+        );
+        if (!key) return false;
+        let fiber = (item as unknown as Record<string, Fiber | null>)[key];
+        for (; fiber && !fiber.alternate; fiber = fiber.return)
+          if (fiber.flags & placementOrHydrating) return false;
+        return true;
+      })
+    );
+  });
