@@ -28,3 +28,25 @@ export const reportSchema = z
       refuse("to", `Choose at most ${longestPeriod} days.`);
   });
 export type ReportQuery = z.infer<typeof reportSchema>;
+
+/** The same from the address of a page, which people type, keep and send. Dates
+    that do not work are left out and `corrected` says so. Null when the event is
+    not even an id. */
+export function readReportAddress(params: Record<string, unknown>) {
+  const event = optional(idSchema).safeParse(params.event);
+  if (!event.success) return null;
+  const session = event.data
+    ? (optional(idSchema).safeParse(params.session).data ?? null)
+    : null;
+  const { from, to } = params;
+  const dates = reportSchema.safeParse({ from, to });
+  return {
+    query: {
+      event: event.data,
+      session,
+      from: dates.data?.from ?? null,
+      to: dates.data?.to ?? null,
+    } satisfies ReportQuery,
+    corrected: !dates.success,
+  };
+}

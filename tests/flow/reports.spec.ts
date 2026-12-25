@@ -1,9 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import type { HostReport } from "../../src/lib/reports";
+import { readFile } from "node:fs/promises";
+import { count, taka, type HostReport } from "../../src/lib/reports";
 import { readCsv, sumOf } from "../support/csv";
 import { addPromo, apiAs, buy, checkIn, refund, type Person } from "./api";
-import { onlyTheStandIn, person, seed } from "./support";
+import {
+  another,
+  button,
+  fits,
+  onlyTheStandIn,
+  person,
+  seed,
+  signIn,
+} from "./support";
 
 // What a host reads about real sales, refunds and visits: the site itself on the
 // real migrations, on an embedded database. Nothing here is Supabase.
@@ -104,4 +113,199 @@ test("a report and its file agree about what was sold, paid back and used", asyn
   for (const secret of [buyer.email, bought.booking, bought.tickets[0].id])
     for (const text of [file.text, JSON.stringify(report)])
       expect(text).not.toContain(secret);
+});
+
+/** The four large figures as they stand on the page. */
+const figure = (page: Page, name: string) =>
+  page
+    .locator("section[aria-labelledby=numbers] dl > div")
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .locator("dd")
+    .first();
+async function showsReport(page: Page, { totals }: HostReport) {
+  for (const [name, value] of [
+    ["Tickets sold", count(totals.sold)],
+    ["Net sales", taka(totals.net_minor)],
+    ["Refunded", taka(totals.refunded_minor)],
+    ["Came in", count(totals.attended)],
+  ])
+    await expect(figure(page, name)).toHaveText(value);
+}
+
+test("a host reads the report with the keyboard, and its file adds up to the page", async ({
+  page,
+  request,
+}) => {
+  const event = await seed(request);
+  const { host, bought, open } = await busyEvent(request, event);
+  const report = await readReport(host, `?event=${event.event_id}`);
+  await signIn(page, person(event, "host"));
+
+  // From the event to its report.
+  await page.goto(`/host/events/${event.event_id}`);
+  const pages = page.getByRole("navigation", { name: "Pages of this event" });
+  await pages.getByRole("link", { name: "Report", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(
+    new RegExp(`/host/reports\\?event=${event.event_id}$`),
+  );
+  await showsReport(page, report);
+  await expect(
+    page.getByRole("navigation", { name: "Workspace" }).getByRole("link", {
+      name: "Reports",
+    }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByText(`Right now, 1 ticket waits for a refund. ${taka(open)}`),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Right now" }).getByRole("listitem"),
+  ).toHaveCount(2);
+
+  const saved = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download CSV" }).focus();
+  await page.keyboard.press("Enter");
+  const file = await saved;
+  expect(file.suggestedFilename()).toBe(
+    `tixwix-${report.from}-to-${report.to}.csv`,
+  );
+  const rows = readCsv(await readFile(await file.path(), "utf8"));
+  await expect(figure(page, "Net sales")).toHaveText(
+    taka(sumOf(rows, "Amount (BDT)")),
+  );
+
+  // One session, by keyboard. The page stays where it is and so does the focus.
+  await page
+    .getByLabel("Session (Asia/Dhaka)")
+    .selectOption({ value: bought.session });
+  await button(page, "Show report").focus();
+  const before = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`&session=${bought.session}&from=`));
+  await expect(
+    page.getByRole("region", { name: "Right now" }).getByRole("listitem"),
+  ).toHaveCount(1);
+  await showsReport(page, report);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await expect(button(page, "Show report")).toBeFocused();
+
+  // A period without anything.
+  await page.goto("/host/reports?from=2026-01-01&to=2026-01-31");
+  await expect(
+    page.getByRole("heading", { name: "Nothing in this period" }),
+  ).toBeVisible();
+  // An address that somebody shortened.
+  await page.goto(`/host/reports?event=${event.event_id}&from=2026-01-01`);
+  await expect(
+    page.getByText("The dates in this address do not work"),
+  ).toBeVisible();
+  await showsReport(page, report);
+});
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  test("a host changes the period by touch", async ({ page, request }) => {
+    const event = await seed(request);
+    const { host } = await busyEvent(request, event);
+    const report = await readReport(host);
+    await signIn(page, person(event, "host"));
+    await page.goto("/host");
+    await page
+      .getByRole("navigation", { name: "Hosting" })
+      .getByRole("link", { name: "Reports" })
+      .tap();
+    await showsReport(page, report);
+    await fits(page);
+    await page.getByRole("link", { name: "Last 365 days" }).tap();
+    await expect(
+      page.getByRole("heading", { name: "Month by month" }),
+    ).toBeVisible();
+    await showsReport(page, report);
+    await page.getByRole("radio", { name: "Tickets sold" }).tap();
+    await expect(
+      page.getByRole("img", { name: /^Tickets sold for each month/ }),
+    ).toBeVisible();
+    await fits(page);
+    // The table leads to the event, with the same period.
+    const title = (await readReport(host)).events![0].title;
+    await page
+      .getByRole("table", { name: "By event" })
+      .getByRole("link", { name: title })
+      .tap();
+    await expect(page).toHaveURL(
+      new RegExp(`reports\\?event=${event.event_id}&from=`),
+    );
+    await expect(
+      page.getByRole("heading", { name: "By ticket type" }),
+    ).toBeVisible();
+  });
+});
+
+test("the page needs no JavaScript, and tells nobody else anything", async ({
+  page,
+  browser,
+  request,
+}) => {
+  const event = await seed(request);
+  const { host, bought } = await busyEvent(request, event);
+  const report = await readReport(host);
+  await signIn(page, person(event, "host"));
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const plain = await context.newPage();
+  await plain.goto("/host/reports");
+  await showsReport(plain, report);
+  await plain.getByLabel("Event", { exact: true }).selectOption(event.event_id);
+  await button(plain, "Show report").click();
+  await expect(plain.getByLabel("Session (Asia/Dhaka)")).toBeVisible();
+  await showsReport(plain, report);
+  // A session of some other event means the whole event.
+  await plain.goto(
+    `/host/reports?event=${event.event_id}&session=${randomUUID()}`,
+  );
+  await showsReport(plain, report);
+  await context.close();
+
+  const address = `/host/reports?event=${event.event_id}&session=${bought.session}`;
+  for (const role of ["customer", "admin"]) {
+    const somebody = await another(browser, person(event, role));
+    await somebody.goto(address);
+    await expect(
+      somebody.getByRole("heading", { name: "Reports", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      somebody.getByRole("link", { name: "Reports", exact: true }),
+    ).toHaveCount(0);
+    await somebody.context().close();
+  }
+  // A bookmark leads to the sign-in page and back.
+  const stranger = await browser.newPage();
+  await stranger.goto(address);
+  await expect(stranger).toHaveURL(
+    `/login?next=${encodeURIComponent(address)}`,
+  );
+  await stranger.close();
+  // Another host gets what the host gets for an event that is not there.
+  const rival = await another(browser, person(event, "other"));
+  // Pages under /host begin before the answer is there, so their 404 is a
+  // screen and not a status.
+  const nothing = (one: Page) =>
+    one.getByRole("heading", { name: "This is not here", exact: true });
+  await rival.goto(address);
+  await expect(nothing(rival)).toBeVisible();
+  await rival.goto("/host/reports");
+  await expect(
+    rival.getByRole("heading", { name: "You have no published event yet" }),
+  ).toBeVisible();
+  await rival.context().close();
+  for (const unknown of [randomUUID(), "somewhere"]) {
+    await page.goto(`/host/reports?event=${unknown}`);
+    await expect(nothing(page)).toBeVisible();
+  }
 });

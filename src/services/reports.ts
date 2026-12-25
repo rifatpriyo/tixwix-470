@@ -1,9 +1,26 @@
 import "server-only";
+import { dhakaCalendarDay } from "@/lib/catalogue";
 import type { Viewer } from "@/lib/domain";
 import { AppError } from "@/lib/errors";
-import { exportLimit, rowCount, type ReportRow } from "@/lib/reports";
+import type { ReportQuery } from "@/lib/report-schemas";
+import {
+  exportLimit,
+  rowCount,
+  usualPeriod,
+  type ReportRow,
+} from "@/lib/reports";
 import type { ReportRepository, ReportScope } from "@/repositories/reports";
 import { requireRole } from "@/services/authorization";
+
+/** Without dates a report is about the last 30 days, with today in Dhaka. */
+export const reportScope = (
+  { event, session, from, to }: ReportQuery,
+  now = Date.now(),
+): ReportScope => ({
+  event,
+  session,
+  ...(from && to ? { from, to } : usualPeriod(dhakaCalendarDay(now))),
+});
 
 const pageRows = 5000;
 

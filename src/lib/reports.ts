@@ -158,6 +158,58 @@ export function groupDays(
   return { step, groups };
 }
 
+// ---- On the page ----
+
+const grouped = (whole: number) =>
+  String(whole).replace(/\B(?=(\d{3})+$)/g, ",");
+export const count = (number: number) => grouped(number);
+/** "1,234.50", or "−1,234.50" with a real minus sign, which screen readers say.
+    Always with two decimals, so that a column lines up. */
+export function amount(minor: number) {
+  const paisas = Math.abs(minor);
+  return `${minor < 0 ? "−" : ""}${grouped(Math.floor(paisas / 100))}.${String(paisas % 100).padStart(2, "0")}`;
+}
+/** "BDT 1,234.50" for a sentence or a large figure. A whole sum has no decimals,
+    and no line breaks after "BDT". */
+export const taka = (minor: number) =>
+  `BDT\u00a0${amount(minor).replace(/\.00$/, "")}`;
+export const tickets = (number: number) =>
+  `${count(number)} ${number === 1 ? "ticket" : "tickets"}`;
+
+/** "21 to 27 December 2026", or "December 2026" when the month is whole. */
+export function groupName(step: Step, { from, to }: Period) {
+  const whole =
+    step === "month" && from.endsWith("-01") && addDays(to, 1).endsWith("-01");
+  return whole
+    ? `${monthNames[Number(from.slice(5, 7)) - 1]} ${from.slice(0, 4)}`
+    : periodName({ from, to });
+}
+/** "21 Dec" or "Dec 2026", under a bar. */
+export function groupLabel(step: Step, { from }: Period) {
+  const month = monthNames[Number(from.slice(5, 7)) - 1].slice(0, 3);
+  return step === "month"
+    ? `${month} ${from.slice(0, 4)}`
+    : `${Number(from.slice(8))} ${month}`;
+}
+/** Three or four round numbers beside the bars, zero among them, highest first.
+    `unit` is the smallest step that makes sense: one ticket, or one taka. */
+export function chartScale(values: number[], unit: number) {
+  const above = Math.max(0, ...values);
+  const below = Math.max(0, ...values.map((value) => -value));
+  for (let power = unit; ; power *= 10)
+    for (const step of [power, power * 2, power * 5]) {
+      let up = Math.ceil(above / step);
+      let down = Math.ceil(below / step);
+      if (up + down > 3) continue;
+      // One step alone would leave two labels.
+      if (up + down < 2) {
+        if (down) down = 2;
+        else up = 2;
+      }
+      return Array.from({ length: up + down + 1 }, (_, n) => (up - n) * step);
+    }
+}
+
 // ---- The file ----
 
 /** The most rows that one file holds. */
@@ -220,7 +272,7 @@ export const reportFileName = ({ from, to }: Period) =>
 
 /** The address of a report, or of its file. */
 export function reportHref(
-  { event, session, from, to }: Partial<Period> & ReportChoice,
+  { event, session, from, to }: ReportChoice,
   path = "/host/reports",
 ) {
   const query = new URLSearchParams();
@@ -228,4 +280,6 @@ export function reportHref(
     if (value) query.set(name, value);
   return query.size ? `${path}?${query}` : path;
 }
-export type ReportChoice = { event?: string | null; session?: string | null };
+export type ReportChoice = {
+  [name in "event" | "session" | "from" | "to"]?: string | null;
+};

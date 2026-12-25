@@ -39,6 +39,7 @@ export function accountGroups(roles: Role[]): NavGroup[] {
       title: "Hosting",
       links: [
         { href: "/host", label: "Host dashboard" },
+        { href: "/host/reports", label: "Reports" },
         { href: "/host/events/new", label: "Create event" },
         checkIn,
       ],

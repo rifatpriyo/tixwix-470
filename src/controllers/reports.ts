@@ -1,21 +1,10 @@
 import { endpoint, json } from "@/controllers/http";
-import { dhakaCalendarDay } from "@/lib/catalogue";
 import { AppError } from "@/lib/errors";
-import { reportSchema, type ReportQuery } from "@/lib/report-schemas";
-import { reportFile, reportFileName, usualPeriod } from "@/lib/reports";
-import { ReportRepository, type ReportScope } from "@/repositories/reports";
+import { reportSchema } from "@/lib/report-schemas";
+import { reportFile, reportFileName } from "@/lib/reports";
+import { ReportRepository } from "@/repositories/reports";
 import { requestContext } from "@/services/context";
-import { ReportService } from "@/services/reports";
-
-/** Without dates a report is about the last 30 days, with today in Dhaka. */
-export const reportScope = (
-  { event, session, from, to }: ReportQuery,
-  now = Date.now(),
-): ReportScope => ({
-  event,
-  session,
-  ...(from && to ? { from, to } : usualPeriod(dhakaCalendarDay(now))),
-});
+import { reportScope, ReportService } from "@/services/reports";
 
 async function workflow(request: Request) {
   const context = await requestContext(request);

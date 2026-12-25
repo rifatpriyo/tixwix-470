@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { apiAs, buy, checkIn, deliverNotices } from "./api";
-import { onlyTheStandIn, person, seed, signIn } from "./support";
+import { another, onlyTheStandIn, person, seed, signIn } from "./support";
 
 // Only for playwright.flow-older.config.ts, whose database does not have
 // 20261224090000_ticket_transfers.sql. The site must work there as it did before.
@@ -9,6 +9,7 @@ test.beforeAll(({ request }) => onlyTheStandIn(request));
 
 test("says that tickets cannot be sent, and everything else still works", async ({
   page,
+  browser,
   request,
 }) => {
   const event = await seed(request);
@@ -75,6 +76,16 @@ test("says that tickets cannot be sent, and everything else still works", async 
         code: "REPORTS_UNAVAILABLE",
       },
     });
+  const hosting = await another(browser, person(event, "host"));
+  for (const query of ["", `?event=${event.event_id}`]) {
+    await hosting.goto(`/host/reports${query}`);
+    await expect(
+      hosting.getByRole("heading", {
+        name: "Reports are not ready on this site yet",
+      }),
+    ).toBeVisible();
+  }
+  await hosting.context().close();
 
   const operations = await host.send(
     `host/events/${event.event_id}/operations`,

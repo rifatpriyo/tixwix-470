@@ -33,6 +33,7 @@ export function EventFrame({
           "Schedule and refund policy",
         ],
         ["door", `/check-in?event=${event.id}`, "Check in tickets"],
+        ["report", `/host/reports?event=${event.id}`, "Report"],
       ] as const);
   return (
     <>

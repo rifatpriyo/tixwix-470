@@ -86,6 +86,9 @@ test("a host's pages have no accessibility faults", async ({ page }) => {
     "schedule and refunds": `/host/events/${events["the-last-ferry"].id}/operations`,
     "promo campaigns": `/manage/events/${events["the-last-ferry"].id}/promos`,
     "ticket check-in": "/check-in",
+    "a report about all events": "/host/reports",
+    "a report about one event": `/host/reports?event=${events["the-last-ferry"].id}`,
+    "a report without anything": "/host/reports?from=2020-01-01&to=2020-01-31",
   });
 });
 test("an administrator's pages have no accessibility faults", async ({

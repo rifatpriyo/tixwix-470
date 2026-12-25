@@ -8,6 +8,7 @@ import {
 import { HallStand } from "./hall-stand";
 import { LabCheckout } from "./lab-checkout";
 import { LabTicketPage } from "./lab-ticket-page";
+import { labReport, labReportEvent, type LabReport } from "./report-fixtures";
 import {
   labApplication,
   labApplications,
@@ -91,6 +92,7 @@ import { OfferView } from "@/components/screens/offer-view";
 import { WaitlistView } from "@/components/screens/waitlist-view";
 import { BasicSeating } from "@/components/seating-basic";
 import { SeatingEditor } from "@/components/seating-editor";
+import { ReportsNotReady, ReportView } from "@/components/screens/report-view";
 import { catalogueSchema } from "@/lib/event-schemas";
 import { posterUrl, type EventDetail } from "@/lib/events";
 import type { Role } from "@/lib/domain";
@@ -115,6 +117,18 @@ const work = (
     {children}
   </WorkspaceFrame>
 );
+/** Its links and filters lead to the screen with all events. */
+const report = (title: string, kind: LabReport, event?: string): Screen => ({
+  title: `Report, ${title}`,
+  render: (params) =>
+    work(
+      "/host/reports",
+      <ReportView
+        {...labReport(kind, { event, ...params })}
+        path="/lab/reports"
+      />,
+    ),
+});
 const person = (...roles: Role[]) => ({
   id: labApplication.applicant_id,
   email: "nadia@example.com",
@@ -766,6 +780,21 @@ export const screens: Record<string, Screen> = {
     title: "Host dashboard, no events yet",
     render: () =>
       work("/host", <HostView groups={[]} host={labHost} now={Date.now()} />),
+  },
+  reports: report("all events", "usual"),
+  "report-event": report("one event", "usual", labReportEvent),
+  "report-canceled": report(
+    "a canceled session and open refunds",
+    "canceled",
+    labReportEvent,
+  ),
+  "report-below": report("net sales below zero", "below", labReportEvent),
+  "report-year": report("a whole year", "year"),
+  "report-empty": report("nothing in the period", "empty", labReportEvent),
+  "report-none": report("no events yet", "none"),
+  "report-missing": {
+    title: "Report, the database is not ready",
+    render: () => work("/host/reports", <ReportsNotReady />),
   },
   "editor-new": {
     title: "Event editor, new event",

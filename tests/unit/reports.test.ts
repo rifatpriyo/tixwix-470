@@ -4,15 +4,22 @@ const mocks = vi.hoisted(() => ({ context: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/services/context", () => ({ requestContext: mocks.context }));
 
 import { hostReport, hostReportFile } from "@/controllers/reports";
+import { readReportAddress } from "@/lib/report-schemas";
 import {
+  amount,
+  chartScale,
   daysIn,
   exportLimit,
   groupDays,
+  groupLabel,
+  groupName,
   periodName,
   plainMoney,
   readyPeriods,
   reportFile,
   reportHref,
+  taka,
+  tickets,
   usualPeriod,
   type Figures,
   type HostReport,
@@ -148,6 +155,105 @@ describe("periods", () => {
     expect(reportHref({ event: "a", session: "b" }, "/file")).toBe(
       "/file?event=a&session=b",
     );
+  });
+});
+
+describe("the page", () => {
+  it("writes money so that a column lines up, and a sentence reads well", () => {
+    expect([0, 5, 50000, 123456750, -50000, -123456750].map(amount)).toEqual([
+      "0.00",
+      "0.05",
+      "500.00",
+      "1,234,567.50",
+      "−500.00",
+      "−1,234,567.50",
+    ]);
+    // The space in it does not break.
+    expect([0, 50000, 123456750, -50000].map(taka)).toEqual([
+      "BDT\u00a00",
+      "BDT\u00a0500",
+      "BDT\u00a01,234,567.50",
+      "BDT\u00a0−500",
+    ]);
+    expect([0, 1, 1200].map(tickets)).toEqual([
+      "0 tickets",
+      "1 ticket",
+      "1,200 tickets",
+    ]);
+  });
+
+  it("names a group by its days, or by its month when that is whole", () => {
+    const december = { from: "2026-12-01", to: "2026-12-31" };
+    expect(groupName("month", december)).toBe("December 2026");
+    expect(groupName("month", { ...december, to: "2026-12-25" })).toBe(
+      "1 to 25 December 2026",
+    );
+    expect(groupName("week", { from: "2026-12-28", to: "2027-01-03" })).toBe(
+      "28 December 2026 to 3 January 2027",
+    );
+    expect(groupLabel("month", december)).toBe("Dec 2026");
+    expect(groupLabel("week", december)).toBe("1 Dec");
+  });
+
+  it("puts three or four round numbers beside the bars, with zero", () => {
+    expect(chartScale([0, 3, 10], 1)).toEqual([10, 5, 0]);
+    expect(chartScale([1], 1)).toEqual([2, 1, 0]);
+    expect(chartScale([135000], 100)).toEqual([150000, 100000, 50000, 0]);
+    expect(chartScale([-45000, 20000], 100)).toEqual([50000, 0, -50000]);
+    expect(chartScale([-1], 1)).toEqual([0, -1, -2]);
+    // Whatever the numbers are, every bar fits and the steps are even.
+    for (let n = 1; n < 3000; n = Math.ceil(n * 1.3))
+      for (const values of [[n], [-n], [n, -1], [n, -n], [1, -n]]) {
+        const ticks = chartScale(values, 1);
+        expect(ticks.length).toBeGreaterThanOrEqual(3);
+        expect(ticks.length).toBeLessThanOrEqual(4);
+        expect(ticks).toContain(0);
+        expect(ticks[0]).toBeGreaterThanOrEqual(Math.max(...values));
+        expect(ticks.at(-1)).toBeLessThanOrEqual(Math.min(...values));
+        expect(
+          new Set(ticks.slice(1).map((tick, i) => ticks[i] - tick)).size,
+        ).toBe(1);
+      }
+  });
+
+  it("reads an old or a wrong address without an error page", () => {
+    const usual = { event: null, session: null, from: null, to: null };
+    const read = (params: Record<string, unknown>) => readReportAddress(params);
+    expect(read({})).toEqual({ query: usual, corrected: false });
+    expect(
+      read({
+        event: id(1),
+        session: id(2),
+        from: "2026-12-01",
+        to: "2026-12-02",
+      }),
+    ).toEqual({
+      query: {
+        event: id(1),
+        session: id(2),
+        from: "2026-12-01",
+        to: "2026-12-02",
+      },
+      corrected: false,
+    });
+    for (const dates of [
+      { from: "2026-12-02", to: "2026-12-01" },
+      { from: "2025-01-01", to: "2026-12-01" },
+      { from: "2026-12-01" },
+      { from: "yesterday", to: "today" },
+      { from: "2026-02-30", to: "2026-03-01" },
+      { from: ["2026-12-01", "2026-12-02"], to: "2026-12-03" },
+    ])
+      expect(read({ event: id(1), ...dates })).toEqual({
+        query: { ...usual, event: id(1) },
+        corrected: true,
+      });
+    // A session means nothing without its event, and a wrong one is left out.
+    expect(read({ session: id(2) })?.query).toEqual(usual);
+    expect(read({ event: id(1), session: "x" })?.query.session).toBeNull();
+    // This is no event, so it is a 404.
+    expect(read({ event: "x" })).toBeNull();
+    expect(read({ event: [id(1), id(2)] })).toBeNull();
   });
 });
 
