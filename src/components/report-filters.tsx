@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { dhakaDay, dhakaTime } from "@/lib/events";
+import { dhakaDay, dhakaTime, textLang } from "@/lib/events";
 import {
   daysIn,
   longestPeriod,
@@ -102,7 +102,7 @@ function Fields({ shown, wrong }: { shown: Shown; wrong: string | null }) {
         >
           <option value="">All events</option>
           {shown.choices.map(({ id, title }) => (
-            <option key={id} value={id}>
+            <option key={id} value={id} lang={textLang(title)}>
               {title || "Untitled draft"}
             </option>
           ))}

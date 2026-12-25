@@ -214,6 +214,16 @@ export function ReportView({
             ? { href: reportHref(period, path), label: "Report on all events" }
             : undefined
         }
+        actions={
+          event && (
+            <Link
+              href={`/host/events/${event.id}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Open event
+            </Link>
+          )
+        }
       >
         {about}
       </PageHeader>
