@@ -9,7 +9,13 @@ import { AppError, databaseError } from "@/lib/errors";
     again after a minute, so applying the migration needs no restart. */
 let browseRetryAt = 0;
 
-function check(error: { code?: string } | null) {
+function check(error: { code?: string; message?: string } | null) {
+  // From save_event, about an event that somebody has held or booked tickets for.
+  if (
+    error?.code === "PT409" &&
+    error.message?.includes("between public and private")
+  )
+    throw new AppError(409, error.message, "CONFLICT");
   if (error?.code === "PT409" || error?.code === "40001")
     throw new AppError(
       409,
@@ -53,6 +59,14 @@ export class EventRepository {
       .range((page - 1) * 20, page * 20 - 1);
     check(error);
     return { events: data ?? [], total: count ?? 0, page, pageSize: 20 };
+  }
+  /** Whether the database can keep an event private. */
+  async knowsPrivate() {
+    const { error } = await this.db
+      .from("events")
+      .select("visibility")
+      .limit(1);
+    return !error;
   }
   async history(id: string) {
     const { data, error } = await this.db

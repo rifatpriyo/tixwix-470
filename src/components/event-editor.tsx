@@ -13,6 +13,7 @@ import { LeaveGuard } from "@/components/leave-guard";
 import { PosterFallback } from "@/components/event-poster";
 import { EventWork } from "@/components/event-work";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
@@ -78,10 +79,13 @@ function Section({
 export function EventEditor({
   event,
   owner,
+  first,
   seats = null,
   children,
 }: {
   event?: EventDetail;
+  /** For a new event, where the database can keep one private. */
+  first?: "public";
   /** Whose unsaved changes these are. */
   owner: string;
   /** Seats for sale at the first price, when a hall decides its capacity. */
@@ -100,7 +104,7 @@ export function EventEditor({
   const [start, setStart] = useState(() => ({
     key: 0,
     version: event?.version ?? null,
-    values: draftValues(event),
+    values: draftValues(event, first),
     restored: false,
   }));
   const [values, setValues] = useState(start.values);
@@ -143,13 +147,13 @@ export function EventEditor({
     setErrors({});
     setDirty(restored);
   }
-  const first = useRef({ event, locked });
+  const opened = useRef({ event, locked, first });
   useEffect(() => {
     justSaved = null;
     const restore = setTimeout(() => {
-      const { event, locked } = first.current;
+      const { event, locked, first } = opened.current;
       if (locked) return;
-      const plain = draftValues(event);
+      const plain = draftValues(event, first);
       const kept = readDraft(owner, event?.id);
       if (kept && kept.version === (event?.version ?? null)) {
         put({ ...plain, ...kept.values }, kept.poster, true);
@@ -376,7 +380,7 @@ export function EventEditor({
               className="text-link min-h-9"
               onClick={() => {
                 saveDraft(owner, event?.id, null);
-                put(draftValues(record), record?.poster ?? null, false);
+                put(draftValues(record, first), record?.poster ?? null, false);
                 setPicture(null);
               }}
             >
@@ -442,6 +446,48 @@ export function EventEditor({
                 />
               </div>
             </Section>
+            {start.values.visibility && (
+              <Section
+                title="Who can see it"
+                about="You can no longer change this once somebody has held or bought a ticket."
+              >
+                <fieldset className="grid gap-1 @xl:col-span-2">
+                  <legend className="sr-only">Who can see it</legend>
+                  {(
+                    [
+                      [
+                        "public",
+                        "Public",
+                        "Everybody can find it and buy tickets.",
+                      ],
+                      [
+                        "private",
+                        "Private",
+                        "Only guests you invite can see it and buy tickets. You invite them on the Guests page, after the first save.",
+                      ],
+                    ] as const
+                  ).map(([value, name, about]) => (
+                    <Label
+                      key={value}
+                      className="flex min-h-11 items-start gap-3 py-2 leading-snug"
+                    >
+                      <Checkbox
+                        type="radio"
+                        name="visibility"
+                        value={value}
+                        defaultChecked={start.values.visibility === value}
+                      />
+                      <span>
+                        {name}
+                        <span className="subtle mt-0.5 block font-normal">
+                          {about}
+                        </span>
+                      </span>
+                    </Label>
+                  ))}
+                </fieldset>
+              </Section>
+            )}
             <Section
               title="When and where"
               about={
@@ -691,6 +737,11 @@ export function EventEditor({
               poster={image || null}
             />
           </div>
+          {values.visibility === "private" && (
+            <p className="subtle mt-2">
+              A private event is on no list. Only your guests can open its page.
+            </p>
+          )}
         </section>
         {!locked && (
           <section aria-labelledby="checklist">

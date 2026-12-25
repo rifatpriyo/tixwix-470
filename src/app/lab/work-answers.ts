@@ -14,6 +14,10 @@ import {
   labVisits,
   ownInLab,
 } from "./review-fixtures";
+import { inviteSchema } from "@/lib/guest-schemas";
+import { settlementSchema } from "@/lib/payout-schemas";
+import { labInvitation } from "./guest-fixtures";
+import { labEarnings, labSettlements } from "./payout-fixtures";
 import { offerSchema } from "@/lib/transfer-schemas";
 import type { LayoutInput, SeatingLayout } from "@/lib/seating";
 import { answered, type Transfer } from "@/lib/transfers";
@@ -190,6 +194,65 @@ function decided(id: string, sent: unknown) {
     : json({ case: { id, version } });
 }
 
+/** Tells a stateful lab screen, a moment after the answer. */
+const tellPage = (name: string, detail: object = {}) =>
+  setTimeout(
+    () => window.dispatchEvent(new CustomEvent(name, { detail })),
+    100,
+  );
+/** An invitation. An address that starts with "refused" is not taken. */
+function guests(path: string, sent: { action?: string }) {
+  if (path.startsWith("/api/invitations/"))
+    return json({
+      invitation: labInvitation(
+        sent.action === "accept" ? "accepted" : "declined",
+      ),
+    });
+  if (path.startsWith("/api/host/invitations/")) {
+    const id = path.split("/").at(-1)!;
+    tellPage("lab:guest", { id, state: "withdrawn" });
+    return json({ invitation: { id, state: "withdrawn" } });
+  }
+  const checked = inviteSchema.safeParse(sent);
+  if (!checked.success)
+    return json(
+      {
+        error: "Check the highlighted fields.",
+        fields: checked.error.flatten().fieldErrors,
+      },
+      422,
+    );
+  const { email, ticket_limit, reply_by } = checked.data;
+  if (email.startsWith("refused"))
+    return json(
+      { error: "Only 2 places are left to give away for this event." },
+      409,
+    );
+  const invitation = {
+    ...labInvitation("open", 0, 40, email),
+    ticket_limit,
+    reply_by,
+  };
+  tellPage("lab:guest", invitation);
+  return json({ invitation }, 201);
+}
+/** A payout. With `?late=1` another administrator is faster. */
+function settled(id: string, sent: unknown) {
+  const checked = settlementSchema.safeParse(sent);
+  if (!checked.success)
+    return json(
+      {
+        error: "Check the highlighted fields.",
+        fields: checked.error.flatten().fieldErrors,
+      },
+      422,
+    );
+  tellPage("lab:settlement", { id });
+  return window.location.search.includes("late")
+    ? json({ error: "This payout has already been decided." }, 409)
+    : json({ settlement: labSettlements().find((one) => one.id === id) });
+}
+
 /** What the database makes of a hall: new prices get an id. */
 function seating(id: string, { version, layout }: LayoutInput): SeatingLayout {
   const ids = layout.categories.map((one, n) => one.id ?? `1ab-new-${n}`);
@@ -226,7 +289,7 @@ export function work(
   const asked = new URLSearchParams(page.search).get("answer");
   const sent = () => JSON.parse(String(init?.body));
   const area = path.match(
-    /^\/api\/(host\/events|manage\/events|admin|admission|notifications|tickets|transfers|me\/reviews|reviews)(\/|$)/,
+    /^\/api\/(host\/events|host\/invitations|host\/payouts|invitations|manage\/events|admin|admission|notifications|tickets|transfers|me\/reviews|reviews)(\/|$)/,
   );
   if (!area) return null;
   if (asked === "offline") return Promise.reject(new TypeError("No network"));
@@ -247,6 +310,15 @@ export function work(
   if (path.startsWith("/api/reviews/")) return reported(sent());
   if (path.startsWith("/api/admin/reviews/"))
     return decided(path.split("/").at(-1)!, sent());
+  if (/^\/api\/(host\/)?invitations\/|\/guests$/.test(path))
+    return guests(path, sent());
+  if (path === "/api/host/payouts") {
+    tellPage("lab:payout");
+    const { payable } = labEarnings("usual").parts;
+    return json({ payout: payable }, 201);
+  }
+  if (path.startsWith("/api/admin/settlements/"))
+    return settled(path.split("/").at(-1)!, sent());
   if (/^\/api\/(tickets|transfers)\//.test(path))
     return transfers(path, sent());
   // Creating leads to the event's own page, which the lab does not have.

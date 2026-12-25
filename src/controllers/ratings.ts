@@ -29,7 +29,9 @@ function queryOf(request: Request) {
 export function eventReviews(request: Request, slug: string) {
   return endpoint(async () => {
     const { page } = queryOf(request);
-    const ratings = await publicRatingsOf(slug, page);
+    const ratings = await publicRatingsOf(slug, page, () =>
+      requestContext(request),
+    );
     if (!ratings) throw new AppError(404, "Event unavailable.", "NOT_FOUND");
     return json({
       ratings: { ...ratings, reviews: ratings.reviews.slice(0, reviewsOnPage) },

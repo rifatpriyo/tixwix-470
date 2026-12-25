@@ -5,10 +5,18 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   publicRpc: vi.fn(),
   find: vi.fn(),
+  ownFind: vi.fn(),
 }));
 vi.mock("@/services/context", () => ({ requestContext: mocks.context }));
 vi.mock("@/services/events", () => ({
   publicEvents: () => ({ find: mocks.find, db: { rpc: mocks.publicRpc } }),
+}));
+// As somebody who is signed in. Only asked when everybody else gets nothing.
+vi.mock("@/repositories/events", () => ({
+  EventRepository: class {
+    find = mocks.ownFind;
+    constructor(readonly db: unknown) {}
+  },
 }));
 
 import {
@@ -219,9 +227,28 @@ describe("reviews over the API (mocked Supabase RPCs)", () => {
     }
     mocks.publicRpc.mockResolvedValue({ data: null, error: { code: "X" } });
     expect(await status()).toBe(503);
+    // Then only a guest of a private event may know more.
     mocks.find.mockResolvedValue(null);
+    mocks.context.mockResolvedValue(null);
     expect(await status()).toBe(404);
+    as("customer");
+    mocks.ownFind.mockResolvedValue(null);
+    expect(await status()).toBe(404);
+    expect(mocks.rpc).not.toHaveBeenCalled();
     expect((await eventReviews(get("?page=0"), "x")).status).toBe(422);
+  });
+  it("reads a private event's reviews as the guest who asks", async () => {
+    mocks.find.mockResolvedValue(null);
+    mocks.ownFind.mockResolvedValue({ id: id(3) });
+    answers(ratings);
+    const response = await eventReviews(get(), "for-guests");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(mocks.ownFind).toHaveBeenCalledWith("for-guests", true);
+    expect(mocks.rpc.mock.calls).toEqual([
+      ["event_ratings", { p_event: id(3), p_page: 1 }],
+    ]);
+    expect(mocks.publicRpc).not.toHaveBeenCalled();
   });
 
   it("lists visits, 25 on a page", async () => {

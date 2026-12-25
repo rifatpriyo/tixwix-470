@@ -17,6 +17,8 @@ import type {
   Reason,
   Visit,
 } from "./ratings";
+import type { GuestList, Invitation } from "./guests";
+import type { Earnings, Payout, Settlement, SettlementList } from "./payouts";
 import type { HostReport, ReportRow } from "./reports";
 import type { ReceivedTickets, Transfer, TransferAction } from "./transfers";
 import type { LayoutInput, SeatingLayout } from "./seating";
@@ -328,6 +330,38 @@ export type Database = {
           p_note: string;
         };
         Returns: RatingCase;
+      };
+      /** These five come with 20261228090000_private_events.sql. */
+      event_guests: {
+        Args: { p_event: string; p_page: number };
+        Returns: GuestList;
+      };
+      invite_guest: {
+        Args: {
+          p_event: string;
+          p_email: string;
+          p_limit: number;
+          p_reply_by: string;
+        };
+        Returns: Invitation;
+      };
+      withdraw_invitation: { Args: { p_id: string }; Returns: Invitation };
+      my_invitation: { Args: { p_event: string }; Returns: Invitation | null };
+      respond_to_invitation: {
+        Args: { p_id: string; p_action: "accept" | "decline" };
+        Returns: Invitation;
+      };
+      /** These five come with 20261229090000_host_payouts.sql. */
+      platform_fee_percent: { Args: Record<never, never>; Returns: number };
+      host_earnings: { Args: { p_page: number }; Returns: Earnings };
+      request_payout: { Args: Record<never, never>; Returns: Payout };
+      settlement_queue: {
+        Args: { p_list: SettlementList; p_page: number };
+        Returns: Settlement[];
+      };
+      decide_payout: {
+        Args: { p_id: string; p_action: "approve" | "reject"; p_words: string };
+        Returns: Settlement;
       };
       reconciliation_queue: {
         Args: { p_page: number };

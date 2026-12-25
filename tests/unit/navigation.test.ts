@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { Role } from "@/lib/domain";
 import { accountGroups, currentHref, workspaceGroups } from "@/lib/navigation";
 
-const hrefs = (...roles: Role[]) =>
-  accountGroups(roles).flatMap((group) => group.links.map((link) => link.href));
+const hrefsOf = (roles: Role[], payouts: boolean) =>
+  accountGroups(roles, payouts).flatMap((group) =>
+    group.links.map((link) => link.href),
+  );
+const hrefs = (...roles: Role[]) => hrefsOf(roles, false);
 
 describe("account menu", () => {
   it("shows only the groups a role can use", () => {
@@ -21,8 +24,19 @@ describe("account menu", () => {
     expect(hrefs("customer", "admin")).toContain("/admin/payments");
     expect(hrefs("admin")).not.toContain("/dashboard/tickets");
   });
+  it("shows payouts only when the database has them, and to whom they belong", () => {
+    const [host, admin] = ["/host/earnings", "/admin/settlements"];
+    const everybody: Role[] = ["customer", "host", "admin"];
+    for (const href of [host, admin]) {
+      expect(hrefsOf(everybody, false)).not.toContain(href);
+      expect(hrefsOf(["customer"], true)).not.toContain(href);
+      expect(hrefsOf(everybody, true)).toContain(href);
+    }
+    expect(hrefsOf(["customer", "host"], true)).not.toContain(admin);
+    expect(hrefsOf(["customer", "admin"], true)).not.toContain(host);
+  });
   it("lists every destination once, and each one is a page", () => {
-    const all = hrefs("customer", "host", "admin");
+    const all = hrefsOf(["customer", "host", "admin"], true);
     expect(new Set(all).size).toBe(all.length);
     for (const href of new Set([
       ...all,
@@ -46,6 +60,13 @@ describe("workspace menu", () => {
     expect(hosting.links.map(({ label }) => label)).toEqual([
       "Host dashboard",
       "Reports",
+      "Ticket check-in",
+    ]);
+    const [, earning] = workspaceGroups(["customer", "host"], true);
+    expect(earning.links.map(({ label }) => label)).toEqual([
+      "Host dashboard",
+      "Reports",
+      "Earnings",
       "Ticket check-in",
     ]);
   });

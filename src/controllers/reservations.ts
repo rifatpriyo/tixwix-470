@@ -7,6 +7,7 @@ import { ReservationRepository } from "@/repositories/reservations";
 import { publicEvents } from "@/services/events";
 import { checkoutSchema, seatingSchema } from "@/lib/reservations";
 import { layoutSchema } from "@/lib/seating";
+import { AppError } from "@/lib/errors";
 const uuid = z.string().uuid();
 async function workflow(request: Request) {
   const context = await requestContext(request);
@@ -16,14 +17,23 @@ async function workflow(request: Request) {
     context!.viewer,
   );
 }
-export function availability(session: string) {
-  return endpoint(async () =>
-    json(
-      await new ReservationRepository(publicEvents().db).availability(
-        uuid.parse(session),
-      ),
-    ),
-  );
+/** Asked as somebody who is signed out. Only a session that nobody finds that
+    way, which can be one of a private event, is asked for once more as the
+    person who is here. */
+export function availability(request: Request, session: string) {
+  return endpoint(async () => {
+    const id = uuid.parse(session);
+    try {
+      return json(
+        await new ReservationRepository(publicEvents().db).availability(id),
+      );
+    } catch (error) {
+      if (!(error instanceof AppError) || error.status !== 404) throw error;
+      const context = await requestContext(request);
+      if (!context) throw error;
+      return json(await new ReservationRepository(context.db).availability(id));
+    }
+  });
 }
 export function createReservation(request: Request) {
   return endpoint(async () => {

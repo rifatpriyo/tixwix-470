@@ -14,6 +14,10 @@ F18 (reports for hosts) works only where the owner has applied `20261226090000_h
 
 F24 (reviews by people who were there) works only where the owner has applied `20261227090000_attendee_ratings.sql`. Elsewhere the event's page shows nothing about reviews, the two pages say that reviews are not ready, reading them answers 404 or an empty list and writing 503; keep that fallback. `docs/attendee-reviews/OWNER-NOTE.md` is the note for the owner, and `docs/attendee-reviews/RESULT.md` records what was tested and what was not. The rules R1 to R10 are in the `PLAN.md` beside them.
 
+F22 (private events with invited guests) works only where the owner has applied `20261228090000_private_events.sql`. Elsewhere an event has no `visibility` field and the editor, the Guests page and the menu say nothing about it; keep that fallback. `docs/private-events.md` has the rules, what was tested and the steps for the owner.
+
+F25 (host earnings and payouts, records only) works only where the owner has applied `20261229090000_host_payouts.sql`. Elsewhere the menu hides both pages, their addresses say that payouts are not ready and the requests answer 503; keep that fallback. `docs/host-payouts.md` has the rules, what was tested and the steps for the owner.
+
 Still partial, so do not call them complete: F9 (no real payment gateway) and F19 (only "best seats together").
 
 The interface was redesigned in seven parts. `docs/ui-overhaul/PLAN.md` is the owner's request and describes the design direction. `docs/ui-overhaul/RESULT.md` records what was done, how it was tested and what is still untested: correct it when that changes.

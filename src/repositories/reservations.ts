@@ -32,6 +32,8 @@ function check(error: { code?: string } | null) {
     "DATABASE_UNAVAILABLE",
   );
 }
+/** What create_reservation says to a guest of a private event. */
+const guestRefusal = /^This (event is private|is over your limit)\. /;
 /** Why assign_seating and save_seating say no, in the host's words. */
 const seatingRefusals: Record<string, string> = {
   "Refresh event before editing":
@@ -62,6 +64,8 @@ export class ReservationRepository {
       p_seats: input.seat_ids,
       p_ga: input.general_admission,
     });
+    if (error?.code === "PT409" && guestRefusal.test(error.message))
+      throw new AppError(409, error.message, "CONFLICT");
     check(error);
     return data!;
   }

@@ -8,12 +8,14 @@ import { buttonVariants } from "@/components/ui/button";
 import type { NavViewer } from "@/lib/navigation";
 import type { Theme } from "@/lib/theme";
 import { pageContext } from "@/services/context";
+import { showsPayouts } from "@/services/payouts";
 
 export async function Navigation({ theme }: { theme: Theme }) {
   const context = await pageContext();
   const viewer: NavViewer | null = context && {
     email: context.viewer.email,
     roles: context.viewer.roles,
+    payouts: await showsPayouts(context),
   };
   return (
     <header

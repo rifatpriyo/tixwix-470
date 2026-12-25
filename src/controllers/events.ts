@@ -5,6 +5,7 @@ import { body, endpoint, json, mutationGuard } from "@/controllers/http";
 import { requestContext } from "@/services/context";
 import { requireRole } from "@/services/authorization";
 import { EventService, publicEvents } from "@/services/events";
+import { visibleEvent } from "@/services/visible-event";
 import { EventRepository } from "@/repositories/events";
 import {
   catalogueSchema,
@@ -114,9 +115,10 @@ export function catalogue(request: Request) {
     ),
   );
 }
-export function publicDetail(slug: string) {
+export function publicDetail(request: Request, slug: string) {
   return endpoint(async () => {
-    const event = await publicEvents().find(slug, true);
+    const event = (await visibleEvent(slug, () => requestContext(request)))
+      ?.event;
     if (!event) throw new AppError(404, "Event unavailable.");
     return json({ event });
   });
@@ -127,7 +129,8 @@ export function eventCalendar(request: Request, slug: string) {
     const wanted = uuid
       .nullable()
       .parse(new URL(request.url).searchParams.get("session"));
-    const event = await publicEvents().find(slug, true);
+    const event = (await visibleEvent(slug, () => requestContext(request)))
+      ?.event;
     const session = event?.sessions
       .filter((s) => !s.canceled_at && s.starts_at && s.ends_at)
       .sort((a, b) => Date.parse(a.starts_at!) - Date.parse(b.starts_at!))
@@ -269,7 +272,8 @@ export function posterImage(request: Request, id: string) {
         "Content-Type": image.type,
         // Never public: a published event can be withdrawn at any time.
         "Cache-Control":
-          params.get("v") === String(event.version)
+          params.get("v") === String(event.version) &&
+          event.visibility !== "private"
             ? "private, max-age=86400"
             : "private, no-store, max-age=0",
         Vary: "Cookie, Authorization",

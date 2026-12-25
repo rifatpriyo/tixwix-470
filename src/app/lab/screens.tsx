@@ -67,8 +67,21 @@ import {
   type LabOffer,
   type LabTickets,
 } from "./fixtures";
+import { labGuests, labInvitation, labPrivate } from "./guest-fixtures";
+import { LabGuests } from "./lab-guests";
+import { LabEarningsPage, LabSettlements } from "./lab-payouts";
+import {
+  labDecided,
+  labEarnings,
+  labSettlements,
+  type LabEarnings,
+} from "./payout-fixtures";
+import { PayoutsNotReady } from "@/components/screens/earnings-view";
+import { GuestsView } from "@/components/screens/guests-view";
+import { SettlementsView } from "@/components/screens/settlements-view";
+import type { Invitation } from "@/lib/guests";
 import NotFound from "@/app/not-found";
-import UnavailableEvent from "@/app/events/[slug]/not-found";
+import { EventUnavailable } from "@/components/screens/event-unavailable-view";
 import { AuthForm } from "@/components/auth-form";
 import { EventEditor } from "@/components/event-editor";
 import { EventFrame } from "@/components/event-frame";
@@ -128,7 +141,7 @@ const work = (
   roles: Role[] = ["customer", "host"],
 ) => (
   <WorkspaceFrame
-    nav={<WorkspaceNav groups={workspaceGroups(roles)} at={at} />}
+    nav={<WorkspaceNav groups={workspaceGroups(roles, true)} at={at} />}
   >
     {children}
   </WorkspaceFrame>
@@ -257,6 +270,22 @@ function Page({
     </div>
   );
 }
+/** The page of a private event, for a guest or for its host. */
+const forGuest = (title: string, guest: Invitation | null): Screen => ({
+  title: `Private event, ${title}`,
+  render: () => (
+    <EventView event={labPrivate()} seated now={Date.now()} guest={guest} />
+  ),
+});
+const guestList = (title: string, children: () => React.ReactNode): Screen => ({
+  title: `Guests, ${title}`,
+  render: () => work(`/host/events/${labPrivate().id}/guests`, children()),
+});
+const earned = (title: string, kind: LabEarnings): Screen => ({
+  title: `Earnings, ${title}`,
+  render: () =>
+    work("/host/earnings", <LabEarningsPage first={labEarnings(kind)} />),
+});
 const event = (
   slug: string,
   given?: string,
@@ -1255,7 +1284,65 @@ export const screens: Record<string, Screen> = {
   error: { title: "Error", render: () => <ErrorState /> },
   "not-found": { title: "Not found", render: () => <NotFound /> },
   unavailable: {
-    title: "Event unavailable",
-    render: () => <UnavailableEvent />,
+    title: "Event unavailable, signed out",
+    render: () => <EventUnavailable email={null} />,
+  },
+  "unavailable-signed-in": {
+    title: "Event unavailable, signed in",
+    render: () => <EventUnavailable email={labAddress} />,
+  },
+  "private-open": forGuest("invited", labInvitation("open")),
+  "private-accepted": forGuest("accepted", labInvitation("accepted", 1)),
+  "private-declined": forGuest("declined", labInvitation("declined")),
+  "private-host": forGuest("as its host sees it", null),
+  guests: guestList("every reply", () => (
+    <LabGuests event={labPrivate()} first={labGuests()} />
+  )),
+  "guests-empty": guestList("nobody yet", () => (
+    <LabGuests
+      event={{ ...labPrivate(), status: "draft" }}
+      first={{ places: 24, promised: 0, guests: [] }}
+    />
+  )),
+  "guests-public": guestList("a public event", () => (
+    <GuestsView event={{ ...labPrivate(), visibility: "public" }} list={null} />
+  )),
+  "editor-private": {
+    title: "Event editor, private event",
+    render: () => editor({ ...labDraft(), visibility: "private" }, []),
+  },
+  earnings: earned("money in every place", "usual"),
+  "earnings-below": earned("below zero after a refund", "below"),
+  "earnings-empty": earned("nothing sold yet", "empty"),
+  "earnings-missing": {
+    title: "Earnings, before the migration",
+    render: () =>
+      work(
+        "/host/earnings",
+        <PayoutsNotReady
+          title="Earnings"
+          back={{ href: "/host", label: "Back to your events" }}
+        />,
+      ),
+  },
+  settlements: {
+    title: "Settlements, requested and decided",
+    render: ({ list }) =>
+      admin(
+        "/admin/settlements",
+        list === "decided" ? (
+          <SettlementsView settlements={labDecided()} list="decided" />
+        ) : (
+          <LabSettlements first={labSettlements()} />
+        ),
+      ),
+  },
+  "settlements-empty": {
+    title: "Settlements, nothing waits",
+    render: () =>
+      admin(
+        "/admin/settlements",
+        <SettlementsView settlements={[]} list="requested" />,
+      ),
   },
 };

@@ -3,11 +3,16 @@ import {
   type EventDetail,
   type EventInput,
   type EventStatus,
+  type Visibility,
 } from "@/lib/events";
 import type { Seat } from "@/lib/reservations";
 
 /** The editor's fields as the browser holds them. */
-export type DraftValues = Record<keyof EventInput, string>;
+type DraftField = Exclude<keyof EventInput, "visibility">;
+export type DraftValues = Record<DraftField, string> & {
+  /** Only where the database can keep an event private. */
+  visibility?: Visibility;
+};
 
 /** What an administrator needs to see, by section of the editor. Checked again
     by submissionSchema on the server, which has the last word. */
@@ -40,25 +45,33 @@ export const draftSections = [
   },
 ] as const satisfies {
   title: string;
-  fields: Partial<Record<keyof EventInput, string>>;
+  fields: Partial<Record<DraftField, string>>;
 }[];
 
-export const draftValues = (event?: EventDetail): DraftValues => {
+/** `first` is the visibility that a new event starts with, where it has one. */
+export const draftValues = (
+  event?: EventDetail,
+  first?: Visibility,
+): DraftValues => {
   const input = event && eventInput(event);
-  return Object.fromEntries(
-    draftSections.flatMap(({ fields }) =>
-      Object.keys(fields).map((name) => [
-        name,
-        String(input?.[name as keyof EventInput] ?? ""),
-      ]),
-    ),
-  ) as DraftValues;
+  const visibility = event ? event.visibility : first;
+  return {
+    ...(Object.fromEntries(
+      draftSections.flatMap(({ fields }) =>
+        Object.keys(fields).map((name) => [
+          name,
+          String(input?.[name as DraftField] ?? ""),
+        ]),
+      ),
+    ) as Record<DraftField, string>),
+    ...(visibility && { visibility }),
+  };
 };
 /** What is still empty, by section. */
 export const missingFields = (values: DraftValues) =>
   draftSections.map(({ title, fields }) => ({
     title,
-    missing: (Object.entries(fields) as [keyof EventInput, string][])
+    missing: (Object.entries(fields) as [DraftField, string][])
       .filter(([name]) => !values[name].trim())
       .map(([name, label]) => ({ name, label })),
   }));
@@ -134,6 +147,7 @@ export function previewEvent(
     title: values.title,
     description: values.description,
     category: values.category || "other",
+    ...(values.visibility && { visibility: values.visibility }),
     venue: {
       name: values.venue_name,
       address: values.address,

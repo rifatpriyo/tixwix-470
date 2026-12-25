@@ -37,5 +37,7 @@
 - A visit is `private.visits`: a used ticket, by its holder. Events in tests are in 2099, so end one with `endEvent` in `tests/flow/api.ts` before somebody reviews it. A decision that comes too late is a 409 here, other than an answer to an offer.
 - `npm run test:flow:older` is the site on a database without `20261224090000_ticket_transfers.sql` and everything after it. `tests/flow/three-people.spec.ts` has the buyer, the holder and the host in a browser each, and `fourth-person.spec.ts` somebody who must get nothing: add a new request about tickets there.
 - A field in a form that only JavaScript sends needs care: pressed before the script is there, the browser puts every named field in the address. A ticket code or an address must not get there.
+- An event's page, its availability, poster and reviews are read as a signed-out visitor first, and only then with the visitor's own sign-in (`src/services/visible-event.ts`). A private event must never be cached for others. A new database function that shows a published event to people has to ask `private.may_see_event` too.
+- Money for hosts comes only from `private.report_movements`, and the fee only from `private.platform_fee_percent()`. A page about payouts shows `recordsOnly` from `src/lib/payouts.ts`.
 - Never add a `loading.tsx` above a public page. Its placeholder is all a visitor without JavaScript sees, and an unknown event would answer 200. Private sections have their own.
 - The browser tests find controls by accessible name. Read `tests/e2e` and `tests/e2e-live` before renaming one.

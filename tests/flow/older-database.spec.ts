@@ -135,6 +135,45 @@ test("says that tickets cannot be sent, and everything else still works", async 
   ).toBeVisible();
   await deciding.context().close();
 
+  // Private events and payouts came last. Nothing on the pages speaks of them.
+  for (const reply of [
+    await host.send("host/earnings"),
+    await host.send("host/payouts", {}),
+    await admin.send("admin/settlements"),
+  ])
+    expect(reply).toMatchObject({
+      status: 503,
+      body: { code: "PAYOUTS_UNAVAILABLE" },
+    });
+  expect(
+    (await host.send(`host/events/${event.event_id}/guests`)).status,
+  ).toBeGreaterThanOrEqual(400);
+  const organizing = await another(browser, person(event, "host"));
+  await organizing.goto(`/host/events/${event.event_id}`);
+  await expect(organizing.getByLabel("Event title")).toBeVisible();
+  await expect(organizing.getByText("Who can see it")).toHaveCount(0);
+  for (const name of ["Guests", "Earnings"])
+    await expect(
+      organizing.getByRole("link", { name, exact: true }),
+    ).toHaveCount(0);
+  await organizing.goto(`/host/events/${event.event_id}/guests`);
+  await expect(
+    organizing.getByRole("heading", { name: "This is not here" }),
+  ).toBeVisible();
+  await organizing.goto("/host/events/new");
+  await organizing.getByLabel("Event title").fill("Still possible");
+  await organizing
+    .getByRole("button", { name: "Save draft", exact: true })
+    .click();
+  await expect(organizing).toHaveURL(/\/host\/events\/[0-9a-f-]+$/);
+  await organizing.goto("/host/earnings");
+  await expect(
+    organizing.getByRole("heading", {
+      name: "Payouts are not ready on this site yet",
+    }),
+  ).toBeVisible();
+  await organizing.context().close();
+
   const operations = await host.send(
     `host/events/${event.event_id}/operations`,
   );

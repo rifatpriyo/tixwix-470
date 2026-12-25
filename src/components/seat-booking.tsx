@@ -641,11 +641,15 @@ export function SeatBooking({
             {soldOut && (
               <Notice tone="warning" role="status">
                 <p className="font-medium">This session is sold out.</p>
-                <p>
-                  {open.length > 1
-                    ? "Try another session above, or join the waitlist below."
-                    : "Join the waitlist below, in case tickets come back."}
-                </p>
+                {event.visibility !== "private" ? (
+                  <p>
+                    {open.length > 1
+                      ? "Try another session above, or join the waitlist below."
+                      : "Join the waitlist below, in case tickets come back."}
+                  </p>
+                ) : (
+                  open.length > 1 && <p>Try another session above.</p>
+                )}
               </Notice>
             )}
             {stale && (
@@ -754,7 +758,7 @@ export function SeatBooking({
                 />
               </div>
             )}
-            {current.eligible && (
+            {current.eligible && event.visibility !== "private" && (
               <WaitlistJoin key={current.session_id} inventory={current} />
             )}
           </div>

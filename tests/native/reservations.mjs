@@ -7,7 +7,9 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { verifyCheckout } from "./checkout.mjs";
+import { verifyPayouts } from "./payouts.mjs";
 import { verifyPostPurchase } from "./post-purchase.mjs";
+import { verifyPrivateEvents } from "./private-events.mjs";
 import { verifyRatings } from "./ratings.mjs";
 import { verifyReports } from "./reports.mjs";
 import { verifySeating, verifySeatingUpgrade } from "./seating.mjs";
@@ -448,6 +450,8 @@ try {
   await verifyTransfers({ owner, rpc, ids, check, hold });
   await verifyReports({ owner, rpc, ids, check, hold });
   await verifyRatings({ owner, rpc, ids, check, hold });
+  await verifyPrivateEvents({ owner, rpc, ids, check, hold });
+  await verifyPayouts({ owner, rpc, ids, check, hold });
   await owner.query("create database upgrade");
   const old = new Client({ ...config, database: "upgrade" });
   await old.connect();

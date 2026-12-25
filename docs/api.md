@@ -122,6 +122,32 @@ In the file a refund has a negative amount and a visit has 0, so the column "Amo
 
 No answer and no line of the file names a customer, a booking or a ticket code.
 
+## Private events and guests
+
+The host of a private event invites guests, and only a guest who accepted can buy. The rules are in the database, in `supabase/migrations/20261228090000_private_events.sql`, and in [the document](private-events.md). An event has a `visibility`, `public` or `private`. It is missing on a database without the migration, and can be left out when an event is saved, which then changes nothing.
+
+| Method | Path                                | Request / response                                                              |
+| ------ | ----------------------------------- | ------------------------------------------------------------------------------- |
+| GET    | `/api/host/events/[id]/guests?page` | `{places, promised, guests, page, has_more}`, for the host of the event         |
+| POST   | `/api/host/events/[id]/guests`      | `{email, ticket_limit, reply_by}` → 201 `{invitation}`                          |
+| POST   | `/api/host/invitations/[id]`        | `{"action":"withdraw"}` → `{invitation}`                                        |
+| POST   | `/api/invitations/[id]`             | `{"action":"accept"}` or `{"action":"decline"}` → `{invitation}`, for the guest |
+
+An invitation has `id`, `email`, `ticket_limit`, `reply_by`, `state` (`open`, `accepted`, `declined`, `withdrawn` or `expired`), `answered_at` and `used`: active holds, and tickets bought that are not canceled. A guest who asks for `/api/events/[slug]`, its reviews or `/api/sessions/[id]/availability` has to be signed in; everybody else gets 404. A purchase without an accepted invitation, or over the limit, answers 409 with a sentence that says which.
+
+## Earnings and payouts
+
+What a host earned and asked to be paid. These are records only: no real money moves. They need `supabase/migrations/20261229090000_host_payouts.sql`; without it every request answers 503 with the code `PAYOUTS_UNAVAILABLE`. The rules are in [the document](host-payouts.md).
+
+| Method | Path                                | Request / response                                                                                     |
+| ------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| GET    | `/api/host/earnings?page`           | `{earnings, payouts, page, has_more}`, for an approved host                                            |
+| POST   | `/api/host/payouts`                 | `{}` → 201 `{payout}` with everything that can be paid now, or 409 when there is nothing               |
+| GET    | `/api/admin/settlements?list=&page` | `{settlements, page, has_more}`. `list` is `requested` (the default) or `decided`.                     |
+| POST   | `/api/admin/settlements/[id]`       | `{"action":"approve","reference"}` or `{"action":"reject","note"}` → `{settlement}`, or 409 if decided |
+
+`earnings` has `fee_percent`, `totals` and `parts`: `payable`, `waiting`, `canceled`, `requested` and `approved`, which add up to `totals`. Each has `sales_minor`, `refunds_minor` (positive), `fee_minor` and `amount_minor`, in paisas. `payable` can be below zero after a refund.
+
 ## Reviews by people who were there
 
 Somebody who was let in at the door reviews the event, once. The rules are in the database, in `supabase/migrations/20261227090000_attendee_ratings.sql`, and in [the plan](attendee-reviews/PLAN.md). In the code they are called ratings, because an "event review" is already the decision about a listing.
