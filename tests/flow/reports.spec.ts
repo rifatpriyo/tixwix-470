@@ -3,7 +3,15 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { count, taka, type HostReport } from "../../src/lib/reports";
 import { readCsv, sumOf } from "../support/csv";
-import { addPromo, apiAs, buy, checkIn, refund, type Person } from "./api";
+import {
+  addPromo,
+  apiAs,
+  approveHost,
+  buy,
+  checkIn,
+  refund,
+  type Person,
+} from "./api";
 import {
   another,
   button,
@@ -104,7 +112,11 @@ test("a report and its file agree about what was sold, paid back and used", asyn
 
   // Nobody else gets it, and an unknown event looks like somebody else's.
   const admin = await apiAs(request, person(event, "admin"));
+  await approveHost(request, person(event, "other"), person(event, "admin"));
+  const rival = await apiAs(request, person(event, "other"));
   for (const path of ["host/reports", "host/reports/export"]) {
+    expect((await rival.send(`${path}${query}`)).status).toBe(404);
+    expect((await rival.send(path)).status).toBe(200);
     for (const somebody of [buyer, admin])
       expect((await somebody.send(`${path}${query}`)).status).toBe(403);
     expect((await host.send(`${path}?event=${randomUUID()}`)).status).toBe(404);
@@ -294,6 +306,7 @@ test("the page needs no JavaScript, and tells nobody else anything", async ({
   );
   await stranger.close();
   // Another host gets what the host gets for an event that is not there.
+  await approveHost(request, person(event, "other"), person(event, "admin"));
   const rival = await another(browser, person(event, "other"));
   const nothing = (one: Page) =>
     one.getByRole("heading", { name: "This is not here", exact: true });

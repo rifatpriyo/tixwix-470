@@ -177,3 +177,36 @@ export async function refund(
   }
   return option.refund_minor;
 }
+
+/** Makes somebody an approved host: they apply, and an administrator agrees. */
+export async function approveHost(
+  request: APIRequestContext,
+  applicant: TestUser,
+  admin: TestUser,
+) {
+  const call = async (who: TestUser, fn: string, data: object) => {
+    const headers = { apikey: "sb_publishable_standin" };
+    const signedIn = await request.post(
+      `${standIn}/auth/v1/token?grant_type=password`,
+      { headers, data: { email: who.email, password: who.password } },
+    );
+    const { access_token } = await signedIn.json();
+    const reply = await request.post(`${standIn}/rest/v1/rpc/${fn}`, {
+      headers: { ...headers, Authorization: `Bearer ${access_token}` },
+      data,
+    });
+    expect(reply.status(), await reply.text()).toBe(200);
+    return reply.json();
+  };
+  const { id } = await call(applicant, "submit_host_application", {
+    p_organizer_name: "Another Hall",
+    p_contact_email: "another@example.test",
+    p_contact_phone: "+8801712345679",
+    p_description: "Another organizer, with nothing to do with the first one.",
+  });
+  await call(admin, "review_host_application", {
+    p_application_id: id,
+    p_decision: "approved",
+    p_feedback: null,
+  });
+}

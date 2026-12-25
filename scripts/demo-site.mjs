@@ -118,6 +118,8 @@ for (const [who, paths] of [
       `/host/events/${theatre.id}`,
       `/host/events/${theatre.id}/operations`,
       `/manage/events/${theatre.id}/promos`,
+      "/host/reports",
+      `/host/reports?event=${theatre.id}`,
       "/check-in",
     ],
   ],
@@ -142,6 +144,7 @@ Design lab:      ${site}/lab
 Password for every account: ${password}
 ${line("customer", "has tickets, a refund, a moved show and a place on a waitlist")}
 ${line("guest", "was given one ticket by the customer, and is offered another")}
+${line("regular", "bought tickets all month, and has been to the play")}
 ${line("host", "runs concerts, films and a play; one draft was sent back")}
 ${line("sports", "runs the sports events")}
 ${line("admin", "has events and an application to review")}
@@ -149,6 +152,7 @@ ${line("applicant", "waits for approval as a host")}
 
 A hall of 400 seats: ${site}/events/${theatre.slug}
 Promo code there:    FERRY10
+The host's report:   ${site}/host/reports?event=${theatre.id}
 A ticket that waits for the guest's answer:
   ${site}/transfers/${offers.waiting.id}
 

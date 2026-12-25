@@ -156,6 +156,22 @@ async function seed() {
   return { event_id: event.id, slug: event.slug, users: people };
 }
 
+/** Moves a sale, with its payment, some days into the past. The real site cannot
+    do this. A report about the last month needs it, because everything here is
+    bought in the same minute. */
+async function moveSale({ booking, days }) {
+  const { affectedRows } = await db.query(
+    `with paid as (
+      update public.payment_attempts set created_at = created_at - make_interval(days => $2)
+      where booking_id = $1)
+    update public.bookings set created_at = created_at - make_interval(days => $2),
+      confirmed_at = confirmed_at - make_interval(days => $2)
+    where id = $1 and state = 'confirmed'`,
+    [booking, days],
+  );
+  return affectedRows ? [204] : [404, { message: "No such sale" }];
+}
+
 function signIn({ email, password }) {
   const found = users.get(email);
   if (!found || found.password !== password) return null;
@@ -318,6 +334,7 @@ async function answer(request, url, body) {
   const { pathname, searchParams } = url;
   if (pathname === "/stand-in/calls") return [200, calls];
   if (pathname === "/stand-in/seed") return [200, await seed()];
+  if (pathname === "/stand-in/move-sale") return moveSale(body);
   const bearer = (request.headers.authorization ?? "").replace("Bearer ", "");
   const person = sessions.get(bearer);
   const role = person

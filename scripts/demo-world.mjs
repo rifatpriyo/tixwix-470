@@ -1,7 +1,8 @@
 // Fills the stand-in database (tests/support/stand-in.mjs) with a believable
 // week: hosts, published events, drafts, bookings, refunds and a waitlist.
 // Everything goes through the site's own steps, so nothing here can show a state
-// that the real site could not reach. Used by scripts/demo-site.mjs and by
+// that the real site could not reach. One thing is different: some sales are
+// moved into the past, or a report would have a single bar. Used by scripts/demo-site.mjs and by
 // tests/flow/accessibility.spec.ts.
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
@@ -14,6 +15,7 @@ export const password = "house-lights-2026";
 export const accounts = {
   customer: "customer@demo.test",
   guest: "guest@demo.test",
+  regular: "regular@demo.test",
   host: "host@demo.test",
   sports: "sports@demo.test",
   admin: "admin@demo.test",
@@ -22,6 +24,7 @@ export const accounts = {
 const names = {
   customer: "Nusrat Jahan",
   guest: "Arif Hossain",
+  regular: "Bela Rahman",
   host: "Tin Roof Collective",
   sports: "Northside Sports",
   admin: "Site Administrator",
@@ -115,7 +118,7 @@ export async function fillWorld(standIn, site) {
       },
     };
   }
-  const { customer, guest, admin, applicant } = people;
+  const { customer, guest, regular, admin, applicant } = people;
   unwrap(
     "Administrator",
     await service
@@ -537,8 +540,10 @@ export async function fillWorld(standIn, site) {
     ["the-last-ferry", ["Stalls C8", "Stalls C9", "Stalls G4", "Balcony B3"]],
     ["last-ferry-to-barishal", ["D5", "D6", "D7", "D8", "G2", "G3"]],
     ["five-a-side-final", ["A1", "A2", "B6"]],
-  ])
-    await pay(guest, await hold(guest, events[key], { seats }));
+  ]) {
+    const paid = await pay(guest, await hold(guest, events[key], { seats }));
+    if (key === "the-last-ferry") bookings.play = paid;
+  }
   // Two tickets on their way to somebody else: one has arrived, and one waits.
   const offer = async (from, to, booking, label) => {
     const { tickets } = await from.api(`reservations/${booking.id}/tickets`);
@@ -598,6 +603,62 @@ export async function fillWorld(standIn, site) {
     0,
     "The ground is flooded.",
   );
+  // The month before: somebody who buys often, twice with the promo code.
+  const past = async (days, event, seats, code) => {
+    let booking = await hold(regular, events[event], { seats });
+    if (code)
+      ({ reservation: booking } = await regular.api(
+        `reservations/${booking.id}/promo`,
+        { code },
+      ));
+    await pay(regular, booking);
+    const moved = await fetch(`${standIn}/stand-in/move-sale`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ booking: booking.id, days }),
+    });
+    if (!moved.ok) throw new Error(`Move a sale: ${moved.status}`);
+    return booking;
+  };
+  const theatre = "the-last-ferry";
+  bookings.early = await past(
+    26,
+    theatre,
+    ["Stalls J5", "Stalls J6", "Stalls J7"],
+    "FERRY10",
+  );
+  await past(19, theatre, ["Balcony C4", "Balcony C5"]);
+  await past(
+    12,
+    theatre,
+    ["Stalls K10", "Stalls K11", "Stalls K12"],
+    "FERRY10",
+  );
+  await past(12, "monsoon-static", ["B3", "B4"]);
+  await past(5, theatre, [
+    "Stalls L8",
+    "Stalls L9",
+    "Balcony D6",
+    "Balcony D7",
+  ]);
+  await past(3, "last-ferry-to-barishal", ["F2", "F3"]);
+  // Paid back today for a sale of 26 days ago.
+  await refund(regular, bookings.early, 1, "succeeded");
+  // The doors are open early for four people.
+  for (const [person, booking] of [
+    [regular, bookings.early],
+    [guest, bookings.play],
+  ]) {
+    const { tickets } = await person.api(`reservations/${booking.id}/tickets`);
+    for (const { code } of tickets
+      .filter(({ status }) => status === "valid")
+      .slice(0, 2))
+      await people.host.api("admission/check-in", {
+        event_id: events[theatre].id,
+        session_id: booking.session_id,
+        code,
+      });
+  }
   /** The same work that npm run worker:post-purchase does. */
   const work = async () => {
     for (const name of ["run_waitlist_sweep", "deliver_notices"])
