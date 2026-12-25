@@ -1,5 +1,5 @@
--- DRAFT for docs/host-reports/PLAN.md, Phase 1. Review it before you use it.
 -- F18: sales and attendance for the host of an event. Additive: it only reads.
+-- The rules R1 to R8 are in docs/host-reports/PLAN.md.
 begin;
 
 -- Everything that happened to a ticket, one row each: it was sold, its refund
@@ -58,7 +58,8 @@ begin
   if auth.uid() is null or not private.approved_host() then
     raise exception 'Approved host access required.' using errcode = '42501';
   end if;
-  if p_from is null or p_to is null or not isfinite(p_from) or not isfinite(p_to)
+  -- The years keep out infinity, and the last day that has no day after it.
+  if p_from is null or p_to is null or p_from < date '2000-01-01' or p_to > date '2999-12-31'
     or p_to < p_from or p_to - p_from > 365 or (p_session is not null and p_event is null) then
     raise exception 'Choose a period of at most 366 days.' using errcode = '22023';
   end if;
