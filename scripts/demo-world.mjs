@@ -709,11 +709,11 @@ export async function fillWorld(standIn, site) {
         code,
       });
   }
-  // The real site can only wait until the evening is over.
+  // The real site can only wait. It is the next day now.
   const ended = await fetch(`${standIn}/stand-in/end-event`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ event_id: events.over.id }),
+    body: JSON.stringify({ event_id: events.over.id, days: 1 }),
   });
   if (!ended.ok) throw new Error(`End an event: ${ended.status}`);
   // Nusrat has not written yet. One review is reported and one is hidden.
