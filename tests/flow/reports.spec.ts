@@ -261,6 +261,8 @@ test("the page needs no JavaScript, and tells nobody else anything", async ({
   const plain = await context.newPage();
   await plain.goto("/host/reports");
   await showsReport(plain, report);
+  // It is there to see, and not only in the page while a placeholder stands.
+  await expect(figure(plain, "Net sales")).toBeVisible();
   await plain.getByLabel("Event", { exact: true }).selectOption(event.event_id);
   await button(plain, "Show report").click();
   await expect(plain.getByLabel("Session (Asia/Dhaka)")).toBeVisible();
@@ -293,11 +295,9 @@ test("the page needs no JavaScript, and tells nobody else anything", async ({
   await stranger.close();
   // Another host gets what the host gets for an event that is not there.
   const rival = await another(browser, person(event, "other"));
-  // Pages under /host begin before the answer is there, so their 404 is a
-  // screen and not a status.
   const nothing = (one: Page) =>
     one.getByRole("heading", { name: "This is not here", exact: true });
-  await rival.goto(address);
+  expect((await rival.goto(address))?.status()).toBe(404);
   await expect(nothing(rival)).toBeVisible();
   await rival.goto("/host/reports");
   await expect(
@@ -305,7 +305,8 @@ test("the page needs no JavaScript, and tells nobody else anything", async ({
   ).toBeVisible();
   await rival.context().close();
   for (const unknown of [randomUUID(), "somewhere"]) {
-    await page.goto(`/host/reports?event=${unknown}`);
+    const answer = await page.goto(`/host/reports?event=${unknown}`);
+    expect(answer?.status()).toBe(404);
     await expect(nothing(page)).toBeVisible();
   }
 });

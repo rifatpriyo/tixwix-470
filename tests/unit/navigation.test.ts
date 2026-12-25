@@ -29,7 +29,14 @@ describe("account menu", () => {
       ...hrefs("customer"),
       ...hrefs("admin"),
     ]))
-      expect(existsSync(`src/app${href}/page.tsx`), href).toBe(true);
+      expect(
+        // The host dashboard has a folder of its own, so that its placeholder
+        // does not stand above the reports.
+        ["", "/(home)"].some((folder) =>
+          existsSync(`src/app${href}${folder}/page.tsx`),
+        ),
+        href,
+      ).toBe(true);
   });
 });
 

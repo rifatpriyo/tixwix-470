@@ -13,6 +13,8 @@ export const metadata = { title: "Reports" };
 const missing = (error: unknown) =>
   error instanceof AppError && error.status === 404;
 
+// There is no loading.tsx above this page: it works without JavaScript, and an
+// event that is not theirs answers 404.
 export default async function HostReports({
   searchParams,
 }: {
