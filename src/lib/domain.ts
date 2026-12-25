@@ -8,6 +8,15 @@ import type {
   WaitlistEntry,
 } from "./post-purchase";
 import type { Inventory, Reservation } from "./reservations";
+import type {
+  CaseList,
+  Decision,
+  EventRatings,
+  OwnRating,
+  RatingCase,
+  Reason,
+  Visit,
+} from "./ratings";
 import type { HostReport, ReportRow } from "./reports";
 import type { ReceivedTickets, Transfer, TransferAction } from "./transfers";
 import type { LayoutInput, SeatingLayout } from "./seating";
@@ -292,6 +301,33 @@ export type Database = {
           p_page: number;
         };
         Returns: ReportRow[];
+      };
+      /** These six come with 20261227090000_attendee_ratings.sql. */
+      event_ratings: {
+        Args: { p_event: string; p_page: number };
+        Returns: EventRatings;
+      };
+      my_visits: { Args: { p_page: number }; Returns: Visit[] };
+      save_rating: {
+        Args: { p_event: string; p_stars: number; p_body: string };
+        Returns: OwnRating;
+      };
+      report_rating: {
+        Args: { p_id: string; p_reason: Reason; p_note: string };
+        Returns: { reported: true };
+      };
+      rating_queue: {
+        Args: { p_list: CaseList; p_page: number };
+        Returns: RatingCase[];
+      };
+      decide_rating: {
+        Args: {
+          p_id: string;
+          p_version: number;
+          p_action: Decision;
+          p_note: string;
+        };
+        Returns: RatingCase;
       };
       reconciliation_queue: {
         Args: { p_page: number };

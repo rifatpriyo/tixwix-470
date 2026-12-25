@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { apiAs, buy, checkIn } from "./api";
+import { apiAs, buy, checkIn, endEvent } from "./api";
 import { onlyTheStandIn, person, seed, standIn } from "./support";
 
 // Somebody who has no part in it tries to get at a ticket and its offer, over the
@@ -207,4 +207,120 @@ test("a second tab, a repeated request and an old link change nothing twice", as
       reason: "transferred",
     });
   expect(await door(last.code)).toMatchObject({ status: "accepted" });
+});
+
+test("somebody who was not there cannot review, hide or learn anything", async ({
+  request,
+}) => {
+  const event = await seed(request);
+  const [host, visitor, fourth, admin] = await Promise.all(
+    ["host", "customer", "other", "admin"].map((role) =>
+      apiAs(request, person(event, role)),
+    ),
+  );
+  const bought = await buy(visitor, event.slug, { seats: ["A1"] });
+  await checkIn(host, event.event_id, bought.session, bought.tickets[0].code);
+  await endEvent(request, event.event_id);
+  const { review } = (
+    await visitor.send("me/reviews", {
+      event_id: event.event_id,
+      stars: 2,
+      body: "Too hot.",
+    })
+  ).body;
+
+  fourth.seen.length = 0;
+  // An event they were not at looks like one that does not exist.
+  const answers = [];
+  for (const event_id of [event.event_id, randomUUID()]) {
+    const { status, text } = await fourth.send("me/reviews", {
+      event_id,
+      stars: 1,
+      // Claims about oneself count for nothing.
+      author_id: person(event, "customer").id,
+      ticket_id: bought.tickets[0].id,
+    });
+    answers.push(`${status} ${text}`);
+  }
+  expect(answers[0]).toMatch(/^409 /);
+  expect(answers[1]).toBe(answers[0]);
+  expect((await fourth.send("me/reviews")).body.visits).toEqual([]);
+  // Neither a stranger nor the host has the administrator's list.
+  const decision = { version: 1, action: "hide", note: "I do not like it." };
+  for (const who of [fourth, host, visitor]) {
+    for (const list of ["waiting", "hidden"])
+      expect((await who.send(`admin/reviews?list=${list}`)).status).toBe(403);
+    expect(
+      (await who.send(`admin/reviews/${review.id}`, decision)).status,
+    ).toBe(403);
+  }
+  for (const path of ["me/reviews", "admin/reviews"])
+    expect((await request.get(`/api/${path}`)).status()).toBe(401);
+
+  // Around the site, with the key that every browser has.
+  const tokenOf = async (role: string) =>
+    (
+      await (
+        await request.post(`${standIn}/auth/v1/token?grant_type=password`, {
+          headers: { apikey: "sb_publishable_standin" },
+          data: person(event, role),
+        })
+      ).json()
+    ).access_token as string;
+  const straight = async (path: string, token: string, data?: object) => {
+    const headers = {
+      apikey: "sb_publishable_standin",
+      ...(token && { Authorization: `Bearer ${token}` }),
+    };
+    const url = `${standIn}/rest/v1/${path}`;
+    const reply = data
+      ? await request.post(url, { headers, data })
+      : await request.get(url, { headers });
+    fourth.seen.push(await reply.text());
+    return reply.status();
+  };
+  for (const token of ["", await tokenOf("other"), await tokenOf("host")]) {
+    for (const [path, data] of [
+      ["ratings?select=*", undefined],
+      ["rating_reports?select=*", undefined],
+      ["rating_decisions?select=*", undefined],
+      ["ratings", { event_id: event.event_id, stars: 5 }],
+      ["rpc/rating_queue", { p_list: "waiting", p_page: 1 }],
+      [
+        "rpc/decide_rating",
+        { p_id: review.id, p_version: 1, p_action: "hide", p_note: "x" },
+      ],
+      ["rpc/save_rating", { p_event: event.event_id, p_stars: 1, p_body: "" }],
+      ["rpc/visits", { p_user: person(event, "customer").id }],
+      ["rpc/rating_case", {}],
+      ["rpc/own_rating", {}],
+    ] as const)
+      expect(await straight(path, token, data), path).toBeGreaterThanOrEqual(
+        400,
+      );
+  }
+  expect(await straight("rpc/my_visits", "", { p_page: 1 })).toBeGreaterThan(
+    399,
+  );
+  expect(
+    await straight("rpc/report_rating", "", {
+      p_id: review.id,
+      p_reason: "spam",
+      p_note: "",
+    }),
+  ).toBeGreaterThan(399);
+
+  for (const text of fourth.seen)
+    for (const secret of [
+      bought.booking,
+      visitor.email,
+      person(event, "customer").id,
+      "Too hot.",
+    ])
+      expect(text).not.toContain(secret);
+  // It is all as it was, and nobody has anything to decide.
+  const { ratings } = (await fourth.send(`events/${event.slug}/reviews`)).body;
+  expect(ratings).toMatchObject({ count: 1, average: 2 });
+  const { cases } = (await admin.send("admin/reviews")).body;
+  expect(cases.map(({ id }: { id: string }) => id)).not.toContain(review.id);
 });

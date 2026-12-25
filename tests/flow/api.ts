@@ -112,6 +112,14 @@ export async function checkIn(
   return body.result;
 }
 
+/** Lets an event be over. Only the stand-in can do this. */
+export async function endEvent(request: APIRequestContext, event_id: string) {
+  const reply = await request.post(`${standIn}/stand-in/end-event`, {
+    data: { event_id },
+  });
+  expect(reply.status(), await reply.text()).toBe(204);
+}
+
 /** The same work that npm run worker:post-purchase does for notices. */
 export async function deliverNotices(request: APIRequestContext) {
   const reply = await request.post(`${standIn}/rest/v1/rpc/deliver_notices`, {

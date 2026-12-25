@@ -87,6 +87,33 @@ test("says that tickets cannot be sent, and everything else still works", async 
   }
   await hosting.context().close();
 
+  // And so did reviews.
+  expect((await buyer.send(`events/${event.slug}/reviews`)).status).toBe(404);
+  expect(await buyer.send("me/reviews")).toMatchObject({
+    status: 200,
+    body: { visits: [], has_more: false },
+  });
+  const admin = await apiAs(request, person(event, "admin"));
+  expect(await admin.send("admin/reviews")).toMatchObject({
+    status: 200,
+    body: { cases: [], has_more: false },
+  });
+  for (const reply of [
+    await buyer.send("me/reviews", { event_id: event.event_id, stars: 5 }),
+    await buyer.send(`reviews/${randomUUID()}/report`, { reason: "spam" }),
+    await admin.send(`admin/reviews/${randomUUID()}`, {
+      version: 1,
+      action: "keep",
+    }),
+  ])
+    expect(reply).toMatchObject({
+      status: 503,
+      body: {
+        error: "Reviews are not ready on this site yet.",
+        code: "REVIEWS_UNAVAILABLE",
+      },
+    });
+
   const operations = await host.send(
     `host/events/${event.event_id}/operations`,
   );
