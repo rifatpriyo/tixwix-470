@@ -120,13 +120,19 @@ export async function endEvent(request: APIRequestContext, event_id: string) {
   expect(reply.status(), await reply.text()).toBe(204);
 }
 
-/** The same work that npm run worker:post-purchase does for notices. */
+/** The same work that npm run worker:post-purchase does for notices, again and
+    again as there. One round takes the oldest ones, and those can all be from
+    other tests. */
 export async function deliverNotices(request: APIRequestContext) {
-  const reply = await request.post(`${standIn}/rest/v1/rpc/deliver_notices`, {
-    headers: { apikey: "sb_secret_standin" },
-    data: { p_limit: 50 },
-  });
-  expect(reply.ok()).toBe(true);
+  await expect(async () => {
+    const reply = await request.post(`${standIn}/rest/v1/rpc/deliver_notices`, {
+      headers: { apikey: "sb_secret_standin" },
+      data: { p_limit: 100 },
+    });
+    expect(reply.ok()).toBe(true);
+    const done: Record<string, number> = await reply.json();
+    expect(Object.values(done).reduce((sum, count) => sum + count, 0)).toBe(0);
+  }).toPass({ intervals: [0], timeout: 20_000 });
 }
 
 /** A promo code for an event, as its host makes one. */
