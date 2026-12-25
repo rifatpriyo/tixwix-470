@@ -66,6 +66,16 @@ test("says that tickets cannot be sent, and everything else still works", async 
     page.getByRole("link", { name: "Open booking" }).first(),
   ).toBeVisible();
 
+  // Reports came later than this database.
+  for (const path of ["host/reports", "host/reports/export"])
+    expect(await host.send(path)).toMatchObject({
+      status: 503,
+      body: {
+        error: "Reports are not ready on this site yet.",
+        code: "REPORTS_UNAVAILABLE",
+      },
+    });
+
   const operations = await host.send(
     `host/events/${event.event_id}/operations`,
   );

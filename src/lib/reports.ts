@@ -1,3 +1,6 @@
+import { addDays } from "@/lib/catalogue";
+import { dhakaInput } from "@/lib/events";
+
 /** What a period added up to. Every number is a sum over the same rows: see
     ReportRow. Money is in paisas. */
 export type Figures = {
@@ -76,3 +79,153 @@ export type ReportRow = {
   /** A sale is positive, a refund negative and a visit 0. */
   amount_minor: number;
 };
+
+// ---- Periods ----
+
+export type Period = { from: string; to: string };
+const day = 86_400_000;
+/** The most days a period can have. host_report refuses more. */
+export const longestPeriod = 366;
+/** How many calendar days a period has: both ends count. */
+export const daysIn = ({ from, to }: Period) =>
+  (Date.parse(to) - Date.parse(from)) / day + 1;
+const lastDays = (today: string, days: number): Period => ({
+  from: addDays(today, 1 - days),
+  to: today,
+});
+/** What a report is about when nobody says: the last 30 days, with today. */
+export const usualPeriod = (today: string) => lastDays(today, 30);
+export const readyPeriods = (today: string): (Period & { name: string })[] => [
+  ...[7, 30, 90, 365].map((days) => ({
+    name: `Last ${days} days`,
+    ...lastDays(today, days),
+  })),
+  { name: "This month", from: `${today.slice(0, 8)}01`, to: today },
+];
+
+/** "1 to 25 December 2026". A day or a month is not said twice. */
+export function periodName({ from, to }: Period) {
+  const parts = (date: string) => [
+    String(Number(date.slice(8))),
+    monthNames[Number(date.slice(5, 7)) - 1],
+    date.slice(0, 4),
+  ];
+  const [start, end] = [parts(from), parts(to)];
+  if (from === to) return end.join(" ");
+  const same = start[2] !== end[2] ? 3 : start[1] !== end[1] ? 2 : 1;
+  return `${start.slice(0, same).join(" ")} to ${end.join(" ")}`;
+}
+export const monthNames = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export type Step = "day" | "week" | "month";
+export type Group = Period & { sold: number; net_minor: number };
+/** One bar for each day, week or month. Days on which nothing happened are
+    filled in, and the first and the last group can be shorter than the others. */
+export function groupDays(
+  days: HostReport["days"],
+  period: Period,
+): { step: Step; groups: Group[] } {
+  const length = daysIn(period);
+  const step: Step = length <= 31 ? "day" : length <= 183 ? "week" : "month";
+  const found = new Map(days.map((figures) => [figures.day, figures]));
+  const groups: Group[] = [];
+  for (let date = period.from; date <= period.to; date = addDays(date, 1)) {
+    const starts =
+      step === "day" ||
+      (step === "week"
+        ? new Date(date).getUTCDay() === 1
+        : date.endsWith("-01"));
+    if (starts || !groups.length)
+      groups.push({ from: date, to: date, sold: 0, net_minor: 0 });
+    const group = groups[groups.length - 1];
+    group.to = date;
+    group.sold += found.get(date)?.sold ?? 0;
+    group.net_minor += found.get(date)?.net_minor ?? 0;
+  }
+  return { step, groups };
+}
+
+// ---- The file ----
+
+/** The most rows that one file holds. */
+export const exportLimit = 100_000;
+/** How many things happened, which is how many lines the file will have. */
+export const rowCount = ({ sold, refunded, attended }: Figures) =>
+  sold + refunded + attended;
+
+/** "-1234.50" from whole paisas, without any rounding on the way. */
+export function plainMoney(minor: number) {
+  const paisas = Math.abs(minor);
+  return `${minor < 0 ? "-" : ""}${Math.floor(paisas / 100)}.${String(paisas % 100).padStart(2, "0")}`;
+}
+/** A spreadsheet runs a text that starts like a formula. An apostrophe before it
+    keeps it a text. Never use this for numbers: -500.00 has to stay one. */
+const textCell = (text: string) =>
+  `"${(/^\s*[=+\-@]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
+const when = (value: string | null) =>
+  value ? dhakaInput(value).replace("T", " ") : "";
+const kinds = { sale: "Sale", refund: "Refund", check_in: "Check-in" };
+const columns = [
+  "When (Asia/Dhaka)",
+  "What",
+  "Event",
+  "Session (Asia/Dhaka)",
+  "Ticket type",
+  "Seat or ticket",
+  "Ticket price (BDT)",
+  "Discount (BDT)",
+  "Amount (BDT)",
+];
+/** The rows as a CSV file for spreadsheets. It has no line with a total: a
+    total in the column would be added up once more. */
+export function reportFile(rows: ReportRow[]) {
+  const amount = (minor: number | null) =>
+    minor === null ? "" : plainMoney(minor);
+  const lines = rows.map((row) =>
+    [
+      textCell(when(row.at)),
+      textCell(kinds[row.kind]),
+      textCell(row.event_title),
+      textCell(when(row.starts_at)),
+      textCell(row.category_name),
+      // A ticket without a seat has the name of its type as its label.
+      textCell(
+        row.label === row.category_name
+          ? `Admission ${row.admission_number}`
+          : row.label,
+      ),
+      amount(row.price_minor),
+      amount(row.discount_minor),
+      amount(row.amount_minor),
+    ].join(","),
+  );
+  // Excel reads Bangla only after a byte order mark.
+  return `\uFEFF${[columns.map(textCell).join(","), ...lines, ""].join("\r\n")}`;
+}
+export const reportFileName = ({ from, to }: Period) =>
+  `tixwix-${from}-to-${to}.csv`;
+
+/** The address of a report, or of its file. */
+export function reportHref(
+  { event, session, from, to }: Partial<Period> & ReportChoice,
+  path = "/host/reports",
+) {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries({ event, session, from, to }))
+    if (value) query.set(name, value);
+  return query.size ? `${path}?${query}` : path;
+}
+export type ReportChoice = { event?: string | null; session?: string | null };

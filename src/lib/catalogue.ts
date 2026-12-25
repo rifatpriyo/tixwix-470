@@ -9,7 +9,8 @@ const day = 86_400_000;
 /** The calendar day in Dhaka, as YYYY-MM-DD. */
 export const dhakaCalendarDay = (time: number) =>
   new Date(time + 21_600_000).toISOString().slice(0, 10);
-const addDays = (date: string, days: number) =>
+/** A calendar day so many days later, or earlier. */
+export const addDays = (date: string, days: number) =>
   new Date(Date.parse(date) + days * day).toISOString().slice(0, 10);
 
 export const quickDates = {

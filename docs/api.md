@@ -74,3 +74,50 @@ A ticket also has `transfer`: `refusal` (why it cannot be sent now, as a sentenc
 The answer to an offer is the same whether or not the address has an account. TixWix sends no emails yet, so the sender has to tell the recipient.
 
 At the door, `POST /api/admission/check-in` answers `{result:{status:"invalid",reason:"transferred"}}` for a code that was replaced when its ticket was passed on. In `GET /api/host/events/:id/operations` each session also has `passed_on`: how many of its unused tickets somebody other than the buyer has.
+
+# Reports for hosts
+
+What was sold, what was paid, what went back and who came, for the caller's own events. Both requests need a signed-in, approved host. They need `supabase/migrations/20261226090000_host_reports.sql`; without it they answer 503.
+
+| Method | Path                                                | Request / response                                                                |
+| ------ | --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| GET    | `/api/host/reports?event=&session=&from=&to=`       | `{report}`                                                                        |
+| GET    | `/api/host/reports/export` with the same four names | A CSV file, `tixwix-<from>-to-<to>.csv`, with one line for each row of the report |
+
+`event` and `session` are ids. Without `event` the report is about all of the caller's events, and `session` needs its `event`. `from` and `to` are calendar days in Dhaka such as `2026-12-01`; both are included, and at most 366 days are allowed. Give both or neither: without them the report covers the last 30 days, today included. An empty value counts as left out.
+
+**Every number of a period is a sum over the same rows.** A row is a ticket that was sold, a refund for one ticket that succeeded, or a ticket that was used at the door, and it counts on the Dhaka day on which that happened. So `totals`, `days`, `events` or `categories`, `sessions` and the file always agree. Only confirmed bookings are in it.
+
+The figures in `totals`, and in every part of the report:
+
+| Field                                         | Meaning                                                                                 |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `sold`                                        | Tickets sold                                                                            |
+| `gross_minor`, `discount_minor`, `paid_minor` | Ticket prices, discounts, and the first less the second. All money is in paisas.        |
+| `refunded`, `refunded_minor`                  | Tickets paid back, and how much. The amount is positive.                                |
+| `net_minor`                                   | Paid less refunded. **Negative** when more went back in the period than was sold in it. |
+| `attended`                                    | Tickets used at the door. A ticket that was paid back is never one of them.             |
+
+The rest of a `report`:
+
+| Field                                                  | Meaning                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event_id`, `session_id`, `from`, `to`, `generated_at` | What was asked, and when it was answered                                                                                                                                                                                                                                                              |
+| `days`                                                 | Figures by `day`, only for days on which something happened                                                                                                                                                                                                                                           |
+| `events`                                               | Figures by event (`id`, `title`) when no event was chosen, otherwise null                                                                                                                                                                                                                             |
+| `categories`                                           | Figures by ticket type (`id`, `name`) when one was, otherwise null                                                                                                                                                                                                                                    |
+| `sessions`                                             | Each session of the chosen event (`id`, `starts_at`, `canceled_at`), otherwise null. The figures are missing when nothing happened in the period. `now` is about **this moment** and not about the period: `capacity`, `sold`, `held`, `remaining`, `refund_pending` (part of `sold`) and `attended`. |
+| `open_refunds`                                         | `tickets` and `amount_minor` that were asked back and are not decided. They are in no total.                                                                                                                                                                                                          |
+| `choices`                                              | The events that can be chosen, and the sessions of the chosen one                                                                                                                                                                                                                                     |
+
+In the file a refund has a negative amount and a visit has 0, so the column "Amount (BDT)" adds up to `net_minor`. There is no line with a total. It is UTF-8 with a byte order mark, and a text that a spreadsheet would run as a formula has an apostrophe before it.
+
+| Status | When                                                                                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401    | Nobody is signed in                                                                                                                               |
+| 403    | Not an approved host. An administrator who hosts nothing gets this too.                                                                           |
+| 404    | Not the caller's event, or no such one, or a session of another event. They are not told apart.                                                   |
+| 422    | An id or a date that is not one, only one date, more than 366 days (`fields` says which), or a file of more than 100,000 rows (`PERIOD_TOO_LONG`) |
+| 503    | On a database without the migration: "Reports are not ready on this site yet.", `REPORTS_UNAVAILABLE`. For the file also `CHANGED`: try again.    |
+
+No answer and no line of the file names a customer, a booking or a ticket code.

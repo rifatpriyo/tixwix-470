@@ -8,6 +8,7 @@ import type {
   WaitlistEntry,
 } from "./post-purchase";
 import type { Inventory, Reservation } from "./reservations";
+import type { HostReport, ReportRow } from "./reports";
 import type { ReceivedTickets, Transfer, TransferAction } from "./transfers";
 import type { LayoutInput, SeatingLayout } from "./seating";
 import type { EventDetail, EventRecord, EventReview } from "./events";
@@ -272,6 +273,26 @@ export type Database = {
         Returns: Transfer;
       };
       received_tickets: { Args: { p_page: number }; Returns: ReceivedTickets };
+      /** These two come with 20261226090000_host_reports.sql. */
+      host_report: {
+        Args: {
+          p_event: string | null;
+          p_session: string | null;
+          p_from: string;
+          p_to: string;
+        };
+        Returns: HostReport;
+      };
+      host_report_rows: {
+        Args: {
+          p_event: string | null;
+          p_session: string | null;
+          p_from: string;
+          p_to: string;
+          p_page: number;
+        };
+        Returns: ReportRow[];
+      };
       reconciliation_queue: {
         Args: { p_page: number };
         Returns: ReconciliationEntry[];
