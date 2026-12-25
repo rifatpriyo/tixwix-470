@@ -97,3 +97,41 @@ export function LabReviews({
     <MyReviewsView visits={visits} name={name} />
   );
 }
+
+export type LabReportForm =
+  "empty" | "wrong" | "sending" | "refused" | "sent" | "signed-out";
+/** Opens "Report" on the first review of the event's page, and goes on to one of
+    its states. */
+export function LabReporting({
+  step,
+  children,
+}: {
+  step: LabReportForm;
+  children: React.ReactNode;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    [...root.current!.querySelectorAll("button")]
+      .find((button) => button.textContent?.startsWith("Report"))
+      ?.click();
+    requestAnimationFrame(() => {
+      const form =
+        document.querySelector<HTMLFormElement>("[role=dialog] form");
+      if (!form || step === "empty") return;
+      if (step !== "wrong") {
+        form.querySelector<HTMLElement>("[value=offensive]")?.click();
+        form.querySelector("textarea")!.value =
+          step === "sending" ? "slow" : step === "refused" ? "refused" : "";
+      }
+      form.requestSubmit();
+    });
+  }, [step]);
+  return (
+    <div ref={root} data-signed-in={step === "signed-out" ? undefined : ""}>
+      {children}
+    </div>
+  );
+}

@@ -24,6 +24,7 @@ const places: Record<string, string> = {
   "/check-in": "check-in",
   "/admin/events": "admin-events",
   "/admin/host-applications": "admin-applications",
+  "/admin/reviews": "admin-reviews",
   "/admin/payments": "admin-payments",
   "/admin/post-purchase": "admin-refunds",
 };
@@ -166,9 +167,11 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
             ? `/lab/explore${link.search}`
             : link?.pathname === "/host/reports"
               ? `/lab/reports${link.search}`
-              : link?.pathname.startsWith("/api/")
-                ? "stay"
-                : link && lead(link.pathname);
+              : link?.pathname === "/admin/reviews"
+                ? `/lab/admin-reviews${link.search}`
+                : link?.pathname.startsWith("/api/")
+                  ? "stay"
+                  : link && lead(link.pathname);
         if (!to) return;
         // Side posters on the stage turn the row instead of opening a page.
         if (link!.closest("[data-testid=stage]")) return;

@@ -46,6 +46,7 @@ test("a customer's pages have no accessibility faults", async ({ page }) => {
     "a sold-out event": `/events/${events["supper-club"].slug}`,
     account: "/dashboard",
     "my tickets": "/dashboard/tickets",
+    "my reviews": "/dashboard/reviews",
     "my waitlist": "/dashboard/waitlist",
     notifications: "/dashboard/notifications",
     "host application": "/dashboard/host-application",
@@ -99,6 +100,8 @@ test("an administrator's pages have no accessibility faults", async ({
     "review events": "/admin/events",
     "review event": `/admin/events/${world.events.pending.id}`,
     "review applications": "/admin/host-applications",
+    "reported reviews": "/admin/reviews",
+    "hidden reviews": "/admin/reviews?list=hidden",
     "payment reconciliation": "/admin/payments",
     "refunds and notifications": "/admin/post-purchase",
   });

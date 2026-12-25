@@ -16,7 +16,11 @@ export async function Navigation({ theme }: { theme: Theme }) {
     roles: context.viewer.roles,
   };
   return (
-    <header className="sticky top-0 z-40 border-b bg-background">
+    <header
+      // Pages that are the same for everybody find out here whether to ask more.
+      data-signed-in={viewer ? "" : undefined}
+      className="sticky top-0 z-40 border-b bg-background"
+    >
       <nav
         aria-label="Main navigation"
         className="mx-auto flex h-16 max-w-(--site-width) items-center gap-1 px-4 sm:px-8 md:gap-2 lg:gap-4"

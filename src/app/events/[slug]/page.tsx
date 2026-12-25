@@ -124,6 +124,7 @@ export default async function EventPage({ params, searchParams }: Props) {
       reviews={show(
         (found) => (
           <EventReviews
+            event={event.id}
             ratings={found}
             organizer={event.organizer_name}
             page={page}

@@ -1,4 +1,5 @@
 import type {
+  RatingCase,
   EventRatings,
   OwnRating,
   PublicReview,
@@ -123,3 +124,118 @@ export const labVisits = () => [
   ),
   been(4, 70, own(3, ""), { slug: null }),
 ];
+
+/** The reader's own review on the lab's event page, the one of 2 stars. */
+export const ownInLab = (): Visit => ({
+  ...been(4, 9, { ...own(2, ""), id: labId(20, 3) }),
+});
+
+/** Four that wait: plain, changed after it was kept, hidden and improved, and
+    one whose author changes it while it is read. And one that is only hidden. */
+export function labCases(): RatingCase[] {
+  const about = (index: number, event = 0) => {
+    const { id, title } = labEvents()[event];
+    return { id: labId(21, index), event_id: id, event_title: title };
+  };
+  const plain = {
+    hidden_reason: null,
+    waiting: true,
+    decisions: [],
+    created_at: ago(9),
+    updated_at: ago(9),
+  };
+  return [
+    {
+      ...plain,
+      ...about(1),
+      version: 1,
+      stars: 1,
+      body: "The singer is a fool, and so is everybody who paid for this.",
+      name: "Farhan",
+      reports: [
+        { reason: "offensive", note: "", created_at: ago(2) },
+        {
+          reason: "other",
+          note: "He writes this under every concert.",
+          created_at: ago(1),
+        },
+      ],
+    },
+    {
+      ...plain,
+      ...about(2, 1),
+      version: 3,
+      stars: 1,
+      body: "গান ভালো ছিল না।\nআয়োজকের ফোন নম্বর চাইলে আমাকে লিখুন।",
+      name: "আরিফ হোসেন",
+      updated_at: ago(1),
+      reports: [{ reason: "private", note: "", created_at: ago(2) }],
+      decisions: [
+        {
+          action: "keep",
+          note: "",
+          stars: 2,
+          body: "গান ভালো ছিল না।",
+          created_at: ago(5),
+        },
+      ],
+    },
+    {
+      ...plain,
+      ...about(3, 2),
+      version: 2,
+      stars: 2,
+      body: "We waited an hour at the door.",
+      name: null,
+      updated_at: ago(1),
+      hidden_reason: "Please say what went wrong without insulting anybody.",
+      reports: [],
+      decisions: [
+        {
+          action: "hide",
+          note: "Please say what went wrong without insulting anybody.",
+          stars: 1,
+          body: "The man at the door is an idiot.",
+          created_at: ago(3),
+        },
+      ],
+    },
+    {
+      ...plain,
+      ...about(4, 3),
+      version: 1,
+      stars: 5,
+      body: "",
+      name: "Mitu",
+      reports: [{ reason: "spam", note: "", created_at: ago(1) }],
+    },
+    {
+      ...plain,
+      ...about(5, 4),
+      version: 1,
+      stars: 1,
+      body: "Buy cheaper tickets from me instead!",
+      name: "Best Deals",
+      waiting: false,
+      hidden_reason: "This is an advertisement.",
+      reports: [],
+      decisions: [
+        {
+          action: "hide",
+          note: "This is an advertisement.",
+          stars: 1,
+          body: "Buy cheaper tickets from me instead!",
+          created_at: ago(4),
+        },
+      ],
+    },
+  ];
+}
+/** What the author of the fourth writes while an administrator reads it. */
+export const labChanged = {
+  id: labId(21, 4),
+  version: 2,
+  body: "Come to my shop in Mirpur 10 for posters.",
+};
+/** Another administrator is faster with the first when `?late=1`. */
+export const labFirstCase = labId(21, 1);

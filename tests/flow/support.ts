@@ -61,3 +61,15 @@ export async function onlyTheStandIn(request: APIRequestContext) {
   await request.get("/events");
   expect((await calls()).length).toBeGreaterThan(before.length);
 }
+/** Until React answers the buttons of the page. One that is pressed before does
+    nothing, as for a person who is faster than the script. */
+export const ready = (page: Page) =>
+  page.waitForFunction(() => {
+    const buttons = [...document.querySelectorAll("main button")];
+    return (
+      buttons.length > 0 &&
+      buttons.every((item) =>
+        Object.keys(item).some((key) => key.startsWith("__react")),
+      )
+    );
+  });

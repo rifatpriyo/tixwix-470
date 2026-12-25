@@ -263,3 +263,185 @@ test.describe("with a finger", () => {
     await fits(page);
   });
 });
+
+test("reports a review with the keyboard, and says no more than thank you", async ({
+  page,
+}) => {
+  await open(page, "/lab/event-reviews-signed-in");
+  const report = button(page, "Report the review by Nusrat Jahan");
+  await report.focus();
+  await page.keyboard.press("Enter");
+  const form = page.getByRole("dialog", { name: "Report this review" });
+  await expect(form).toContainText("By Nusrat Jahan");
+  const first = form.getByRole("radio", { name: "It is insulting or hateful" });
+  await expect(form.getByRole("radio")).toHaveCount(4);
+  await form.getByRole("button", { name: "Send report" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(form.getByText("Choose a reason.")).toBeVisible();
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    form.getByRole("radio", {
+      name: "It says something private about somebody",
+    }),
+  ).toBeChecked();
+  await expect(form.getByText("Choose a reason.")).toHaveCount(0);
+
+  // An answer that is no answer keeps the form as it was.
+  const note = form.getByRole("textbox");
+  await note.fill("refused");
+  await button(page, "Send report").click();
+  await expect(form.getByRole("alert")).toHaveText(
+    "This resource is unavailable.",
+  );
+  await expect(button(page, "Send report")).toBeFocused();
+  await note.fill("My phone number is in it.");
+  await button(page, "Send report").click();
+  const thanks = page.getByRole("dialog", { name: "Thank you" });
+  await expect(thanks).toContainText("An administrator will read it.");
+  await expect(
+    thanks.getByRole("heading", { name: "Thank you" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(report).toBeFocused();
+});
+
+test("does not offer to report one's own review", async ({ page }) => {
+  await open(page, "/lab/event-reviews-signed-in");
+  const mine = region(page, "Reviews")
+    .getByRole("listitem")
+    .filter({ hasText: "We left at the interval." });
+  await expect(mine).toContainText("This is your review.");
+  await expect(mine.getByRole("button")).toHaveCount(0);
+  await expect(
+    mine.getByRole("link", { name: "Edit your review" }),
+  ).toHaveAttribute("href", "/dashboard/reviews");
+  await expect(button(page, /^Report the review by/)).toHaveCount(9);
+});
+
+test("leads somebody who is signed out to the sign-in page and back", async ({
+  page,
+}) => {
+  await open(page, "/lab/event-reviews?reviews=2");
+  // Nobody is signed in, so everything can be reported and nothing was asked.
+  await expect(button(page, /^Report the review by/)).toHaveCount(10);
+  await button(page, "Report the review by Mitu").click();
+  const dialog = page.getByRole("dialog", { name: "Report this review" });
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    `/login?next=${encodeURIComponent("/lab/event-reviews?reviews=2#reviews")}`,
+  );
+  // The session can also end while the page is open.
+  await open(page, "/lab/event-reviews-signed-in");
+  await button(page, "Report the review by Mitu").click();
+  await dialog.getByRole("radio").first().check();
+  await dialog.getByRole("textbox").fill("signed out");
+  await button(page, "Send report").click();
+  await expect(dialog.getByRole("link", { name: "Sign in" })).toBeVisible();
+});
+
+test("an administrator reads why, keeps one and hides another with a reason", async ({
+  page,
+}) => {
+  await open(page, "/lab/admin-reviews");
+  await fits(page);
+  const cases = page
+    .getByRole("main")
+    .locator("li")
+    .filter({ has: page.getByRole("heading", { level: 2 }) });
+  await expect(cases).toHaveCount(4);
+  await expect(cases.first()).toContainText("Reported 2 times");
+  await expect(cases.first()).toContainText("It is insulting or hateful");
+  await expect(cases.first()).toContainText(
+    "He writes this under every concert.",
+  );
+  // What was decided before stands there with the words from then.
+  await expect(cases.nth(1)).toContainText(
+    "The author changed this review after the last decision.",
+  );
+  await expect(cases.nth(1)).toContainText(
+    "The author changed the review after this report.",
+  );
+  await expect(cases.nth(1)).toContainText("Decided before");
+  await expect(cases.nth(2)).toContainText("It is still hidden.");
+  await expect(cases.nth(2)).toContainText("The man at the door is an idiot.");
+
+  const hide = button(page, /^Hide the review by Farhan/);
+  const reason = cases.first().getByLabel("Reason for hiding it");
+  await expect(reason).toHaveAccessibleDescription(
+    "The author will read this.",
+  );
+  await hide.click();
+  await expect(reason).toBeFocused();
+  await expect(reason).toHaveAttribute("aria-invalid", "true");
+  await reason.fill("Please do not insult people.");
+  await hide.click();
+  await expect(cases).toHaveCount(3);
+  await expect(
+    page.getByText("The review by Farhan is hidden. The author can read why."),
+  ).toBeFocused();
+
+  await button(page, /^Keep the review by আরিফ হোসেন/).click();
+  await expect(cases).toHaveCount(2);
+  await expect(
+    page.getByText(/These words are not listed again\.$/),
+  ).toBeFocused();
+  await button(page, /^Show again the review by A TixWix customer/).click();
+  await expect(cases).toHaveCount(1);
+  await expect(page.getByText(/is on the page again\.$/)).toBeFocused();
+});
+
+test("reads a review again that its author changed meanwhile, and keeps the reason", async ({
+  page,
+}) => {
+  await open(page, "/lab/admin-reviews");
+  const one = page
+    .getByRole("main")
+    .locator("li")
+    .filter({ has: page.getByRole("button", { name: /review by Mitu/ }) });
+  await expect(one).toContainText("No text, only stars.");
+  await one
+    .getByLabel("Reason for hiding it")
+    .fill("This is an advertisement.");
+  await one.getByRole("button", { name: /^Hide/ }).click();
+  await expect(one.getByRole("alert")).toHaveText(
+    "The author changed this review. Read it again.",
+  );
+  await expect(one.getByRole("heading", { level: 2 })).toBeFocused();
+  await expect(one).toContainText("Come to my shop in Mirpur 10");
+  await expect(one.getByLabel("Reason for hiding it")).toHaveValue(
+    "This is an advertisement.",
+  );
+  await one.getByRole("button", { name: /^Hide/ }).click();
+  await expect(one).toHaveCount(0);
+  await expect(page.getByText(/^The review by Mitu is hidden/)).toBeFocused();
+});
+
+test("says when another administrator was faster", async ({ page }) => {
+  await open(page, "/lab/admin-reviews?late=1");
+  await button(page, /^Keep the review by Farhan/).click();
+  await expect(
+    page.getByText(
+      "The review by Farhan was not changed: Another administrator has already decided.",
+    ),
+  ).toBeVisible();
+  await expect(button(page, /review by Farhan/)).toHaveCount(0);
+});
+
+test("lists what is hidden, and shows one again", async ({ page }) => {
+  await open(page, "/lab/admin-reviews");
+  const filters = page.getByRole("navigation", { name: "Reviews to show" });
+  await filters.getByRole("link", { name: "Hidden" }).click();
+  await expect(page).toHaveURL(/list=hidden/);
+  await expect(filters.getByRole("link", { name: "Hidden" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(button(page, /^Show again/)).toHaveCount(2);
+  // One that nobody changed can be shown again, and not hidden twice.
+  await expect(button(page, /^Hide the review by Best Deals/)).toHaveCount(0);
+  await button(page, /^Show again the review by Best Deals/).click();
+  await expect(button(page, /^Show again/)).toHaveCount(1);
+});

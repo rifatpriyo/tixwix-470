@@ -1,4 +1,5 @@
 import { Pages } from "@/components/pages";
+import { KnowsOwnReview, ReportReview } from "@/components/report-review";
 import { Stars } from "@/components/stars";
 import { WrittenText } from "@/components/written-text";
 import { textLang } from "@/lib/events";
@@ -75,6 +76,7 @@ function Review({ review }: { review: PublicReview }) {
         </p>
       </div>
       {review.body && <WrittenText>{review.body}</WrittenText>}
+      <ReportReview id={review.id} name={name} />
     </li>
   );
 }
@@ -82,11 +84,14 @@ function Review({ review }: { review: PublicReview }) {
 /** What people who were there say, on the event's page. Nothing at all when
     neither the event nor its organizer has a review. */
 export function EventReviews({
+  event,
   ratings,
   organizer,
   page = 1,
   href,
 }: {
+  /** Its id. */
+  event: string;
   ratings: EventRatings;
   organizer: string;
   page?: number;
@@ -130,11 +135,13 @@ export function EventReviews({
             </div>
             <div className="min-w-0">
               {reviews.length ? (
-                <ul className="divide-y border-y">
-                  {reviews.slice(0, reviewsOnPage).map((review) => (
-                    <Review key={review.id} review={review} />
-                  ))}
-                </ul>
+                <KnowsOwnReview event={event}>
+                  <ul className="divide-y border-y">
+                    {reviews.slice(0, reviewsOnPage).map((review) => (
+                      <Review key={review.id} review={review} />
+                    ))}
+                  </ul>
+                </KnowsOwnReview>
               ) : (
                 <p className="border-y py-5">There are no more reviews.</p>
               )}

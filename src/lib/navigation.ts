@@ -51,6 +51,7 @@ export function accountGroups(roles: Role[]): NavGroup[] {
       links: [
         { href: "/admin/events", label: "Review events" },
         { href: "/admin/host-applications", label: "Review applications" },
+        { href: "/admin/reviews", label: "Reported reviews" },
         { href: "/admin/payments", label: "Payment reconciliation" },
         { href: "/admin/post-purchase", label: "Refunds and notifications" },
         ...(host ? [] : [checkIn]),

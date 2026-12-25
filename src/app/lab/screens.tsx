@@ -6,11 +6,18 @@ import {
   WorkspaceErrorState,
 } from "./gallery";
 import { HallStand } from "./hall-stand";
+import { LabCases } from "./lab-cases";
 import { LabCheckout } from "./lab-checkout";
-import { LabReviews, type LabForm } from "./lab-reviews";
+import {
+  LabReporting,
+  LabReviews,
+  type LabForm,
+  type LabReportForm,
+} from "./lab-reviews";
 import { LabTicketPage } from "./lab-ticket-page";
 import { labReport, labReportEvent, type LabReport } from "./report-fixtures";
 import {
+  labCases,
   labRatings,
   labVisits,
   type LabReviews as LabRatings,
@@ -72,6 +79,7 @@ import { AdminApplicationView } from "@/components/screens/admin-application-vie
 import { AdminApplicationsView } from "@/components/screens/admin-applications-view";
 import { AdminEventView } from "@/components/screens/admin-event-view";
 import { AdminEventsView } from "@/components/screens/admin-events-view";
+import { AdminReviewsView } from "@/components/screens/admin-reviews-view";
 import { PaymentsView } from "@/components/screens/payments-view";
 import { RefundReviewView } from "@/components/screens/refund-review-view";
 import { PageHeader } from "@/components/page-header";
@@ -266,10 +274,17 @@ const event = (
   );
 };
 /** The page of an event with what people who were there say. */
-const reviewed = (kind: LabRatings, slug = labSlug.general, page = 1) => {
+const reviewed = (
+  kind: LabRatings,
+  {
+    slug = labSlug.general,
+    page = 1,
+    signedIn = false,
+  }: { slug?: string; page?: number; signedIn?: boolean } = {},
+) => {
   const found = labEvent(slug)!;
   const ratings = labRatings(kind);
-  return (
+  const view = (
     <EventView
       event={found}
       seated={labSeated().includes(found.id)}
@@ -277,6 +292,7 @@ const reviewed = (kind: LabRatings, slug = labSlug.general, page = 1) => {
       organizerAverage={<OrganizerAverage ratings={ratings} />}
       reviews={
         <EventReviews
+          event={found.id}
           ratings={ratings}
           organizer={found.organizer_name}
           page={page}
@@ -289,7 +305,28 @@ const reviewed = (kind: LabRatings, slug = labSlug.general, page = 1) => {
       }
     />
   );
+  // The site's header says who is there. The lab's is always signed out.
+  return signedIn ? <div data-signed-in>{view}</div> : view;
 };
+const cases = (list: "waiting" | "hidden") =>
+  admin(
+    "/admin/reviews",
+    <LabCases
+      key={list}
+      first={labCases().filter(({ waiting, hidden_reason }) =>
+        list === "waiting" ? waiting : hidden_reason !== null,
+      )}
+      list={list}
+    />,
+  );
+const reporting = (title: string, step: LabReportForm): Screen => ({
+  title: `Report a review, ${title}`,
+  render: () => (
+    <LabReporting key={step} step={step}>
+      {reviewed("one", { slug: labSlug.small })}
+    </LabReporting>
+  ),
+});
 const reviewForm = (title: string, form: LabForm): Screen => ({
   title: `Review form, ${title}`,
   render: () =>
@@ -483,11 +520,21 @@ export const screens: Record<string, Screen> = {
   },
   "event-reviews-last": {
     title: "Event, the last page of reviews",
-    render: () => reviewed("last", undefined, 22),
+    render: () => reviewed("last", { page: 22 }),
   },
+  "event-reviews-signed-in": {
+    title: "Event, reviews with one of their own",
+    render: () => reviewed("many", { signedIn: true }),
+  },
+  "reporting-empty": reporting("just opened", "empty"),
+  "reporting-wrong": reporting("sent without a reason", "wrong"),
+  "reporting-sending": reporting("sending", "sending"),
+  "reporting-refused": reporting("no longer there", "refused"),
+  "reporting-sent": reporting("sent", "sent"),
+  "reporting-signed-out": reporting("signed out", "signed-out"),
   "event-reviews-one": {
     title: "Event, one review",
-    render: () => reviewed("one", labSlug.small),
+    render: () => reviewed("one", { slug: labSlug.small }),
   },
   "event-reviews-organizer": {
     title: "Event, only the organizer has reviews",
@@ -1069,6 +1116,20 @@ export const screens: Record<string, Screen> = {
   "admin-event-live": {
     title: "Admin, an event that is live",
     render: () => adminEvent(0, "published"),
+  },
+  "admin-reviews": {
+    title: "Reported reviews, every kind that waits",
+    render: ({ list }) => cases(list === "hidden" ? "hidden" : "waiting"),
+  },
+  "admin-reviews-empty": {
+    title: "Reported reviews, nothing waits",
+    render: () =>
+      admin("/admin/reviews", <AdminReviewsView cases={[]} list="waiting" />),
+  },
+  "admin-reviews-missing": {
+    title: "Reported reviews, before the migration",
+    render: () =>
+      admin("/admin/reviews", <AdminReviewsView cases={null} list="waiting" />),
   },
   "admin-applications": {
     title: "Admin, applications to review",

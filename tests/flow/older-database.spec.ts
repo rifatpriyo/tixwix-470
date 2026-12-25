@@ -113,6 +113,27 @@ test("says that tickets cannot be sent, and everything else still works", async 
         code: "REVIEWS_UNAVAILABLE",
       },
     });
+  await page.goto("/dashboard/reviews");
+  await expect(
+    page.getByRole("heading", {
+      name: "Reviews are not ready on this site yet",
+    }),
+  ).toBeVisible();
+  await page.goto("/dashboard/tickets");
+  await expect(page.getByRole("region", { name: "Upcoming" })).toBeVisible();
+  await expect(page.getByText("How was it?")).toHaveCount(0);
+  expect((await page.goto(`/events/${event.slug}`))?.status()).toBe(200);
+  await expect(page.getByText("Organized by")).toBeVisible();
+  await expect(page.getByText(/out of 5/)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Reviews" })).toHaveCount(0);
+  const deciding = await another(browser, person(event, "admin"));
+  await deciding.goto("/admin/reviews");
+  await expect(
+    deciding.getByRole("heading", {
+      name: "Reviews are not ready on this site yet",
+    }),
+  ).toBeVisible();
+  await deciding.context().close();
 
   const operations = await host.send(
     `host/events/${event.event_id}/operations`,
