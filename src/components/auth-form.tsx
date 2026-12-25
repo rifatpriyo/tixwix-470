@@ -58,6 +58,9 @@ export function AuthForm({
     );
   return (
     <form
+      // Without the script the browser sends the form itself. As a POST, so that
+      // the password never stands in the address.
+      method="post"
       onSubmit={submit}
       className="space-y-5"
       aria-busy={pending}
