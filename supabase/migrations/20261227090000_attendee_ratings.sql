@@ -1,5 +1,5 @@
--- DRAFT for docs/attendee-reviews/PLAN.md, Phase 1. Review it before you use it.
--- F24: somebody who was let in at the door reviews the event, once. Additive.
+-- F24: somebody who was let in at the door reviews the event, once. It only adds.
+-- The rules R1 to R9 are in docs/attendee-reviews/PLAN.md.
 -- "event_reviews" already means moderation of a listing, so these are "ratings".
 begin;
 
@@ -54,11 +54,19 @@ create function private.visits(p_user uuid) returns table (
 ) language sql stable set search_path = '' as $$
   select distinct on (b.event_id) b.event_id, t.id, s.starts_at, coalesce(s.ends_at, s.starts_at),
     b.confirmed_event_title, b.confirmed_venue
-  from public.tickets t join public.ticket_check_ins ci on ci.ticket_id = t.id
+  -- Two lists, so that each finds its tickets by an index.
+  from (
+    select x.id from public.tickets x where x.holder_id = p_user
+    union all
+    select x.id from public.bookings o join public.booking_items n on n.booking_id = o.id
+      join public.tickets x on x.item_id = n.id
+    where o.customer_id = p_user and x.holder_id is null
+  ) mine join public.tickets t on t.id = mine.id
+  join public.ticket_check_ins ci on ci.ticket_id = t.id
   join public.booking_items i on i.id = t.item_id join public.bookings b on b.id = i.booking_id
   join public.event_sessions s on s.id = b.session_id
   where b.state = 'confirmed' and t.status = 'valid' and s.canceled_at is null
-    and (t.holder_id = p_user or (t.holder_id is null and b.customer_id = p_user))
+  -- Of several sessions, the one that is over first opens the review.
   order by b.event_id, coalesce(s.ends_at, s.starts_at), t.id
 $$;
 
@@ -97,9 +105,12 @@ begin
   if p_event is null or p_stars is null or p_stars not between 1 and 5 or length(words) > 1000 then
     raise exception 'Choose 1 to 5 stars and write at most 1000 characters.' using errcode = '22023';
   end if;
+  if exists (select 1 from public.events where id = p_event and host_id = auth.uid()) then
+    raise exception 'You cannot review your own event.' using errcode = 'PT409';
+  end if;
   select * into visit from private.visits(auth.uid()) v where v.event_id = p_event;
   -- The same answer for an event that does not exist, so nothing leaks.
-  if not found or exists (select 1 from public.events where id = p_event and host_id = auth.uid()) then
+  if not found then
     raise exception 'Only people who were let in at the door can review this event.' using errcode = 'PT409';
   end if;
   if visit.over_at > clock_timestamp() then
@@ -117,7 +128,8 @@ begin
 end;
 $$;
 
--- What everybody can read. No id of a person, ticket or booking.
+-- What everybody can read. No id of a person, ticket or booking, and of the day
+-- only the month: with the day, a host could tell who wrote it.
 create function private.event_ratings(p_event uuid, p_page integer) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -137,7 +149,9 @@ begin
       -- Also of events that are not public now. Otherwise a host could take an old
       -- event back to a draft to lose its bad reviews.
       where e.host_id = host and r.hidden_reason is null),
-    'reviews', coalesce((select jsonb_agg(to_jsonb(page) order by page.created_at desc, page.id) from (
+    'reviews', coalesce((select jsonb_agg(jsonb_build_object('id', page.id, 'stars', page.stars, 'body', page.body,
+        'name', page.name, 'created_at', date_trunc('month', page.created_at at time zone 'Asia/Dhaka') at time zone 'Asia/Dhaka',
+        'edited', page.edited) order by page.created_at desc, page.id) from (
       select r.id, r.stars, r.body, nullif(p.display_name, '') as name, r.created_at, r.version > 1 as edited
       from private.ratings r left join public.profiles p on p.id = r.author_id
       where r.event_id = p_event and r.hidden_reason is null
@@ -217,7 +231,14 @@ begin
   if r.version is distinct from p_version then
     raise exception 'The author changed this review. Read it again.' using errcode = 'PT409';
   end if;
-  if (p_action = 'restore') <> (r.hidden_reason is not null) then
+  if r.author_id = auth.uid()
+    or exists (select 1 from public.events where id = r.event_id and host_id = auth.uid()) then
+    raise exception 'Another administrator has to decide about your own event or review.' using errcode = 'PT409';
+  end if;
+  -- One that is hidden can be shown again at any time. Everything else is decided
+  -- once for each version, and a hidden one that was changed can be hidden again.
+  if (p_action = 'restore' and r.hidden_reason is null) or (p_action = 'keep' and r.hidden_reason is not null)
+    or (p_action <> 'restore' and r.decided_version = r.version) then
     raise exception 'Another administrator has already decided.' using errcode = 'PT409';
   end if;
   update private.ratings set decided_version = version, hidden_reason = case when p_action = 'hide' then why end
