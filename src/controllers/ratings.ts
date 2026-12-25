@@ -43,7 +43,7 @@ export function myVisits(request: Request) {
   return endpoint(async () => {
     const service = await workflow(request);
     const { page } = queryOf(request);
-    const visits = await service.visits(page);
+    const visits = (await service.visits(page)) ?? [];
     return json({
       visits: visits.slice(0, pageSize),
       page,
@@ -75,7 +75,7 @@ export function reportedReviews(request: Request) {
   return endpoint(async () => {
     const service = await workflow(request);
     const { page, list } = queryOf(request);
-    const cases = await service.cases(caseListSchema.parse(list), page);
+    const cases = (await service.cases(caseListSchema.parse(list), page)) ?? [];
     return json({
       cases: cases.slice(0, pageSize),
       page,

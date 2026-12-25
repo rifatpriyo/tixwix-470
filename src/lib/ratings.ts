@@ -79,10 +79,18 @@ export const peopleCount = (count: number) =>
   `${count.toLocaleString("en-US")} ${count === 1 ? "person" : "people"}`;
 export const starCount = (stars: number) =>
   `${stars} ${stars === 1 ? "star" : "stars"}`;
-/** "4.5 out of 5 from 12 people", or null when nobody has reviewed. */
-export const averageText = ({ count, average }: Average) =>
+/** "4.5 out of 5 from 12 people", or null when nobody has reviewed. An organizer's
+    average is from reviews: somebody can have been at two of the events. */
+export const averageText = (
+  { count, average }: Average,
+  from: "people" | "reviews" = "people",
+) =>
   count && average !== null
-    ? `${oneDecimal(average)} out of 5 from ${peopleCount(count)}`
+    ? `${oneDecimal(average)} out of 5 from ${
+        from === "people"
+          ? peopleCount(count)
+          : `${count.toLocaleString("en-US")} ${count === 1 ? "review" : "reviews"}`
+      }`
     : null;
 
 /** Somebody can have an account without a name. */

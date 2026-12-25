@@ -1,34 +1,61 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { cache, Suspense } from "react";
+import { EventReviews, OrganizerAverage } from "@/components/event-reviews";
 import { EventView } from "@/components/screens/event-view";
+import { pageSchema } from "@/lib/checkout";
 import { supabaseConfigured } from "@/lib/config";
 import { dhakaDay, dhakaTime } from "@/lib/events";
+import { soon } from "@/lib/soon";
 import { publicEvents } from "@/services/events";
+import { publicRatings } from "@/services/ratings";
 export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ session?: string | string[] }>;
+  searchParams: Promise<Record<"session" | "reviews", string | string[]>>;
 };
 /** Published events only. The page and its metadata share one query. */
-const load = cache(async (slug: string) => {
-  if (!supabaseConfigured()) return null;
-  const events = publicEvents();
-  const event = await events.find(slug, true);
-  return (
-    event && {
-      event,
-      seated: (await events.seated([event.id])).has(event.id),
-      now: Date.now(),
-    }
-  );
+const load = cache(async (slug: string) =>
+  supabaseConfigured() ? publicEvents().find(slug, true) : null,
+);
+const seating = async (event: string) => ({
+  seated: (await publicEvents().seated([event])).has(event),
+  now: Date.now(),
 });
 
+/** The reviews of one page. They are asked for beside the seating, and the page
+    waits for them only this long: then they come later, on their own. Somebody
+    who asked for a page of them has come for them, so there it waits. */
+const patience = 250;
+async function readReviews(event: string, page: number, asked: boolean) {
+  // The page is about tickets. It opens when the reviews cannot be read.
+  const ratings = soon(publicRatings(event, page), 10_000).then(
+    (found) => found?.value ?? null,
+    () => null,
+  );
+  const early = asked
+    ? { value: await ratings }
+    : await soon(ratings, patience);
+  return { ratings, early };
+}
+type Reviews = Awaited<ReturnType<typeof readReviews>>;
+async function Late({
+  ratings,
+  children,
+}: {
+  ratings: Reviews["ratings"];
+  children: (
+    ratings: NonNullable<Awaited<Reviews["ratings"]>>,
+  ) => React.ReactNode;
+}) {
+  const found = await ratings;
+  return found && children(found);
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const found = await load((await params).slug);
-  if (!found) return { title: "Event unavailable", robots: { index: false } };
-  const { event } = found;
+  const event = await load((await params).slug);
+  if (!event) return { title: "Event unavailable", robots: { index: false } };
   const about = event.description.replace(/\s+/g, " ").trim();
   const facts = [
     event.next_session &&
@@ -58,8 +85,58 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function EventPage({ params, searchParams }: Props) {
-  const found = await load((await params).slug);
-  if (!found) notFound();
-  const { session } = await searchParams;
-  return <EventView {...found} session={[session].flat()[0]} />;
+  const event = await load((await params).slug);
+  if (!event) notFound();
+  const query = await searchParams;
+  const [session, asked] = [query.session, query.reviews].map(
+    (value) => [value].flat()[0],
+  );
+  const page = pageSchema.catch(1).parse(asked);
+  const [seats, { ratings, early }] = await Promise.all([
+    seating(event.id),
+    readReviews(event.id, page, asked !== undefined),
+  ]);
+  const pageOf = (to: number) =>
+    `/events/${event.slug}?${new URLSearchParams({
+      ...(session && { session }),
+      reviews: String(to),
+    })}#reviews`;
+  /** In the page when they are here, and otherwise in their own time. */
+  const show = (
+    children: React.ComponentProps<typeof Late>["children"],
+    without?: React.ReactNode,
+  ) =>
+    early ? (
+      early.value && children(early.value)
+    ) : (
+      <Suspense fallback={without}>
+        <Late ratings={ratings}>{children}</Late>
+      </Suspense>
+    );
+  return (
+    <EventView
+      event={event}
+      {...seats}
+      session={session}
+      organizerAverage={show((found) => (
+        <OrganizerAverage ratings={found} />
+      ))}
+      reviews={show(
+        (found) => (
+          <EventReviews
+            ratings={found}
+            organizer={event.organizer_name}
+            page={page}
+            href={pageOf}
+          />
+        ),
+        // What comes late is put in place by a script.
+        <noscript>
+          <a href={pageOf(1)} className="text-link">
+            Read the reviews
+          </a>
+        </noscript>,
+      )}
+    />
+  );
 }

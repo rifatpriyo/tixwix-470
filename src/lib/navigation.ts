@@ -19,6 +19,7 @@ export function accountGroups(roles: Role[]): NavGroup[] {
         ...(customer
           ? [
               { href: "/dashboard/tickets", label: "My tickets" },
+              { href: "/dashboard/reviews", label: "My reviews" },
               { href: "/dashboard/waitlist", label: "My waitlist" },
             ]
           : []),

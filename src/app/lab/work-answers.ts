@@ -2,6 +2,8 @@ import { submissionSchema } from "@/lib/event-schemas";
 import { eventInput, type EventInput } from "@/lib/events";
 import type { CheckInResult } from "@/lib/checkout";
 import { labDraft, labEvents, labOffer, labTransfer } from "./fixtures";
+import { ratingSchema } from "@/lib/rating-schemas";
+import type { OwnRating } from "@/lib/ratings";
 import { offerSchema } from "@/lib/transfer-schemas";
 import type { LayoutInput, SeatingLayout } from "@/lib/seating";
 import { answered, type Transfer } from "@/lib/transfers";
@@ -102,6 +104,43 @@ function transfers(path: string, sent: { email?: string; action?: string }) {
   return answer(labTransfer(number, email.toLowerCase()), 201);
 }
 
+/** A review. One that starts with "refused" is not taken, and one that starts
+    with "slow" gets no answer. */
+function review(sent: unknown) {
+  const checked = ratingSchema.safeParse(sent);
+  if (!checked.success)
+    return json(
+      {
+        error: "Check the highlighted fields.",
+        fields: checked.error.flatten().fieldErrors,
+      },
+      422,
+    );
+  const { event_id, stars, body } = checked.data;
+  if (body.startsWith("slow")) return new Promise<Response>(() => {});
+  if (body.startsWith("refused"))
+    return json({ error: "You can review this event when it is over." }, 409);
+  const now = new Date().toISOString();
+  const saved: OwnRating = {
+    id: event_id,
+    stars,
+    body,
+    created_at: now,
+    updated_at: now,
+    hidden_reason: null,
+  };
+  // The page gets this from the database, a moment after the answer. In the lab,
+  // LabReviews listens to it.
+  setTimeout(
+    () =>
+      window.dispatchEvent(
+        new CustomEvent("lab:review", { detail: { event_id, review: saved } }),
+      ),
+    100,
+  );
+  return json({ review: saved });
+}
+
 /** What the database makes of a hall: new prices get an id. */
 function seating(id: string, { version, layout }: LayoutInput): SeatingLayout {
   const ids = layout.categories.map((one, n) => one.id ?? `1ab-new-${n}`);
@@ -127,8 +166,8 @@ function seating(id: string, { version, layout }: LayoutInput): SeatingLayout {
   };
 }
 
-/** Answers the working pages: the editor, operations, promos, reviews, tickets
-    to send and the door. The fixtures behind the page do not change. `?answer=409` or
+/** Answers the working pages: the editor, operations, promos, decisions, tickets
+    to send, reviews and the door. The fixtures behind the page do not change. `?answer=409` or
     `?answer=offline` sets how every change ends. */
 export function work(
   path: string,
@@ -138,7 +177,7 @@ export function work(
   const asked = new URLSearchParams(page.search).get("answer");
   const sent = () => JSON.parse(String(init?.body));
   const area = path.match(
-    /^\/api\/(host\/events|manage\/events|admin|admission|notifications|tickets|transfers)(\/|$)/,
+    /^\/api\/(host\/events|manage\/events|admin|admission|notifications|tickets|transfers|me\/reviews)(\/|$)/,
   );
   if (!area) return null;
   if (asked === "offline") return Promise.reject(new TypeError("No network"));
@@ -148,6 +187,7 @@ export function work(
       409,
     );
   if (path === "/api/admission/check-in") return door(sent().code);
+  if (path === "/api/me/reviews") return review(sent());
   if (/^\/api\/(tickets|transfers)\//.test(path))
     return transfers(path, sent());
   // Creating leads to the event's own page, which the lab does not have.

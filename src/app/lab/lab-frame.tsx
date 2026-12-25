@@ -15,6 +15,7 @@ import { saveSelection } from "@/lib/saved-selection";
 const places: Record<string, string> = {
   "/dashboard": "account",
   "/dashboard/tickets": "my-tickets",
+  "/dashboard/reviews": "my-reviews",
   "/dashboard/waitlist": "waitlist",
   "/dashboard/notifications": "inbox",
   "/dashboard/host-application": "host-application",

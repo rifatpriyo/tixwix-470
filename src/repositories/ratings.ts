@@ -50,9 +50,10 @@ export class RatingRepository {
     });
     return missing(answer) ? null : result(answer);
   }
-  async visits(page: number): Promise<Visit[]> {
+  /** Null there too, so that a page can say it. */
+  async visits(page: number): Promise<Visit[] | null> {
     const answer = await this.db.rpc("my_visits", { p_page: page });
-    return missing(answer) ? [] : result(answer);
+    return missing(answer) ? null : result(answer);
   }
   async save({ event_id, stars, body }: RatingInput) {
     return result(
@@ -72,12 +73,12 @@ export class RatingRepository {
       }),
     );
   }
-  async cases(list: CaseList, page: number): Promise<RatingCase[]> {
+  async cases(list: CaseList, page: number): Promise<RatingCase[] | null> {
     const answer = await this.db.rpc("rating_queue", {
       p_list: list,
       p_page: page,
     });
-    return missing(answer) ? [] : result(answer);
+    return missing(answer) ? null : result(answer);
   }
   async decide(id: string, { version, action, note }: DecisionInput) {
     return result(

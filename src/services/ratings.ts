@@ -1,11 +1,12 @@
 import "server-only";
-import type { Viewer } from "@/lib/domain";
 import type {
   DecisionInput,
   RatingInput,
   ReportInput,
 } from "@/lib/rating-schemas";
-import type { CaseList } from "@/lib/ratings";
+import { sortVisits, type CaseList } from "@/lib/ratings";
+import type { Viewer } from "@/lib/domain";
+import type { protectedPage } from "@/services/context";
 import { RatingRepository } from "@/repositories/ratings";
 import { requireRole } from "@/services/authorization";
 import { publicEvents } from "@/services/events";
@@ -20,6 +21,26 @@ export const publicRatings = (event: string, page = 1) =>
 export async function publicRatingsOf(slug: string, page: number) {
   const event = await publicEvents().find(slug, true);
   return event && publicRatings(event.id, page);
+}
+
+/** For My tickets: at most three events to review, and the name beside them. That
+    page is about tickets, so it opens when this cannot be read. */
+export async function toReview({
+  db,
+  viewer,
+  accounts,
+}: Awaited<ReturnType<typeof protectedPage>>) {
+  try {
+    const visits =
+      (await new RatingService(new RatingRepository(db), viewer).visits(1)) ??
+      [];
+    const waiting = sortVisits(visits).waiting.slice(0, 3);
+    if (!waiting.length) return null;
+    const { display_name } = await accounts.profile(viewer.id);
+    return { visits: waiting, name: display_name };
+  } catch {
+    return null;
+  }
 }
 
 export class RatingService {

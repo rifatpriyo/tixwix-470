@@ -7,8 +7,14 @@ import {
 } from "./gallery";
 import { HallStand } from "./hall-stand";
 import { LabCheckout } from "./lab-checkout";
+import { LabReviews, type LabForm } from "./lab-reviews";
 import { LabTicketPage } from "./lab-ticket-page";
 import { labReport, labReportEvent, type LabReport } from "./report-fixtures";
+import {
+  labRatings,
+  labVisits,
+  type LabReviews as LabRatings,
+} from "./review-fixtures";
 import {
   labApplication,
   labApplications,
@@ -60,6 +66,7 @@ import { AuthForm } from "@/components/auth-form";
 import { EventEditor } from "@/components/event-editor";
 import { EventFrame } from "@/components/event-frame";
 import { EventHistory } from "@/components/event-history";
+import { EventReviews, OrganizerAverage } from "@/components/event-reviews";
 import { CheckInView } from "@/components/screens/check-in-view";
 import { AdminApplicationView } from "@/components/screens/admin-application-view";
 import { AdminApplicationsView } from "@/components/screens/admin-applications-view";
@@ -83,6 +90,7 @@ import { PromoManager } from "@/components/promo-manager";
 import { DashboardView } from "@/components/screens/dashboard-view";
 import { ExploreView } from "@/components/screens/explore-view";
 import { HomeView } from "@/components/screens/home-view";
+import { MyReviewsView } from "@/components/screens/my-reviews-view";
 import { MyTicketsView } from "@/components/screens/my-tickets-view";
 import {
   OfferMissing,
@@ -257,6 +265,40 @@ const event = (
     />
   );
 };
+/** The page of an event with what people who were there say. */
+const reviewed = (kind: LabRatings, slug = labSlug.general, page = 1) => {
+  const found = labEvent(slug)!;
+  const ratings = labRatings(kind);
+  return (
+    <EventView
+      event={found}
+      seated={labSeated().includes(found.id)}
+      now={Date.now()}
+      organizerAverage={<OrganizerAverage ratings={ratings} />}
+      reviews={
+        <EventReviews
+          ratings={ratings}
+          organizer={found.organizer_name}
+          page={page}
+          href={(to) =>
+            to > 1
+              ? "/lab/event-reviews-last#reviews"
+              : "/lab/event-reviews#reviews"
+          }
+        />
+      }
+    />
+  );
+};
+const reviewForm = (title: string, form: LabForm): Screen => ({
+  title: `Review form, ${title}`,
+  render: () =>
+    work(
+      "/dashboard/reviews",
+      <LabReviews key={form} first={labVisits()} form={form} />,
+      ["customer"],
+    ),
+});
 /** The same page for a hall with sections and a balcony. */
 const grand = (kind: Parameters<typeof labGrand>[0]) => (
   <EventView event={labGrand(kind)} seated now={Date.now()} />
@@ -434,6 +476,22 @@ export const screens: Record<string, Screen> = {
   "event-general": {
     title: "Event, general admission",
     render: () => event(labSlug.general),
+  },
+  "event-reviews": {
+    title: "Event, many reviews",
+    render: () => reviewed("many"),
+  },
+  "event-reviews-last": {
+    title: "Event, the last page of reviews",
+    render: () => reviewed("last", undefined, 22),
+  },
+  "event-reviews-one": {
+    title: "Event, one review",
+    render: () => reviewed("one", labSlug.small),
+  },
+  "event-reviews-organizer": {
+    title: "Event, only the organizer has reviews",
+    render: () => reviewed("organizer"),
   },
   "event-no-poster": {
     title: "Event, no poster",
@@ -638,6 +696,54 @@ export const screens: Record<string, Screen> = {
         ["customer"],
       ),
   },
+  "my-tickets-review": {
+    title: "My tickets, with events to review",
+    render: () => {
+      const now = Date.now();
+      return work(
+        "/dashboard/tickets",
+        <LabReviews
+          first={labVisits()}
+          tickets={{
+            ...splitBookings(labMyBookings(), now),
+            look: labEvents()[0],
+            now,
+            page: 1,
+            pages: 1,
+          }}
+        />,
+        ["customer"],
+      );
+    },
+  },
+  "my-reviews": {
+    title: "My reviews, waiting, written and hidden",
+    render: () =>
+      work("/dashboard/reviews", <LabReviews first={labVisits()} />, [
+        "customer",
+      ]),
+  },
+  "my-reviews-empty": {
+    title: "My reviews, none yet",
+    render: () =>
+      work("/dashboard/reviews", <MyReviewsView visits={[]} name="Nadia" />, [
+        "customer",
+      ]),
+  },
+  "my-reviews-missing": {
+    title: "My reviews, before the migration",
+    render: () =>
+      work("/dashboard/reviews", <MyReviewsView visits={null} name="Nadia" />, [
+        "customer",
+      ]),
+  },
+  "review-empty": reviewForm("just opened", "empty"),
+  "review-chosen": reviewForm("filled in, close to the limit", "chosen"),
+  "review-wrong": reviewForm("sent without stars", "wrong"),
+  "review-sending": reviewForm("sending", "sending"),
+  "review-refused": reviewForm("refused", "refused"),
+  "review-sent": reviewForm("sent", "sent"),
+  "review-hidden": reviewForm("for one that is hidden", "hidden"),
   waitlist: {
     title: "My waitlist, every state",
     render: () =>

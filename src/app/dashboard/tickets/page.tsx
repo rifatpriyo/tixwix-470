@@ -13,6 +13,7 @@ import { TransferRepository } from "@/repositories/transfers";
 import { entryLook } from "@/services/account-home";
 import { CheckoutService } from "@/services/checkout";
 import { protectedPage } from "@/services/context";
+import { toReview } from "@/services/ratings";
 import { TransferService } from "@/services/transfers";
 
 export const metadata = { title: "My tickets" };
@@ -28,9 +29,10 @@ export default async function MyTickets({
   const service = new CheckoutService(new CheckoutRepository(db), viewer);
   // eslint-disable-next-line react-hooks/purity -- rendered once, on the server.
   const now = Date.now();
-  const [bookings, { offers, tickets }] = await Promise.all([
+  const [bookings, { offers, tickets }, reviews] = await Promise.all([
     service.allBookings(),
     new TransferService(new TransferRepository(db), viewer).allReceived(),
+    page === 1 ? toReview(context) : null,
   ]);
   const { upcoming, past } = splitBookings<MyEntry>(
     [...bookings, ...givenTickets(tickets)],
@@ -48,6 +50,7 @@ export default async function MyTickets({
   return (
     <MyTicketsView
       offers={offers}
+      reviews={reviews}
       upcoming={detailed}
       past={past.slice((page - 1) * pageSize, page * pageSize)}
       look={next ? await entryLook(context, next) : null}
