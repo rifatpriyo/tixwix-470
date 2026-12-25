@@ -12,6 +12,8 @@ F20 (giving a ticket to somebody else) works only where the owner has applied `2
 
 F18 (reports for hosts) works only where the owner has applied `20261226090000_host_reports.sql`. Elsewhere the page says that reports are not ready and both requests answer 503; keep that fallback. `docs/host-reports/OWNER-NOTE.md` is the note for the owner, and `docs/host-reports/RESULT.md` records what was tested and what was not. The rules R1 to R9 are in the `PLAN.md` beside them.
 
+F24 (reviews by people who were there) works only where the owner has applied `20261227090000_attendee_ratings.sql`. Elsewhere the event's page shows nothing about reviews, the two pages say that reviews are not ready, reading them answers 404 or an empty list and writing 503; keep that fallback. `docs/attendee-reviews/OWNER-NOTE.md` is the note for the owner, and `docs/attendee-reviews/RESULT.md` records what was tested and what was not. The rules R1 to R10 are in the `PLAN.md` beside them.
+
 Still partial, so do not call them complete: F9 (no real payment gateway) and F19 (only "best seats together").
 
 The interface was redesigned in seven parts. `docs/ui-overhaul/PLAN.md` is the owner's request and describes the design direction. `docs/ui-overhaul/RESULT.md` records what was done, how it was tested and what is still untested: correct it when that changes.
