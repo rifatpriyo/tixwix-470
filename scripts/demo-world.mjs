@@ -173,6 +173,7 @@ export async function fillWorld(standIn, site) {
       price_minor: ticket[1] * 100,
       capacity: ticket[2],
       poster: null,
+      ...(event.visibility && { visibility: event.visibility }),
     };
     const save = async (id, version, poster) =>
       unwrap(
@@ -363,6 +364,35 @@ export async function fillWorld(standIn, site) {
     tickets: [["Table place", 900, 4]],
     poster: { art: 5 },
   });
+
+  // Only for guests: one has accepted, one can still answer and one declined.
+  events.private = await publish(people.host, {
+    title: "Friends of the House",
+    description:
+      "New songs for people who have been here before.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+    category: "concert",
+    venue: ["Basement 27", "Road 11, Banani", "Dhaka"],
+    sessions: [at(8, 20, 120)],
+    tickets: [["Chair", 300, 30]],
+    poster: { art: 3 },
+    visibility: "private",
+  });
+  for (const [who, ticket_limit, action] of [
+    ["customer", 4, "accept"],
+    ["guest", 2, null],
+    ["regular", 2, "decline"],
+  ]) {
+    const { invitation } = await people.host.api(
+      `host/events/${events.private.id}/guests`,
+      {
+        email: accounts[who],
+        ticket_limit,
+        reply_by: at(7, 18, 0).starts_at,
+      },
+    );
+    if (action)
+      await people[who].api(`invitations/${invitation.id}`, { action });
+  }
 
   // What only the host sees, one of each state.
   const sketch = (title, extra = {}) => ({
@@ -716,6 +746,13 @@ export async function fillWorld(standIn, site) {
     body: JSON.stringify({ event_id: events.over.id, days: 1 }),
   });
   if (!ended.ok) throw new Error(`End an event: ${ended.status}`);
+  // Its money can be paid now. The first request was rejected, one waits.
+  const { payout } = await people.host.api("host/payouts", {});
+  await admin.api(`admin/settlements/${payout.id}`, {
+    action: "reject",
+    note: "The account name is not the one of the organizer.",
+  });
+  await people.host.api("host/payouts", {});
   // Nusrat has not written yet. One review is reported and one is hidden.
   const write = async (person, stars, body) => {
     const { review } = await person.api("me/reviews", {

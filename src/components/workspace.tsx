@@ -4,11 +4,19 @@ import { WorkspaceFrame } from "@/components/workspace-frame";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { workspaceGroups } from "@/lib/navigation";
 import { pageContext } from "@/services/context";
+import { showsPayouts } from "@/services/payouts";
 
 async function Menu() {
   const context = await pageContext();
   return (
-    context && <WorkspaceNav groups={workspaceGroups(context.viewer.roles)} />
+    context && (
+      <WorkspaceNav
+        groups={workspaceGroups(
+          context.viewer.roles,
+          await showsPayouts(context),
+        )}
+      />
+    )
   );
 }
 

@@ -21,12 +21,14 @@ const places: Record<string, string> = {
   "/dashboard/host-application": "host-application",
   "/host": "host",
   "/host/events/new": "editor-new",
+  "/host/earnings": "earnings",
   "/check-in": "check-in",
   "/admin/events": "admin-events",
   "/admin/host-applications": "admin-applications",
   "/admin/reviews": "admin-reviews",
   "/admin/payments": "admin-payments",
   "/admin/post-purchase": "admin-refunds",
+  "/admin/settlements": "settlements",
 };
 const lead = (path: string) =>
   places[path]
@@ -41,11 +43,13 @@ const lead = (path: string) =>
             ? "/lab/operations"
             : path.match(/^\/manage\/events\/1ab[^/]+\/promos$/)
               ? "/lab/promos"
-              : path.match(/^\/admin\/events\/1ab[^/]+$/)
-                ? "/lab/admin-event"
-                : path.match(/^\/admin\/host-applications\/1ab[^/]+$/)
-                  ? "/lab/admin-application"
-                  : null;
+              : path.match(/^\/host\/events\/1ab[^/]+\/guests$/)
+                ? "/lab/guests"
+                : path.match(/^\/admin\/events\/1ab[^/]+$/)
+                  ? "/lab/admin-event"
+                  : path.match(/^\/admin\/host-applications\/1ab[^/]+$/)
+                    ? "/lab/admin-application"
+                    : null;
 
 const json = (data: unknown, status = 200) =>
   Promise.resolve(Response.json(data, { status }));
@@ -169,9 +173,11 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
               ? `/lab/reports${link.search}`
               : link?.pathname === "/admin/reviews"
                 ? `/lab/admin-reviews${link.search}`
-                : link?.pathname.startsWith("/api/")
-                  ? "stay"
-                  : link && lead(link.pathname);
+                : link?.pathname === "/admin/settlements"
+                  ? `/lab/settlements${link.search}`
+                  : link?.pathname.startsWith("/api/")
+                    ? "stay"
+                    : link && lead(link.pathname);
         if (!to) return;
         // Side posters on the stage turn the row instead of opening a page.
         if (link!.closest("[data-testid=stage]")) return;

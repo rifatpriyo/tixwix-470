@@ -3,6 +3,7 @@ import { ExternalLinkIcon } from "@radix-ui/react-icons";
 import { EventStatusBadge } from "@/components/event-status";
 import { PageHeader } from "@/components/page-header";
 import { ScrollStrip } from "@/components/scroll-strip";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { textLang, type EventDetail } from "@/lib/events";
 
@@ -13,12 +14,13 @@ export function EventFrame({
   admin = false,
   children,
 }: {
-  event: Pick<EventDetail, "id" | "slug" | "title" | "status">;
-  current: "details" | "promos" | "operations";
+  event: Pick<EventDetail, "id" | "slug" | "title" | "status" | "visibility">;
+  current: "details" | "guests" | "promos" | "operations";
   /** An administrator who does not host this event. */
   admin?: boolean;
   children: React.ReactNode;
 }) {
+  const secret = event.visibility === "private";
   const pages = admin
     ? ([
         ["details", `/admin/events/${event.id}`, "Review"],
@@ -26,6 +28,9 @@ export function EventFrame({
       ] as const)
     : ([
         ["details", `/host/events/${event.id}`, "Details"],
+        ...(secret
+          ? [["guests", `/host/events/${event.id}/guests`, "Guests"] as const]
+          : []),
         ["promos", `/manage/events/${event.id}/promos`, "Promo campaigns"],
         [
           "operations",
@@ -40,7 +45,12 @@ export function EventFrame({
       <PageHeader
         title={event.title || "Untitled draft"}
         lang={textLang(event.title)}
-        badge={<EventStatusBadge status={event.status} />}
+        badge={
+          <>
+            <EventStatusBadge status={event.status} />
+            {secret && <Badge variant="outline">Private</Badge>}
+          </>
+        }
         back={
           admin
             ? { href: "/admin/events", label: "Review events" }
@@ -53,7 +63,7 @@ export function EventFrame({
               target="_blank"
               className={buttonVariants({ variant: "outline" })}
             >
-              View public page
+              {secret ? "View event page" : "View public page"}
               <ExternalLinkIcon aria-label="(opens in a new tab)" />
             </Link>
           )

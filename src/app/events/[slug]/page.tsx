@@ -7,30 +7,45 @@ import { pageSchema } from "@/lib/checkout";
 import { supabaseConfigured } from "@/lib/config";
 import { dhakaDay, dhakaTime } from "@/lib/events";
 import { soon } from "@/lib/soon";
-import { publicEvents } from "@/services/events";
+import { GuestRepository } from "@/repositories/guests";
+import { pageContext } from "@/services/context";
 import { publicRatings } from "@/services/ratings";
+import { visibleEvent } from "@/services/visible-event";
 export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<"session" | "reviews", string | string[]>>;
 };
-/** Published events only. The page and its metadata share one query. */
+/** Published events only, and a private one only for who may see it. The page
+    and its metadata share one query. */
 const load = cache(async (slug: string) =>
-  supabaseConfigured() ? publicEvents().find(slug, true) : null,
+  supabaseConfigured() ? visibleEvent(slug, pageContext) : null,
 );
-const seating = async (event: string) => ({
-  seated: (await publicEvents().seated([event])).has(event),
+type Found = NonNullable<Awaited<ReturnType<typeof load>>>;
+const seating = async ({ event, repository }: Found) => ({
+  seated: (await repository.seated([event.id])).has(event.id),
   now: Date.now(),
+  guest:
+    event.visibility === "private"
+      ? await new GuestRepository(repository.db).own(event.id)
+      : undefined,
 });
 
 /** The reviews of one page. They are asked for beside the seating, and the page
     waits for them only this long: then they come later, on their own. Somebody
     who asked for a page of them has come for them, so there it waits. */
 const patience = 250;
-async function readReviews(event: string, page: number, asked: boolean) {
+async function readReviews(
+  { event, repository }: Found,
+  page: number,
+  asked: boolean,
+) {
   // The page is about tickets. It opens when the reviews cannot be read.
-  const ratings = soon(publicRatings(event, page), 10_000).then(
+  const ratings = soon(
+    publicRatings(event.id, page, repository.db),
+    10_000,
+  ).then(
     (found) => found?.value ?? null,
     () => null,
   );
@@ -54,8 +69,10 @@ async function Late({
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const event = await load((await params).slug);
+  const event = (await load((await params).slug))?.event;
   if (!event) return { title: "Event unavailable", robots: { index: false } };
+  if (event.visibility === "private")
+    return { title: event.title, robots: { index: false } };
   const about = event.description.replace(/\s+/g, " ").trim();
   const facts = [
     event.next_session &&
@@ -85,16 +102,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function EventPage({ params, searchParams }: Props) {
-  const event = await load((await params).slug);
-  if (!event) notFound();
+  const found = await load((await params).slug);
+  if (!found) notFound();
+  const { event } = found;
   const query = await searchParams;
   const [session, asked] = [query.session, query.reviews].map(
     (value) => [value].flat()[0],
   );
   const page = pageSchema.catch(1).parse(asked);
   const [seats, { ratings, early }] = await Promise.all([
-    seating(event.id),
-    readReviews(event.id, page, asked !== undefined),
+    seating(found),
+    readReviews(found, page, asked !== undefined),
   ]);
   const pageOf = (to: number) =>
     `/events/${event.slug}?${new URLSearchParams({

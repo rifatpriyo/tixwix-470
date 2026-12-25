@@ -15,6 +15,8 @@ export const eventStatuses = [
   "published",
 ] as const;
 export type EventStatus = (typeof eventStatuses)[number];
+export const visibilities = ["public", "private"] as const;
+export type Visibility = (typeof visibilities)[number];
 export type EventRecord = {
   id: string;
   host_id: string;
@@ -27,6 +29,8 @@ export type EventRecord = {
   version: number;
   created_at: string;
   updated_at: string;
+  /** Missing where the database has no private events yet: then all are public. */
+  visibility?: Visibility;
 };
 export type EventDetail = EventRecord & {
   venue: { name: string; address: string; city: string } | null;
@@ -155,5 +159,6 @@ export function eventInput(event: EventDetail): EventInput {
         ? null
         : event.tickets[0].price_minor / 100,
     capacity: event.tickets[0]?.capacity ?? null,
+    ...(event.visibility && { visibility: event.visibility }),
   };
 }

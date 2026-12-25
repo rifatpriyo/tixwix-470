@@ -209,6 +209,68 @@ test("a second tab, a repeated request and an old link change nothing twice", as
   expect(await door(last.code)).toMatchObject({ status: "accepted" });
 });
 
+test("around the site, guests and payouts are closed to everybody else", async ({
+  request,
+}) => {
+  const event = await seed(request);
+  const nowhere = randomUUID();
+  const call = async (path: string, role: string | null, data?: object) => {
+    const headers: Record<string, string> = {
+      apikey: "sb_publishable_standin",
+    };
+    if (role) {
+      const signedIn = await request.post(
+        `${standIn}/auth/v1/token?grant_type=password`,
+        { headers, data: person(event, role) },
+      );
+      headers.Authorization = `Bearer ${(await signedIn.json()).access_token}`;
+    }
+    const url = `${standIn}/rest/v1/${path}`;
+    return (
+      data
+        ? await request.post(url, { headers, data })
+        : await request.get(url, { headers })
+    ).status();
+  };
+  const closed: [string, object?][] = [
+    ["event_invitations?select=*"],
+    ["payouts?select=*"],
+    ["payout_rows?select=*"],
+    ["rpc/event_guests", { p_event: event.event_id, p_page: 1 }],
+    [
+      "rpc/invite_guest",
+      {
+        p_event: event.event_id,
+        p_email: person(event, "other").email,
+        p_limit: 1,
+        p_reply_by: "2099-01-01T00:00:00Z",
+      },
+    ],
+    ["rpc/withdraw_invitation", { p_id: nowhere }],
+    ["rpc/respond_to_invitation", { p_id: nowhere, p_action: "accept" }],
+    ["rpc/invited", { p_event: event.event_id }],
+    ["rpc/open_earnings", {}],
+    ["rpc/host_earnings", { p_page: 1 }],
+    ["rpc/request_payout", {}],
+    ["rpc/settlement_queue", { p_list: "requested", p_page: 1 }],
+    [
+      "rpc/decide_payout",
+      { p_id: nowhere, p_action: "approve", p_words: "Mine" },
+    ],
+  ];
+  for (const role of [null, "other"])
+    for (const [path, data] of closed)
+      expect(
+        await call(path, role, data),
+        `${path} as ${role}`,
+      ).toBeGreaterThanOrEqual(400);
+  for (const path of ["rpc/my_invitation", "rpc/platform_fee_percent"])
+    expect(
+      await call(path, null, path.endsWith("n") ? { p_event: nowhere } : {}),
+      path,
+    ).toBeGreaterThanOrEqual(400);
+});
+
 test("somebody who was not there cannot review, hide or learn anything", async ({
   request,
 }) => {

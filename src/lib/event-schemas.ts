@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { categories } from "./events";
+import { categories, visibilities } from "./events";
 
 // Apart from events.ts, because the header of every page uses that file and
 // should not bring this library along.
@@ -43,6 +43,8 @@ export const draftSchema = z
         ),
     ),
     capacity: optionalNumber(z.number().int().positive().max(10000000)),
+    /** Left out where the database cannot keep it, or to change nothing. */
+    visibility: z.enum(visibilities).optional(),
   })
   .superRefine((v, ctx) => {
     if (v.starts_at && v.ends_at && v.ends_at <= v.starts_at)

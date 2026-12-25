@@ -9,18 +9,27 @@ import type { Viewer } from "@/lib/domain";
 import type { protectedPage } from "@/services/context";
 import { RatingRepository } from "@/repositories/ratings";
 import { requireRole } from "@/services/authorization";
+import type { requestContext } from "@/services/context";
 import { publicEvents } from "@/services/events";
+import { visibleEvent } from "@/services/visible-event";
 
-/** What everybody can read about an event, asked for with the visitor's key and
-    never as the person who is signed in. */
-export const publicRatings = (event: string, page = 1) =>
-  new RatingRepository(publicEvents().db).ofEvent(event, page);
+/** What people who were there say about an event. It is asked for as somebody
+    who is signed out, unless the event is private: `db` is then the visitor's. */
+export const publicRatings = (
+  event: string,
+  page = 1,
+  db = publicEvents().db,
+) => new RatingRepository(db).ofEvent(event, page);
 
 /** The same for the address of an event. Null when there is no such event, or no
     reviews on this site. */
-export async function publicRatingsOf(slug: string, page: number) {
-  const event = await publicEvents().find(slug, true);
-  return event && publicRatings(event.id, page);
+export async function publicRatingsOf(
+  slug: string,
+  page: number,
+  context: () => ReturnType<typeof requestContext>,
+) {
+  const found = await visibleEvent(slug, context);
+  return found && publicRatings(found.event.id, page, found.repository.db);
 }
 
 /** For My tickets: at most three events to review, and the name beside them. That

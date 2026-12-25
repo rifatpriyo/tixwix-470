@@ -1,13 +1,18 @@
 import type { Role } from "@/lib/domain";
 
-export type NavViewer = { email: string; roles: Role[] };
+export type NavViewer = {
+  email: string;
+  roles: Role[];
+  /** Whether the database knows payouts. */
+  payouts: boolean;
+};
 export type NavGroup = {
   title: string;
   links: { href: string; label: string }[];
 };
 /** Links for the account menu, grouped by what the person can do. This only
     decides what to show. Every page checks access again on the server. */
-export function accountGroups(roles: Role[]): NavGroup[] {
+export function accountGroups(roles: Role[], payouts = false): NavGroup[] {
   const customer = roles.includes("customer");
   const host = roles.includes("host");
   const checkIn = { href: "/check-in", label: "Ticket check-in" };
@@ -41,6 +46,7 @@ export function accountGroups(roles: Role[]): NavGroup[] {
       links: [
         { href: "/host", label: "Host dashboard" },
         { href: "/host/reports", label: "Reports" },
+        ...(payouts ? [{ href: "/host/earnings", label: "Earnings" }] : []),
         { href: "/host/events/new", label: "Create event" },
         checkIn,
       ],
@@ -53,6 +59,9 @@ export function accountGroups(roles: Role[]): NavGroup[] {
         { href: "/admin/host-applications", label: "Review applications" },
         { href: "/admin/reviews", label: "Reported reviews" },
         { href: "/admin/payments", label: "Payment reconciliation" },
+        ...(payouts
+          ? [{ href: "/admin/settlements", label: "Settlements" }]
+          : []),
         { href: "/admin/post-purchase", label: "Refunds and notifications" },
         ...(host ? [] : [checkIn]),
       ],
@@ -62,8 +71,8 @@ export function accountGroups(roles: Role[]): NavGroup[] {
 
 /** The same places for the workspace menu. "Create event" is left out because
     it is something to do, not a place, and its button is on the host dashboard. */
-export const workspaceGroups = (roles: Role[]) =>
-  accountGroups(roles).map((group) => ({
+export const workspaceGroups = (roles: Role[], payouts = false) =>
+  accountGroups(roles, payouts).map((group) => ({
     ...group,
     links: group.links.filter(({ href }) => href !== "/host/events/new"),
   }));

@@ -6,10 +6,12 @@ import {
   SewingPinIcon,
 } from "@radix-ui/react-icons";
 import { EventPoster } from "@/components/event-poster";
+import { Invitation } from "@/components/invitation";
 import { PosterAccent } from "@/components/poster-accent";
 import { SeatBooking } from "@/components/seat-booking";
 import { ShareButton } from "@/components/share-button";
 import { TicketBar } from "@/components/ticket-bar";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
   bdt,
@@ -21,6 +23,7 @@ import {
   textLang,
   type EventDetail,
 } from "@/lib/events";
+import type { Invitation as Invited } from "@/lib/guests";
 
 function Fact({
   icon,
@@ -47,6 +50,7 @@ export function EventView({
   seated,
   now,
   session,
+  guest,
   preview,
   organizerAverage,
   reviews,
@@ -57,6 +61,9 @@ export function EventView({
   now: number;
   /** The session to start with, as the address gives it. */
   session?: string;
+  /** For a private event: the visitor's invitation, or null for its host and
+      for administrators, who can look but not buy. */
+  guest?: Invited | null;
   /** For a reviewer: what stands where the public page sells tickets. Nothing
       on a preview leads anywhere or can be bought. */
   preview?: React.ReactNode;
@@ -71,7 +78,15 @@ export function EventView({
     .filter((session) => !sessionClosed(session, now))
     .sort((a, b) => Date.parse(a.starts_at!) - Date.parse(b.starts_at!));
   const next = open[0];
-  const action = seated ? "Choose seats" : "Choose tickets";
+  const invited = guest?.state === "open";
+  const action = invited
+    ? "Answer the invitation"
+    : seated
+      ? "Choose seats"
+      : "Choose tickets";
+  /** Whether there is something to do for this visitor further down. */
+  const leads = !!next && (event.visibility !== "private" || !!guest);
+  const booking = <SeatBooking event={event} now={now} wanted={session} />;
   const price = fromPrice(event);
   const { venue } = event;
   const address =
@@ -98,6 +113,11 @@ export function EventView({
             className="mx-auto w-52 shadow-overlay @xl:w-full"
           />
           <div className="min-w-0">
+            {event.visibility === "private" && (
+              <Badge variant="outline" className="mb-2">
+                Private event
+              </Badge>
+            )}
             {event.category !== "other" && (
               <p className="font-semibold capitalize text-event">
                 {event.category}
@@ -165,7 +185,7 @@ export function EventView({
               hidden={!!preview}
               className="mt-7 flex flex-wrap items-center gap-3 [&[hidden]]:hidden"
             >
-              {next && (
+              {leads && (
                 <a
                   href="#tickets"
                   className={buttonVariants({
@@ -218,12 +238,26 @@ export function EventView({
         </div>
         {preview ?? (
           <>
-            <SeatBooking event={event} now={now} wanted={session} />
+            {guest ? (
+              <Invitation invitation={guest}>{booking}</Invitation>
+            ) : event.visibility === "private" ? (
+              <section id="tickets" aria-labelledby="tickets-title">
+                <h2 id="tickets-title" className="mb-3 text-3xl">
+                  Only for guests
+                </h2>
+                <p className="max-w-prose text-muted-foreground">
+                  This event is private. Only guests who accepted an invitation
+                  can buy tickets, and you do not have one.
+                </p>
+              </section>
+            ) : (
+              booking
+            )}
             {reviews}
           </>
         )}
       </div>
-      {next && !preview && <TicketBar price={price} action={action} />}
+      {leads && !preview && <TicketBar price={price} action={action} />}
     </>
   );
 }

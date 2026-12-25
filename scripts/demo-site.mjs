@@ -98,6 +98,7 @@ for (const [who, paths] of [
       `/events/${events.over.slug}`,
       `/transfers/${offers.waiting.id}`,
       `/tickets/${offers.accepted.ticket_id}`,
+      `/events/${events.private.slug}`,
     ],
   ],
   [
@@ -121,6 +122,8 @@ for (const [who, paths] of [
       `/host/events/${theatre.id}/operations`,
       `/manage/events/${theatre.id}/promos`,
       "/host/reports",
+      "/host/earnings",
+      `/host/events/${events.private.id}/guests`,
       `/host/reports?event=${theatre.id}`,
       "/check-in",
     ],
@@ -134,6 +137,7 @@ for (const [who, paths] of [
       "/admin/payments",
       "/admin/post-purchase",
       "/admin/reviews",
+      "/admin/settlements",
     ],
   ],
 ])
@@ -159,6 +163,8 @@ Promo code there:    FERRY10
 The host's report:   ${site}/host/reports?event=${theatre.id}
 An evening with reviews:
   ${site}/events/${events.over.slug}
+A private event, for the customer and the guest:
+  ${site}/events/${events.private.slug}
 A ticket that waits for the guest's answer:
   ${site}/transfers/${offers.waiting.id}
 
