@@ -55,6 +55,7 @@ export function EventView({
   guest,
   preview,
   organizerAverage,
+  assistant,
   reviews,
 }: {
   event: EventDetail;
@@ -71,6 +72,8 @@ export function EventView({
   preview?: React.ReactNode;
   /** What people who were there gave this organizer, in one line. */
   organizerAverage?: React.ReactNode;
+  /** The section with the chat, where the site has it. */
+  assistant?: React.ReactNode;
   /** The section with reviews. Never on a preview. */
   reviews?: React.ReactNode;
 }) {
@@ -264,6 +267,7 @@ export function EventView({
             ) : (
               booking
             )}
+            {assistant}
             {reviews}
           </>
         )}

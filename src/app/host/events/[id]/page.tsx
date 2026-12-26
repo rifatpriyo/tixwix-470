@@ -10,6 +10,7 @@ import { layoutOf } from "@/lib/event-draft";
 import { textLang } from "@/lib/events";
 import { EventRepository } from "@/repositories/events";
 import { ReservationRepository } from "@/repositories/reservations";
+import { showsAssistant } from "@/services/assistant";
 import { protectedPage } from "@/services/context";
 
 export const metadata = { title: "Edit event" };
@@ -45,7 +46,11 @@ export default async function EditEvent({
     event.status === "changes_requested" &&
     reviews.find((review) => review.feedback)?.feedback;
   return (
-    <EventFrame event={event} current="details">
+    <EventFrame
+      event={event}
+      current="details"
+      assistant={await showsAssistant(db)}
+    >
       {feedback && (
         <Notice tone="warning" className="mb-8">
           <h2 className="text-base">Changes requested</h2>

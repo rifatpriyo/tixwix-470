@@ -879,6 +879,35 @@ export async function fillWorld(standIn, site) {
     outcome: "rejected",
     note: "The page of the event says that tables are given out at the door.",
   });
+  // What the assistant answers from, on a site that has a key for it.
+  for (const [kind, title, body] of [
+    [
+      "faq",
+      "Can I come late?",
+      "Latecomers wait in the foyer and are let in at the interval.",
+    ],
+    [
+      "rule",
+      "Photos and phones",
+      "No photos and no recording during the play. Phones stay silent.",
+    ],
+    [
+      "guideline",
+      "Getting there",
+      "There is no car park. The hall is a short walk from the ferry terminal.",
+    ],
+  ])
+    unwrap(
+      title,
+      await people.host.db.rpc("save_knowledge", {
+        p_event: events["the-last-ferry"].id,
+        p_id: null,
+        p_kind: kind,
+        p_title: title,
+        p_body: body,
+        p_published: true,
+      }),
+    );
   /** The same work that npm run worker:post-purchase does. */
   const work = async () => {
     for (const name of ["run_waitlist_sweep", "deliver_notices"])

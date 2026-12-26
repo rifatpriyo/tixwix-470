@@ -187,8 +187,27 @@ test("says that tickets cannot be sent, and everything else still works", async 
       name: "Payouts are not ready on this site yet",
     }),
   ).toBeVisible();
-  await organizing.context().close();
 
+  // Nor of the assistant, although this site has a key for one.
+  await organizing.goto(`/host/events/${event.event_id}`);
+  await expect(
+    organizing.getByRole("link", { name: "Promo campaigns" }),
+  ).toBeVisible();
+  await expect(
+    organizing.getByRole("link", { name: "Questions and rules" }),
+  ).toHaveCount(0);
+  await organizing.context().close();
+  for (const path of [
+    `/events/${event.slug}`,
+    `/checkout/${booking}/tickets`,
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Ask the assistant")).toHaveCount(0);
+  }
+  expect(
+    await buyer.send(`events/${event.slug}/assistant`, { question: "Where?" }),
+  ).toMatchObject({ status: 503, body: { code: "ASSISTANT_UNAVAILABLE" } });
   // And of complaints and points.
   for (const [who, path, data] of [
     [

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { AssistantChat } from "@/components/assistant-chat";
 import { EventReviews, OrganizerAverage } from "@/components/event-reviews";
 import { EventView } from "@/components/screens/event-view";
 import { pageSchema } from "@/lib/checkout";
@@ -8,6 +9,7 @@ import { supabaseConfigured } from "@/lib/config";
 import { dhakaDay, dhakaTime } from "@/lib/events";
 import { soon } from "@/lib/soon";
 import { GuestRepository } from "@/repositories/guests";
+import { showsAssistant } from "@/services/assistant";
 import { pageContext } from "@/services/context";
 import { publicRatings } from "@/services/ratings";
 import { visibleEvent } from "@/services/visible-event";
@@ -110,9 +112,10 @@ export default async function EventPage({ params, searchParams }: Props) {
     (value) => [value].flat()[0],
   );
   const page = pageSchema.catch(1).parse(asked);
-  const [seats, { ratings, early }] = await Promise.all([
+  const [seats, { ratings, early }, assistant] = await Promise.all([
     seating(found),
     readReviews(found, page, asked !== undefined),
+    showsAssistant(found.repository.db),
   ]);
   const pageOf = (to: number) =>
     `/events/${event.slug}?${new URLSearchParams({
@@ -139,6 +142,7 @@ export default async function EventPage({ params, searchParams }: Props) {
       organizerAverage={show((found) => (
         <OrganizerAverage ratings={found} />
       ))}
+      assistant={assistant && <AssistantChat slug={event.slug} />}
       reviews={show(
         (found) => (
           <EventReviews

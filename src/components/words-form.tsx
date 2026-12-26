@@ -16,6 +16,7 @@ export function WordsForm({
   error,
   busy,
   before,
+  initial,
   children,
   onSend,
 }: {
@@ -28,6 +29,8 @@ export function WordsForm({
   error?: string[];
   busy: boolean;
   before?: React.ReactNode;
+  /** What stands there to begin with. */
+  initial?: string;
   children: React.ReactNode;
   onSend: (words: string, form: FormData) => void;
 }) {
@@ -58,6 +61,7 @@ export function WordsForm({
             rows={3}
             dir="auto"
             maxLength={most}
+            defaultValue={initial}
             {...described(id, problems, hint)}
           />
           <FieldHelp id={id} error={problems} hint={hint} />
