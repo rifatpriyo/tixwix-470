@@ -4,6 +4,8 @@
 
 This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) and Sprint 3 Division 1: accounts and host verification, event drafts and moderation, public discovery, numbered and general admission seating with timed reservations, promo codes, signed **demo** payments, QR tickets and check-in, refunds, reschedules, waitlists and an in-app inbox. The handoffs in `docs/` record what was verified and how.
 
+On 26 December 2026 every migration up to `20261230090000_showtimes_and_sales_rules.sql` was applied to the hosted project. The fallbacks below are for other databases.
+
 F5 (price and availability filters, full sorting) works only where the owner has applied `20261222140000_catalogue_filters.sql`. Elsewhere the site falls back to the older search and hides those controls; keep that fallback.
 
 F2 (sections, a balcony, several prices, up to 600 seats) works only where the owner has applied `20261223090000_seating_sections.sql`. Elsewhere the host gets the older editor for one section of 8 rows of 12 seats, and the older availability answer is drawn as before; keep that fallback. `docs/seating-sections.md` is the note for the owner.

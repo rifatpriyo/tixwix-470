@@ -1,6 +1,6 @@
 # Reviews by people who were there: a note for the owner
 
-This adds requirement F24. It needs one new database migration, `supabase/migrations/20261227090000_attendee_ratings.sql`. The migration has run only on embedded and local test databases. It has **not** been applied to any hosted project.
+This adds requirement F24. It needs one new database migration, `supabase/migrations/20261227090000_attendee_ratings.sql`. It was applied to the project's hosted Supabase database on 26 December 2026, after a backup. The steps below are for any other project.
 
 ## Three things to know first
 

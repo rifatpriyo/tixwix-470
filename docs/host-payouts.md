@@ -2,7 +2,7 @@
 
 > Refunds reduce the payable balance and one earning cannot enter two completed settlements.
 
-It needs one new database migration, `supabase/migrations/20261229090000_host_payouts.sql`. The migration has run only on embedded and local test databases. It has **not** been applied to any hosted project.
+It needs one new database migration, `supabase/migrations/20261229090000_host_payouts.sql`. It was applied to the project's hosted Supabase database on 26 December 2026, after a backup. The steps below are for any other project.
 
 **These are records only. No real money moves,** and both pages say so.
 

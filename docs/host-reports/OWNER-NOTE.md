@@ -1,6 +1,6 @@
 # Reports for hosts: a note for the owner
 
-This adds requirement F18. It needs one new database migration, `supabase/migrations/20261226090000_host_reports.sql`. The migration has run only on embedded and local test databases. It has **not** been applied to any hosted project.
+This adds requirement F18. It needs one new database migration, `supabase/migrations/20261226090000_host_reports.sql`. It was applied to the project's hosted Supabase database on 26 December 2026, after a backup. The steps below are for any other project.
 
 ## What it changes
 
