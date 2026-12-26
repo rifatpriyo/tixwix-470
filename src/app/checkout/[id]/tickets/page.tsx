@@ -6,8 +6,10 @@ import { notFound } from "next/navigation";
 import { idSchema } from "@/lib/checkout";
 import { AppError } from "@/lib/errors";
 import { ticketQr } from "@/lib/ticket-document";
+import { AftercareRepository } from "@/repositories/aftercare";
 import { CheckoutRepository } from "@/repositories/checkout";
 import { ReservationRepository } from "@/repositories/reservations";
+import { AftercareService, unlessMissing } from "@/services/aftercare";
 import { CheckoutService } from "@/services/checkout";
 import { protectedPage } from "@/services/context";
 import { bookingLook } from "@/services/event-look";
@@ -35,7 +37,7 @@ export default async function BookingTickets({
       qr: ticket.code ? await ticketQr(ticket.code) : null,
     })),
   );
-  const [care, event] = tickets.length
+  const [care, event, complaints] = tickets.length
     ? await Promise.all([
         new PostPurchaseService(new PostPurchaseRepository(db), viewer).booking(
           id,
@@ -44,14 +46,21 @@ export default async function BookingTickets({
           new ReservationService(new ReservationRepository(db), viewer),
           id,
         ),
+        unlessMissing(
+          new AftercareService(
+            new AftercareRepository(db),
+            viewer,
+          ).bookingComplaints(id),
+        ),
       ])
-    : [null, null];
+    : [null, null, null];
   return (
     <BookingTicketsView
       id={id}
       cards={cards}
       care={care}
       event={event}
+      complaints={complaints}
       demo={demoPaymentsEnabled()}
     />
   );

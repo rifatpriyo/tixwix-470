@@ -33,22 +33,26 @@ function Groups({
   close: typeof SheetClose | typeof Popover.Close;
 }) {
   const path = usePathname();
-  return accountGroups(viewer.roles, viewer.payouts).map(({ title, links }) => (
-    <section key={title} aria-label={title} className="border-b p-2">
-      <p className="px-3 pt-1.5 pb-1 text-xs text-muted-foreground">{title}</p>
-      {links.map(({ href, label }) => (
-        <Close key={href} asChild>
-          <Link
-            href={href}
-            className={row}
-            aria-current={path === href ? "page" : undefined}
-          >
-            {label}
-          </Link>
-        </Close>
-      ))}
-    </section>
-  ));
+  return accountGroups(viewer.roles, viewer.payouts, viewer.aftercare).map(
+    ({ title, links }) => (
+      <section key={title} aria-label={title} className="border-b p-2">
+        <p className="px-3 pt-1.5 pb-1 text-xs text-muted-foreground">
+          {title}
+        </p>
+        {links.map(({ href, label }) => (
+          <Close key={href} asChild>
+            <Link
+              href={href}
+              className={row}
+              aria-current={path === href ? "page" : undefined}
+            >
+              {label}
+            </Link>
+          </Close>
+        ))}
+      </section>
+    ),
+  );
 }
 
 /** Links rather than a role="menu", so Tab and link shortcuts work as usual. */

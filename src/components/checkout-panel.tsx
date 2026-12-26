@@ -32,6 +32,7 @@ import {
 } from "@/lib/events";
 import { holdNotice } from "@/lib/hold";
 import { policyTerms } from "@/lib/post-purchase";
+import { pointsText } from "@/lib/points";
 import type { Reservation } from "@/lib/reservations";
 import { saveRequest, saveSelection } from "@/lib/saved-selection";
 import { cn } from "@/lib/utils";
@@ -59,6 +60,7 @@ export function CheckoutPanel({
   const [refreshing, refresh] = useTransition();
   const [message, setMessage] = useState("");
   const [promoError, setPromoError] = useState("");
+  const [pointsError, setPointsError] = useState("");
   const holdDuration =
     Date.parse(booking.expires_at) - Date.parse(booking.server_now);
   const [remaining, setRemaining] = useState(() =>
@@ -86,6 +88,7 @@ export function CheckoutPanel({
   const payable = state === "pending" && booking.checkout_open;
   const locked = busy || refreshing;
   const { total, discount } = amounts(booking);
+  const { points } = booking;
   const paidNow = state === "confirmed" && firstState !== "confirmed";
 
   useEffect(() => {
@@ -162,11 +165,20 @@ export function CheckoutPanel({
     setBusy(true);
     setMessage("");
     setPromoError("");
-    // What went wrong with a code belongs beside the code.
-    const say = suffix === "/promo" ? setPromoError : setMessage;
+    setPointsError("");
+    // What went wrong with a code or with points belongs beside them.
+    const say =
+      suffix === "/promo"
+        ? setPromoError
+        : suffix === "/points"
+          ? setPointsError
+          : setMessage;
     try {
       const result = await mutate(path + suffix, body);
-      if (result.error) say(result.fields?.code?.[0] ?? result.error);
+      if (result.error)
+        say(
+          (result.fields?.code ?? result.fields?.points)?.[0] ?? result.error,
+        );
       // A finished payment leads back to this same page. Refreshing it, not
       // loading it again, is what lets the ticket slide out.
       if (result.redirect && result.redirect !== window.location.pathname) {
@@ -187,6 +199,12 @@ export function CheckoutPanel({
     event.preventDefault();
     const code = new FormData(event.currentTarget).get("code");
     void action("/promo", { code });
+  }
+
+  function applyPoints(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const points = new FormData(event.currentTarget).get("points");
+    void action("/points", { points: Number(points) });
   }
 
   function startPayment() {
@@ -467,6 +485,64 @@ export function CheckoutPanel({
                   </p>
                 </form>
               )}
+              {!activeAttempt &&
+                points &&
+                (points.most > 0 || points.used > 0) && (
+                  <form onSubmit={applyPoints} className="space-y-2">
+                    <Label htmlFor="checkout-points">Points to use</Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="checkout-points"
+                        name="points"
+                        type="number"
+                        inputMode="numeric"
+                        className="min-w-0 flex-1 tabular-nums"
+                        key={points.used}
+                        defaultValue={points.used || points.most}
+                        min={1}
+                        step={1}
+                        aria-describedby="checkout-points-hint checkout-points-note"
+                        aria-invalid={!!pointsError || undefined}
+                        autoComplete="off"
+                        required
+                        disabled={locked}
+                      />
+                      <Button variant="outline" disabled={locked}>
+                        Use points
+                      </Button>
+                      {points.used > 0 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="px-3"
+                          disabled={locked}
+                          onClick={() => void action("/points", { points: 0 })}
+                        >
+                          Remove points
+                        </Button>
+                      )}
+                    </div>
+                    <p id="checkout-points-hint" className="subtle">
+                      You can use up to {pointsText(points.most)} here. 1 point
+                      is worth {bdt(points.value_minor)}. Points and a promo
+                      code cannot be used together: one takes the place of the
+                      other.
+                    </p>
+                    <p
+                      id="checkout-points-note"
+                      role="status"
+                      className={cn(
+                        "text-sm",
+                        pointsError && "text-destructive",
+                      )}
+                    >
+                      {pointsError ||
+                        (points.used > 0
+                          ? `${pointsText(points.used)} ${points.used === 1 ? "takes" : "take"} ${bdt(discount)} off.`
+                          : "")}
+                    </p>
+                  </form>
+                )}
               {policy && (
                 <div className="space-y-2 border-t pt-6 text-sm first:border-0 first:pt-0">
                   <h2 className="text-xl">

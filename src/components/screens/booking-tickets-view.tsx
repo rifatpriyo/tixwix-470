@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { BookingCare } from "@/components/booking-care";
+import { BookingComplaints } from "@/components/booking-complaints";
 import type { TicketCard } from "@/components/ticket-cards";
 import { TicketPage } from "@/components/ticket-page";
+import type { BuyerComplaint } from "@/lib/complaints";
 import type { EventLook } from "@/lib/events";
 import type { BookingCare as Care } from "@/lib/post-purchase";
 
@@ -11,6 +13,7 @@ export function BookingTicketsView({
   care,
   demo,
   event,
+  complaints = null,
 }: {
   id: string;
   cards: TicketCard[];
@@ -18,6 +21,8 @@ export function BookingTicketsView({
   demo: boolean;
   /** Null when the event is no longer public. */
   event: EventLook | null;
+  /** Null on a database without them. */
+  complaints?: BuyerComplaint[] | null;
 }) {
   if (!cards.length)
     return (
@@ -55,7 +60,16 @@ export function BookingTicketsView({
       event={event}
       declined={care?.schedule?.decision === "declined"}
       before={urgent && options}
-      after={!urgent && options}
+      after={
+        ((!urgent && options) || complaints) && (
+          <div className="space-y-12">
+            {!urgent && options}
+            {complaints && (
+              <BookingComplaints booking={id} complaints={complaints} />
+            )}
+          </div>
+        )
+      }
     />
   );
 }

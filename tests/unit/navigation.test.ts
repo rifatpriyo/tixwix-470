@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { Role } from "@/lib/domain";
 import { accountGroups, currentHref, workspaceGroups } from "@/lib/navigation";
 
-const hrefsOf = (roles: Role[], payouts: boolean) =>
-  accountGroups(roles, payouts).flatMap((group) =>
+const hrefsOf = (roles: Role[], payouts: boolean, aftercare = false) =>
+  accountGroups(roles, payouts, aftercare).flatMap((group) =>
     group.links.map((link) => link.href),
   );
 const hrefs = (...roles: Role[]) => hrefsOf(roles, false);
@@ -35,8 +35,22 @@ describe("account menu", () => {
     expect(hrefsOf(["customer", "host"], true)).not.toContain(admin);
     expect(hrefsOf(["customer", "admin"], true)).not.toContain(host);
   });
+  it("shows complaints and points only when the database has them", () => {
+    const own: [Role, string][] = [
+      ["customer", "/dashboard/points"],
+      ["host", "/host/complaints"],
+      ["admin", "/admin/complaints"],
+    ];
+    for (const [role, href] of own) {
+      expect(hrefsOf([role], true)).not.toContain(href);
+      for (const [other] of own)
+        expect(hrefsOf([other], true, true).includes(href)).toBe(
+          other === role,
+        );
+    }
+  });
   it("lists every destination once, and each one is a page", () => {
-    const all = hrefsOf(["customer", "host", "admin"], true);
+    const all = hrefsOf(["customer", "host", "admin"], true, true);
     expect(new Set(all).size).toBe(all.length);
     for (const href of new Set([
       ...all,

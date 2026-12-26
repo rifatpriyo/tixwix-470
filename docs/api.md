@@ -148,6 +148,20 @@ What a host earned and asked to be paid. These are records only: no real money m
 
 `earnings` has `fee_percent`, `totals` and `parts`: `payable`, `waiting`, `canceled`, `requested` and `approved`, which add up to `totals`. Each has `sales_minor`, `refunds_minor` (positive), `fee_minor` and `amount_minor`, in paisas. `payable` can be below zero after a refund.
 
+## Complaints and points
+
+They need `supabase/migrations/20261231090000_complaints_and_points.sql`; without it every request answers 503 with the code `AFTERCARE_UNAVAILABLE`. The rules are in [the document](complaints-and-points.md).
+
+| Method | Path                                | Request / response                                                                                         |
+| ------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/reservations/[id]/points`     | `{points}` → `{reservation}`, for the customer. 0 takes them away. 409 says how many can be used.          |
+| POST   | `/api/reservations/[id]/complaints` | `{topic, body}` → 201 `{complaint}`, for the buyer. `topic`: `tickets`, `event`, `refund`, `other`.        |
+| POST   | `/api/complaints/[id]`              | `{"action":"reply","body"}`, `{"action":"solve"}` or `{"action":"pass_on"}` → `{complaint}`, for the buyer |
+| POST   | `/api/host/complaints/[id]`         | `{body}` → `{complaint}`, for the event's host                                                             |
+| POST   | `/api/admin/complaints/[id]`        | `{outcome, note}` → `{complaint}`, for administrators. `outcome`: `accepted` or `rejected`.                |
+
+A reservation has `points`: `used`, `most` (how many can be used on it now), `earns` and `value_minor`.
+
 ## Reviews by people who were there
 
 Somebody who was let in at the door reviews the event, once. The rules are in the database, in `supabase/migrations/20261227090000_attendee_ratings.sql`, and in [the plan](attendee-reviews/PLAN.md). In the code they are called ratings, because an "event review" is already the decision about a listing.

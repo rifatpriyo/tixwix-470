@@ -40,28 +40,26 @@ export async function apiAs(
 }
 export type Person = Awaited<ReturnType<typeof apiAs>>;
 
-/** Books and pays through the site's own steps, and answers with the tickets. */
-export async function buy(
+const accepted = async (person: Person, path: string, data?: object) => {
+  const { status, text, body } = await person.send(path, data);
+  expect(status, `${path}: ${text}`).toBeLessThan(300);
+  return body;
+};
+type Order = { seats?: string[]; tickets?: number };
+/** Holds seats and tickets of an event's first session. */
+export async function reserve(
   person: Person,
   slug: string,
-  {
-    seats = [],
-    tickets = 0,
-    promo,
-  }: { seats?: string[]; tickets?: number; promo?: string },
-) {
-  const ok = async (path: string, data?: object) => {
-    const { status, text, body } = await person.send(path, data);
-    expect(status, `${path}: ${text}`).toBeLessThan(300);
-    return body;
-  };
+  { seats = [], tickets = 0 }: Order,
+): Promise<Reservation> {
+  const ok = accepted.bind(null, person);
   const { event } = await ok(`events/${slug}`);
   const [session] = [...event.sessions].sort(
     (a: { starts_at: string }, b: { starts_at: string }) =>
       a.starts_at.localeCompare(b.starts_at),
   );
   const hall: Inventory = await ok(`sessions/${session.id}/availability`);
-  let { reservation }: { reservation: Reservation } = await ok("reservations", {
+  const { reservation } = await ok("reservations", {
     session_id: session.id,
     idempotency_key: randomUUID(),
     seat_ids: seats.map(
@@ -78,6 +76,16 @@ export async function buy(
         ]
       : [],
   });
+  return reservation;
+}
+/** Books and pays through the site's own steps, and answers with the tickets. */
+export async function buy(
+  person: Person,
+  slug: string,
+  { promo, ...order }: Order & { promo?: string },
+) {
+  const ok = accepted.bind(null, person);
+  let reservation = await reserve(person, slug, order);
   const path = `reservations/${reservation.id}`;
   if (promo) ({ reservation } = await ok(`${path}/promo`, { code: promo }));
   const { attempt } = await ok(`${path}/payment-attempts`, {
@@ -91,7 +99,7 @@ export async function buy(
   const found: { tickets: Ticket[] } = await ok(`${path}/tickets`);
   return {
     booking: reservation.id,
-    session: session.id as string,
+    session: reservation.session_id,
     attempt: attempt.id as string,
     tickets: found.tickets,
   };

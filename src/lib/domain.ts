@@ -19,6 +19,14 @@ import type {
 } from "./ratings";
 import type { GuestList, Invitation } from "./guests";
 import type { Earnings, Payout, Settlement, SettlementList } from "./payouts";
+import type {
+  AdminComplaint,
+  BuyerComplaint,
+  ComplaintList,
+  HostComplaint,
+  Topic,
+} from "./complaints";
+import type { MyPoints, PointRules } from "./points";
 import type { HostReport, ReportRow } from "./reports";
 import type { ReceivedTickets, Transfer, TransferAction } from "./transfers";
 import type { LayoutInput, SeatingLayout } from "./seating";
@@ -363,6 +371,46 @@ export type Database = {
         Args: { p_id: string; p_action: "approve" | "reject"; p_words: string };
         Returns: Settlement;
       };
+      /** These ten come with 20261231090000_complaints_and_points.sql. */
+      booking_complaints: {
+        Args: { p_booking: string };
+        Returns: BuyerComplaint[];
+      };
+      open_complaint: {
+        Args: { p_booking: string; p_topic: Topic; p_words: string };
+        Returns: BuyerComplaint;
+      };
+      continue_complaint: {
+        Args: {
+          p_id: string;
+          p_action: "reply" | "solve" | "pass_on";
+          p_words: string | null;
+        };
+        Returns: BuyerComplaint;
+      };
+      host_complaints: { Args: { p_page: number }; Returns: HostComplaint[] };
+      answer_complaint: {
+        Args: { p_id: string; p_words: string };
+        Returns: HostComplaint;
+      };
+      complaint_queue: {
+        Args: { p_list: ComplaintList; p_page: number };
+        Returns: AdminComplaint[];
+      };
+      decide_complaint: {
+        Args: {
+          p_id: string;
+          p_outcome: "accepted" | "rejected";
+          p_note: string;
+        };
+        Returns: AdminComplaint;
+      };
+      apply_checkout_points: {
+        Args: { p_id: string; p_points: number };
+        Returns: Reservation;
+      };
+      point_rules: { Args: Record<never, never>; Returns: PointRules };
+      my_points: { Args: { p_page: number }; Returns: MyPoints };
       reconciliation_queue: {
         Args: { p_page: number };
         Returns: ReconciliationEntry[];

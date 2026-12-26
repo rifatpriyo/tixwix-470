@@ -73,7 +73,7 @@ export function NotificationCard({ notice }: { notice: Notice }) {
         {notice.booking_id && (
           <Link
             className={link}
-            href={`/checkout/${notice.booking_id}/tickets#booking-options`}
+            href={`/checkout/${notice.booking_id}/tickets#${notice.kind === "complaint" ? "complaints" : "booking-options"}`}
           >
             Open booking
           </Link>

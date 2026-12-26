@@ -844,6 +844,41 @@ export async function fillWorld(standIn, site) {
     reason: "offensive",
     note: "Our volunteer at the gate has read this.",
   });
+  // One complaint waits for the host, one for an administrator, and one is closed.
+  const complain = async (person, booking, topic, body) =>
+    (await person.api(`reservations/${booking.id}/complaints`, { topic, body }))
+      .complaint.id;
+  const passOn = async (person, id, answer) => {
+    await people.host.api(`host/complaints/${id}`, { body: answer });
+    await person.api(`complaints/${id}`, { action: "pass_on" });
+  };
+  await complain(
+    customer,
+    bookings.theatre,
+    "event",
+    "The website says 19:00 and the poster says 19:30. Which one is right?",
+  );
+  await passOn(
+    guest,
+    await complain(
+      guest,
+      bookings.play,
+      "tickets",
+      "Two of my seats are in another row than the map shows.",
+    ),
+    "The rows are right. We cannot change your seats.",
+  );
+  const closed = await complain(
+    guest,
+    bookings.full,
+    "other",
+    "I asked for a table for four, and we get two tables.",
+  );
+  await passOn(guest, closed, "The tables are given out at the door.");
+  await admin.api(`admin/complaints/${closed}`, {
+    outcome: "rejected",
+    note: "The page of the event says that tables are given out at the door.",
+  });
   /** The same work that npm run worker:post-purchase does. */
   const work = async () => {
     for (const name of ["run_waitlist_sweep", "deliver_notices"])

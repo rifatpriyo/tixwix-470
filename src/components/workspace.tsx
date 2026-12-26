@@ -3,6 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceFrame } from "@/components/workspace-frame";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { workspaceGroups } from "@/lib/navigation";
+import { showsAftercare } from "@/services/aftercare";
 import { pageContext } from "@/services/context";
 import { showsPayouts } from "@/services/payouts";
 
@@ -13,7 +14,10 @@ async function Menu() {
       <WorkspaceNav
         groups={workspaceGroups(
           context.viewer.roles,
-          await showsPayouts(context),
+          ...(await Promise.all([
+            showsPayouts(context),
+            showsAftercare(context),
+          ])),
         )}
       />
     )
