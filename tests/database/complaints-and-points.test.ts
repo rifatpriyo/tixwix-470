@@ -71,7 +71,10 @@ describe("complaints about a booking", () => {
   const go = (id: string, action: string, words: string | null = null) =>
     w.call<Complaint>(w.id.nusrat, "continue_complaint", [id, action, words]);
   const answer = (id: string, host = w.id.host) =>
-    w.call<Complaint>(host, "answer_complaint", [id, "The side door was open."]);
+    w.call<Complaint>(host, "answer_complaint", [
+      id,
+      "The side door was open.",
+    ]);
   const decide = (id: string, admin = w.id.admin) =>
     w.call<Complaint>(admin, "decide_complaint", [
       id,
@@ -329,9 +332,9 @@ describe("loyalty points", () => {
     );
     await w.settle(await w.refund(who, first), "succeeded");
     expect((await points(who)).balance).toBe(-10);
-    await expect(
-      use(who, await hold(who, 50000), 1),
-    ).rejects.toEqual(says("at most 0"));
+    await expect(use(who, await hold(who, 50000), 1)).rejects.toEqual(
+      says("at most 0"),
+    );
   });
 
   it("expire a year after they were last earned or used", async () => {
@@ -369,9 +372,11 @@ it("opens only what is meant to be opened", async () => {
     (fn) => mine.test(fn.name) && (fn.anon || fn.service || fn.signed_in),
   );
   expect(open.filter((fn) => fn.anon || fn.service)).toEqual([]);
-  expect([
-    ...new Set(open.map((fn) => fn.name.replace(/^private\.|\(.*/g, ""))),
-  ].sort()).toEqual([
+  expect(
+    [
+      ...new Set(open.map((fn) => fn.name.replace(/^private\.|\(.*/g, ""))),
+    ].sort(),
+  ).toEqual([
     "answer_complaint",
     "apply_checkout_points",
     "booking_complaints",

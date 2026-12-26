@@ -74,6 +74,18 @@ import { labGuests, labInvitation, labPrivate } from "./guest-fixtures";
 import { LabGuests } from "./lab-guests";
 import { LabEarningsPage, LabSettlements } from "./lab-payouts";
 import {
+  labAdminComplaints,
+  labBuyerComplaints,
+  labHostComplaints,
+  labPoints,
+} from "./aftercare-fixtures";
+import { BookingTicketsView } from "@/components/screens/booking-tickets-view";
+import {
+  AdminComplaintsView,
+  HostComplaintsView,
+} from "@/components/screens/complaints-view";
+import { PointsView } from "@/components/screens/points-view";
+import {
   labDecided,
   labEarnings,
   labSettlements,
@@ -144,7 +156,7 @@ const work = (
   roles: Role[] = ["customer", "host"],
 ) => (
   <WorkspaceFrame
-    nav={<WorkspaceNav groups={workspaceGroups(roles, true)} at={at} />}
+    nav={<WorkspaceNav groups={workspaceGroups(roles, true, true)} at={at} />}
   >
     {children}
   </WorkspaceFrame>
@@ -1359,6 +1371,43 @@ export const screens: Record<string, Screen> = {
           <LabSettlements first={labSettlements()} />
         ),
       ),
+  },
+  "tickets-complaints": {
+    title: "Tickets, complaints about the booking",
+    render: () => (
+      <BookingTicketsView
+        id={labId(6, 0)}
+        cards={labTickets("valid").map((ticket) => ({ ticket, qr: null }))}
+        care={labCare("valid")}
+        event={labEvents()[0]}
+        demo
+        complaints={labBuyerComplaints()}
+      />
+    ),
+  },
+  complaints: {
+    title: "Complaints, for the host",
+    render: () =>
+      work(
+        "/host/complaints",
+        <HostComplaintsView complaints={labHostComplaints()} />,
+      ),
+  },
+  "admin-complaints": {
+    title: "Complaint cases, for an administrator",
+    render: () =>
+      admin(
+        "/admin/complaints",
+        <AdminComplaintsView
+          complaints={labAdminComplaints()}
+          list="waiting"
+        />,
+      ),
+  },
+  points: {
+    title: "My points, with every kind of entry",
+    render: () =>
+      work("/dashboard/points", <PointsView points={labPoints()} />),
   },
   "settlements-empty": {
     title: "Settlements, nothing waits",

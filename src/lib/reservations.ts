@@ -1,3 +1,4 @@
+import type { BookingPoints } from "./points";
 import type { RefundPolicy } from "./post-purchase";
 import { saleState, type SaleTimes } from "./events";
 import { z } from "zod";

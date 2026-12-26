@@ -189,6 +189,39 @@ test("says that tickets cannot be sent, and everything else still works", async 
   ).toBeVisible();
   await organizing.context().close();
 
+  // And of complaints and points.
+  for (const [who, path, data] of [
+    [
+      buyer,
+      `reservations/${booking}/complaints`,
+      { topic: "event", body: "x" },
+    ],
+    [buyer, `complaints/${randomUUID()}`, { action: "solve" }],
+    [buyer, `reservations/${booking}/points`, { points: 1 }],
+    [host, `host/complaints/${randomUUID()}`, { body: "x" }],
+    [
+      admin,
+      `admin/complaints/${randomUUID()}`,
+      { outcome: "accepted", note: "x" },
+    ],
+  ] as const)
+    expect(await who.send(path, data), path).toMatchObject({
+      status: 503,
+      body: { code: "AFTERCARE_UNAVAILABLE" },
+    });
+  await page.goto(`/checkout/${booking}/tickets`);
+  await expect(page.getByRole("img", { name: /^Admission QR/ })).toHaveCount(2);
+  await expect(page.getByText("A problem with this booking")).toHaveCount(0);
+  await page.goto(`/checkout/${booking}`);
+  await expect(page.getByText(/points/i)).toHaveCount(0);
+  await page.goto("/dashboard/points");
+  await expect(
+    page.getByRole("heading", {
+      name: "Points are not ready on this site yet",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "My points" })).toHaveCount(0);
+
   const operations = await host.send(
     `host/events/${event.event_id}/operations`,
   );
