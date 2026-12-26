@@ -26,7 +26,7 @@ The database locks the parent event before changing inventory, admissions or ref
 
 ## Notification worker
 
-Delivery is to the owner's in-app inbox. The repository has no configured transactional email or SMS transport. Inbox rows, job state and attempt history truthfully record the in-app delivery. Confirmation jobs are created in the payment transaction with the other business changes. Delivery rechecks reminders and offers under the event lock. The worker suppresses expired offers, canceled reminders, and stale schedule revisions. On reschedule, a new reminder is scheduled when the buyer accepts. Failures retry at 30, 60, 120 and 240 seconds, then the fifth failure appears in the administrator's review queue.
+Delivery is to the owner's in-app inbox. Since 27 December 2026 each notice there also goes out by [email](email-notices.md); there is no SMS. Inbox rows, job state and attempt history truthfully record the in-app delivery. Confirmation jobs are created in the payment transaction with the other business changes. Delivery rechecks reminders and offers under the event lock. The worker suppresses expired offers, canceled reminders, and stale schedule revisions. On reschedule, a new reminder is scheduled when the buyer accepts. Failures retry at 30, 60, 120 and 240 seconds, then the fifth failure appears in the administrator's review queue.
 
 Set a server-only `TIXWIX_WORKER_SERVICE_KEY` for the same isolated Supabase project as the app URL and run one bounded sweep and delivery batch:
 

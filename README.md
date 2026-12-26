@@ -23,7 +23,7 @@ The Sprint 1 migrations were applied to development Supabase project `euuastddgh
 - Public homepage catalogue, title/category/city/date filters, URL persistence, bounded pagination, starting prices and refreshable details.
 - Server identity checks, protected database roles, RLS, restricted grants, transactional writes and immutable private Storage objects.
 - Session-specific seat and general-admission holds, event-scoped promo campaigns, signed demo payment results, and per-admission QR tickets with one-time check-in.
-- Customer cancellations and refunds, operational session changes, timed waitlist offers, and an in-app inbox. See the [Sprint 3 handoff](docs/sprint-3-division-1.md) for demo and worker setup.
+- Customer cancellations and refunds, operational session changes, timed waitlist offers, and an in-app inbox whose notices also go out by email. See the [Sprint 3 handoff](docs/sprint-3-division-1.md) for demo and worker setup, and [notices by email](docs/email-notices.md).
 - Giving a ticket to somebody else by email address: an offer with a link, a new code for the new holder, and refunds that stay with the buyer.
 - Reports for hosts: sales, refunds and visitors for a period, what is sold, held and left right now, and a CSV file that adds up to the page.
 - JSON APIs shared by the website and a future Flutter client.
@@ -126,6 +126,7 @@ Full instructions: [Division 2 handoff](docs/sprint-1-division-2.md).
 | [Private events](docs/private-events.md)                            | F22: what it does, what was tested, and how to apply its migration  |
 | [Showtimes and sales rules](docs/showtimes-and-sales-rules.md)      | F3 and F4: the same for halls, ticket types and limits              |
 | [The assistant](docs/assistant.md)                                  | F27: what it does, what is sent to DeepSeek, and what was tested    |
+| [Notices by email](docs/email-notices.md)                           | F16: what is sent, the settings, the schedule, and what was tested  |
 | [Earnings and payouts](docs/host-payouts.md)                        | F25: what it does, what was tested, and how to apply its migration  |
 | [Sprint 2 Division 2](docs/sprint-2-division-2.md)                  | Demo payments, promos, tickets, check-in, and API contracts         |
 | [Sprint 2 Division 1](docs/sprint-2-division-1.md)                  | Seating, preview, and reservation handoff                           |

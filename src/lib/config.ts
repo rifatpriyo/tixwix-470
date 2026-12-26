@@ -1,3 +1,5 @@
+import { AppError } from "@/lib/errors";
+
 export function supabaseConfigured() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -10,7 +12,11 @@ export function supabaseConfigured() {
 }
 export function supabaseConfig() {
   if (!supabaseConfigured())
-    throw new Error("Supabase environment is not configured.");
+    throw new AppError(
+      503,
+      "This site is not set up yet. Please try again after setup.",
+      "SETUP_REQUIRED",
+    );
   return {
     url: process.env.NEXT_PUBLIC_SUPABASE_URL!,
     key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,

@@ -7,7 +7,7 @@ This adds requirement F20. It needs one new database migration, `supabase/migrat
 1. **"Confirm email" has to be on before real customers use this.** An offer goes to an email address, and whoever has an account with that address can accept it. While Supabase does not ask people to confirm their address, anybody can register somebody else's address and take their ticket. It is off on the development project now. The switch is in the Supabase dashboard under Authentication → Providers → Email. It needs working email delivery: see [setup](../setup.md).
 2. **The worker has to run, or nobody gets a notice.** Offers work without it, but "Someone wants to give you a ticket" and the other notices stay in the queue. Run `npm run worker:post-purchase`, or schedule it as in [Sprint 3 Division 1](../sprint-3-division-1.md#notification-worker).
 
-TixWix sends no emails yet. The person who gives a ticket has to share the link, and the site tells them so.
+TixWix sends an email only to somebody who has an account ([notices by email](../email-notices.md)). The person who gives a ticket has to share the link, and the site tells them so.
 
 ## What it changes
 

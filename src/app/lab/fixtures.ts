@@ -1515,4 +1515,13 @@ export const labReviewQueues = (): ReviewQueues => ({
       error_code: "23503",
     },
   ],
+  email_failures: [
+    {
+      id: labId(19, 1),
+      kind: "offer_closed",
+      attempts: 5,
+      completed_at: at(-1, 6),
+      error_code: "SMTP_550",
+    },
+  ],
 });

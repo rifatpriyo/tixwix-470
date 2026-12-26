@@ -7,7 +7,7 @@ import {
 import { RecordTable } from "@/components/ui/record-table";
 import { pageSize } from "@/lib/checkout";
 import { dhakaDate } from "@/lib/events";
-import type { ReviewQueues } from "@/lib/post-purchase";
+import type { EmailFailure, ReviewQueues } from "@/lib/post-purchase";
 
 function Queue({
   id,
@@ -37,6 +37,45 @@ function Queue({
   );
 }
 
+function Failures({ label, rows }: { label: string; rows: EmailFailure[] }) {
+  return (
+    <RecordTable
+      label={label}
+      rows={rows.slice(0, pageSize)}
+      rowKey={({ id }) => id}
+      columns={[
+        {
+          name: "Kind",
+          cell: ({ kind }) => (
+            <span className="font-medium capitalize">
+              {kind.replaceAll("_", " ")}
+            </span>
+          ),
+        },
+        {
+          name: "Given up (Asia/Dhaka)",
+          cell: ({ completed_at }) => dhakaDate(completed_at),
+        },
+        {
+          name: "Attempts",
+          end: true,
+          cell: ({ attempts }) => attempts,
+        },
+        {
+          name: "Error",
+          cell: ({ error_code }) => error_code ?? "Not recorded",
+        },
+        {
+          name: "Reference",
+          cell: ({ id }) => (
+            <span className="font-mono text-xs break-all">{id}</span>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
 export function RefundReviewView({
   review,
   page = 1,
@@ -44,7 +83,8 @@ export function RefundReviewView({
   review: ReviewQueues;
   page?: number;
 }) {
-  const { refunds, legacy_reviews, notification_failures } = review;
+  const { refunds, legacy_reviews, notification_failures, email_failures } =
+    review;
   return (
     <>
       <PageHeader title="Refunds and notifications" />
@@ -80,41 +120,18 @@ export function RefundReviewView({
             "No failed notifications on this page."
           }
         >
-          <RecordTable
-            label="Failed notifications"
-            rows={notification_failures.slice(0, pageSize)}
-            rowKey={({ id }) => id}
-            columns={[
-              {
-                name: "Kind",
-                cell: ({ kind }) => (
-                  <span className="font-medium capitalize">
-                    {kind.replaceAll("_", " ")}
-                  </span>
-                ),
-              },
-              {
-                name: "Given up (Asia/Dhaka)",
-                cell: ({ completed_at }) => dhakaDate(completed_at),
-              },
-              {
-                name: "Attempts",
-                end: true,
-                cell: ({ attempts }) => attempts,
-              },
-              {
-                name: "Error",
-                cell: ({ error_code }) => error_code ?? "Not recorded",
-              },
-              {
-                name: "Reference",
-                cell: ({ id }) => (
-                  <span className="font-mono text-xs break-all">{id}</span>
-                ),
-              },
-            ]}
-          />
+          <Failures label="Failed notifications" rows={notification_failures} />
         </Queue>
+        {email_failures && (
+          <Queue
+            id="emails"
+            title="Emails that were not sent"
+            about="The notice is in the customer’s inbox on TixWix, but its email did not go out."
+            empty={!email_failures.length && "No failed emails on this page."}
+          >
+            <Failures label="Failed emails" rows={email_failures} />
+          </Queue>
+        )}
       </div>
       <Pages
         label="Review pages"

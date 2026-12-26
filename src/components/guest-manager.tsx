@@ -118,8 +118,8 @@ export function GuestManager({
           Send your guests the link
         </h2>
         <p className="mt-1 mb-4 max-w-prose text-muted-foreground">
-          TixWix does not send emails yet, so send the event’s link yourself. It
-          opens only for an account with an invited email address.
+          TixWix does not email the people you invite, so send the event’s link
+          yourself. It opens only for an account with an invited email address.
           {event.status !== "published" &&
             " It works once the event is approved and live."}
         </p>
