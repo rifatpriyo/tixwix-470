@@ -41,3 +41,7 @@
 - Money for hosts comes only from `private.report_movements`, and the fee only from `private.platform_fee_percent()`. A page about payouts shows `recordsOnly` from `src/lib/payouts.ts`.
 - Never add a `loading.tsx` above a public page. Its placeholder is all a visitor without JavaScript sees, and an unknown event would answer 200. Private sections have their own.
 - The browser tests find controls by accessible name. Read `tests/e2e` and `tests/e2e-live` before renaming one.
+- Showtimes and ticket types in the editor are rows (`event-rows.tsx`) with fields named `sessions.0.starts_at`. The lists that `save_event` gets are complete: a row that is missing is removed. The name and price of a numbered type, other than the first, belong to the seating editor.
+- Whether a ticket is on sale is `private.sale_state` in SQL and `saleState` in `src/lib/events.ts`: change both. A new way to get tickets has to ask `private.require_sale`. A step that puts an event into a hall asks `private.require_free_hall`, after it locks the event's row.
+- A message from the database reaches people only when it is a whole sentence with a full stop (`forPeople` in `src/lib/errors.ts`). Never name another host's event in one.
+- Events in tests and the demo that are at the same time need a `hall` of their own.

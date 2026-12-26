@@ -10,6 +10,7 @@ import {
 import { CardPreview } from "@/components/event-card";
 import { described, Field, FieldHelp } from "@/components/field";
 import { LeaveGuard } from "@/components/leave-guard";
+import { ShowtimeRows, TicketRows } from "@/components/event-rows";
 import { PosterFallback } from "@/components/event-poster";
 import { EventWork } from "@/components/event-work";
 import { Button } from "@/components/ui/button";
@@ -22,8 +23,12 @@ import {
   draftValues,
   missingFields,
   previewEvent,
+  sameFields,
+  sentValues,
+  typedValues,
   type DraftValues,
 } from "@/lib/event-draft";
+import { fieldErrors } from "@/lib/errors";
 import { draftSchema } from "@/lib/event-schemas";
 import {
   categories,
@@ -46,8 +51,8 @@ type Message = { text: string; bad?: boolean };
 
 const maxPoster = 5 * 1024 * 1024;
 const saved = "Draft saved. Submit it for review when you are ready.";
-const typedIn = (form: HTMLFormElement) =>
-  Object.fromEntries(new FormData(form)) as Partial<DraftValues>;
+const typedIn = (values: DraftValues, form: HTMLFormElement) =>
+  typedValues(values, new FormData(form));
 /** The first save moves on to the event's own page. This tells that page to say
     that the draft was saved. */
 let justSaved: string | null = null;
@@ -80,12 +85,15 @@ export function EventEditor({
   event,
   owner,
   first,
+  lists,
   seats = null,
   children,
 }: {
   event?: EventDetail;
   /** For a new event, where the database can keep one private. */
   first?: "public";
+  /** For a new event, where the database keeps lists of showtimes and tickets. */
+  lists?: boolean;
   /** Whose unsaved changes these are. */
   owner: string;
   /** Seats for sale at the first price, when a hall decides its capacity. */
@@ -104,7 +112,7 @@ export function EventEditor({
   const [start, setStart] = useState(() => ({
     key: 0,
     version: event?.version ?? null,
-    values: draftValues(event, first),
+    values: draftValues(event, first, lists),
     restored: false,
   }));
   const [values, setValues] = useState(start.values);
@@ -128,15 +136,15 @@ export function EventEditor({
   // unsaved work the fields follow.
   if (event && !dirty && event.version > (start.version ?? 0)) {
     const next = draftValues(event);
-    const same = JSON.stringify(next) === JSON.stringify(values);
+    const same = sameFields(next, values);
     setStart({
       // Equal fields stay as they are, with the focus in them.
       key: same ? start.key : start.key + 1,
       version: event.version,
-      values: next,
+      values: same ?? next,
       restored: false,
     });
-    setValues(next);
+    setValues(same ?? next);
     setPoster(event.poster);
   }
 
@@ -147,20 +155,20 @@ export function EventEditor({
     setErrors({});
     setDirty(restored);
   }
-  const opened = useRef({ event, locked, first });
+  const opened = useRef({ event, locked, first, lists });
   useEffect(() => {
     justSaved = null;
     const restore = setTimeout(() => {
-      const { event, locked, first } = opened.current;
+      const { event, locked, first, lists } = opened.current;
       if (locked) return;
-      const plain = draftValues(event, first);
+      const plain = draftValues(event, first, lists);
       const kept = readDraft(owner, event?.id);
       if (kept && kept.version === (event?.version ?? null)) {
         put({ ...plain, ...kept.values }, kept.poster, true);
         return;
       }
       // Something may have been typed before this page was ready to listen.
-      const typed = { ...plain, ...typedIn(form.current!) };
+      const typed = typedIn(plain, form.current!);
       if (JSON.stringify(typed) === JSON.stringify(plain)) return;
       setValues(typed);
       setDirty(true);
@@ -199,6 +207,12 @@ export function EventEditor({
     setMessage(null);
     setDirty(true);
   }
+  /** Rows came or went. Errors are kept by row number, so they go too. */
+  function reorder(rows: Pick<DraftValues, "sessions" | "tickets">) {
+    setValues({ ...values, ...rows });
+    setErrors({});
+    changed();
+  }
   async function send(path: string, data: unknown, method = "POST") {
     const response = await fetch(path, {
       method,
@@ -225,11 +239,8 @@ export function EventEditor({
     // The same rules as on the server, without the wait.
     const checked = draftSchema.safeParse(data);
     if (!checked.success) {
-      const fields: Errors = {};
-      for (const issue of checked.error.issues)
-        (fields[String(issue.path[0])] ??= []).push(issue.message);
       back.current = document.activeElement;
-      setErrors(fields);
+      setErrors(fieldErrors(checked.error.issues));
       setMessage({ bad: true, text: "Check the highlighted fields." });
       return;
     }
@@ -319,8 +330,11 @@ export function EventEditor({
     }
   }
 
-  const filled =
-    seats === null ? values : { ...values, capacity: String(seats) };
+  const filled = values.tickets
+    ? sentValues(values, record)
+    : seats === null
+      ? values
+      : { ...values, capacity: String(seats) };
   const shown = previewEvent(record, filled, now);
   const sections = missingFields(filled);
   const left = sections.flatMap(({ missing }) => missing).length;
@@ -331,7 +345,8 @@ export function EventEditor({
     sessions: (record?.sessions.length ?? 1) - 1,
     tickets: (record?.tickets.length ?? 1) - 1,
   };
-  const field = (name: keyof DraftValues, label: string) => ({
+  type Text = Exclude<keyof DraftValues, "sessions" | "tickets">;
+  const field = (name: Text, label: string) => ({
     name,
     label,
     defaultValue: start.values[name],
@@ -380,7 +395,11 @@ export function EventEditor({
               className="text-link min-h-9"
               onClick={() => {
                 saveDraft(owner, event?.id, null);
-                put(draftValues(record, first), record?.poster ?? null, false);
+                put(
+                  draftValues(record, first, lists),
+                  record?.poster ?? null,
+                  false,
+                );
                 setPicture(null);
               }}
             >
@@ -398,13 +417,13 @@ export function EventEditor({
           className="[&_:is(input,select,textarea)]:scroll-my-9"
           onSubmit={(e) => {
             e.preventDefault();
-            void save({ ...values, ...typedIn(e.currentTarget) });
+            void save(sentValues(typedIn(values, e.currentTarget), record));
           }}
           onChange={(e) => {
             const { name } = e.target as unknown as HTMLInputElement;
             // The poster has no name: it is sent on its own.
             if (!name) return;
-            setValues({ ...values, ...typedIn(e.currentTarget) });
+            setValues(typedIn(values, e.currentTarget));
             setErrors((all) => ({ ...all, [name]: undefined }));
             changed();
           }}
@@ -491,19 +510,39 @@ export function EventEditor({
             <Section
               title="When and where"
               about={
-                others.sessions > 0 &&
-                `This event has ${others.sessions + 1} sessions. The times below belong to the one on ${dhakaDate(record!.sessions[0].starts_at)}. The others stay as they are.`
+                values.sessions
+                  ? "All showtimes use the same hall and the same ticket types. One that somebody has booked changes under Schedule and refund policy."
+                  : others.sessions > 0 &&
+                    `This event has ${others.sessions + 1} sessions. The times below belong to the one on ${dhakaDate(record!.sessions[0].starts_at)}. The others stay as they are.`
               }
             >
-              <Field
-                {...field("starts_at", "Starts at (Asia/Dhaka)")}
-                type="datetime-local"
-              />
-              <Field
-                {...field("ends_at", "Ends at (Asia/Dhaka)")}
-                type="datetime-local"
-              />
+              {values.sessions ? (
+                <ShowtimeRows
+                  rows={values.sessions}
+                  event={record}
+                  errors={errors}
+                  onRows={(sessions) => reorder({ sessions })}
+                />
+              ) : (
+                <>
+                  <Field
+                    {...field("starts_at", "Starts at (Asia/Dhaka)")}
+                    type="datetime-local"
+                  />
+                  <Field
+                    {...field("ends_at", "Ends at (Asia/Dhaka)")}
+                    type="datetime-local"
+                  />
+                </>
+              )}
               <Field {...field("venue_name", "Venue name")} maxLength={160} />
+              {values.hall !== undefined && (
+                <Field
+                  {...field("hall", "Hall (optional)")}
+                  maxLength={100}
+                  hint="For a venue with more than one, for example Hall 2. Empty means the main hall."
+                />
+              )}
               <Field {...field("city", "City")} maxLength={100} />
               <div className="@xl:col-span-2">
                 <Field
@@ -516,41 +555,68 @@ export function EventEditor({
             <Section
               title="Tickets"
               about={
-                others.tickets > 0 &&
-                `This event has ${others.tickets + 1} ticket categories. The fields below belong to ${record!.tickets[0].name || "the first one"}. ${seats === null ? "The others stay as they are." : "The others are under Seating, below."}`
+                values.tickets
+                  ? "Up to 8 ticket types. An early-bird ticket is one with its own price, capacity and end of sale."
+                  : others.tickets > 0 &&
+                    `This event has ${others.tickets + 1} ticket categories. The fields below belong to ${record!.tickets[0].name || "the first one"}. ${seats === null ? "The others stay as they are." : "The others are under Seating, below."}`
               }
             >
-              <div className="@xl:col-span-2">
-                <Field
-                  {...field("ticket_name", "Ticket category")}
-                  maxLength={100}
-                  hint="What people buy, for example Hall seat or General admission."
-                />
-              </div>
-              <Field
-                {...field("price", "Ticket price (BDT)")}
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                max="10000000"
-                hint="Enter 0 for a free event."
-              />
-              <Field
-                key={seats}
-                {...field("capacity", "Capacity")}
-                {...(seats !== null && { readOnly: true, defaultValue: seats })}
-                type="number"
-                inputMode="numeric"
-                step="1"
-                min="1"
-                max="10000000"
-                hint={
-                  seats === null
-                    ? "The most tickets for each session."
-                    : "The seats for sale in the hall below decide this."
-                }
-              />
+              {values.tickets ? (
+                <>
+                  <TicketRows
+                    rows={values.tickets}
+                    event={record}
+                    errors={errors}
+                    onRows={(tickets) => reorder({ tickets })}
+                  />
+                  <Field
+                    {...field("customer_limit", "Most tickets per customer")}
+                    type="number"
+                    inputMode="numeric"
+                    step="1"
+                    min="1"
+                    max="20"
+                    hint="From 1 to 20, counted over all showtimes. Empty means no limit."
+                  />
+                </>
+              ) : (
+                <>
+                  <div className="@xl:col-span-2">
+                    <Field
+                      {...field("ticket_name", "Ticket category")}
+                      maxLength={100}
+                      hint="What people buy, for example Hall seat or General admission."
+                    />
+                  </div>
+                  <Field
+                    {...field("price", "Ticket price (BDT)")}
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    max="10000000"
+                    hint="Enter 0 for a free event."
+                  />
+                  <Field
+                    key={seats}
+                    {...field("capacity", "Capacity")}
+                    {...(seats !== null && {
+                      readOnly: true,
+                      defaultValue: seats,
+                    })}
+                    type="number"
+                    inputMode="numeric"
+                    step="1"
+                    min="1"
+                    max="10000000"
+                    hint={
+                      seats === null
+                        ? "The most tickets for each session."
+                        : "The seats for sale in the hall below decide this."
+                    }
+                  />
+                </>
+              )}
             </Section>
             <Section title="Poster">
               <div className="flex flex-wrap items-start gap-5 @xl:col-span-2">

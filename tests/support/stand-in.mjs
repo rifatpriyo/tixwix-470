@@ -86,6 +86,7 @@ async function addUser(role) {
 
 /** A published event of its own with five people around it, so that tests can
     run side by side: 4 x 6 seats at BDT 500 and 5 standing tickets at BDT 250. */
+let halls = 0;
 async function seed() {
   const people = [];
   for (const role of ["admin", "host", "customer", "customer_b", "other"])
@@ -124,6 +125,8 @@ async function seed() {
         venue_name: "Demo Concert Hall",
         address: "Dhanmondi, Dhaka",
         city: "Dhaka",
+        // All are at the same time. An older database takes no notice of this.
+        hall: `Hall ${++halls}`,
         starts_at: "2099-12-20T14:00:00+06:00",
         ends_at: "2099-12-20T16:00:00+06:00",
         ticket_name: "Numbered seats",

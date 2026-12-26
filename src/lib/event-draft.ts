@@ -1,5 +1,7 @@
 import {
   eventInput,
+  knowsLists,
+  saleState,
   type EventDetail,
   type EventInput,
   type EventStatus,
@@ -8,11 +10,43 @@ import {
 import type { Seat } from "@/lib/reservations";
 
 /** The editor's fields as the browser holds them. */
-type DraftField = Exclude<keyof EventInput, "visibility">;
+type DraftField = Exclude<
+  keyof EventInput,
+  "visibility" | "hall" | "customer_limit" | "sessions" | "tickets"
+>;
+/** `id` is empty for a row that is not saved yet. `key` never changes. */
+type Row<Field extends string> = Record<Field | "id" | "key", string>;
+export type SessionRow = Row<"starts_at" | "ends_at">;
+export type TicketRow = Row<
+  "name" | "price" | "capacity" | "sale_starts_at" | "sale_ends_at"
+>;
 export type DraftValues = Record<DraftField, string> & {
   /** Only where the database can keep an event private. */
   visibility?: Visibility;
+  /** Only where the database keeps lists. Then the times and the ticket above
+      are not used. */
+  hall?: string;
+  customer_limit?: string;
+  sessions?: SessionRow[];
+  tickets?: TicketRow[];
 };
+/** The most of each in one event. The database counts them too. */
+export const rowLimits = { sessions: 20, tickets: 8 };
+export const sessionRow = (key: string): SessionRow => ({
+  key,
+  id: "",
+  starts_at: "",
+  ends_at: "",
+});
+export const ticketRow = (key: string): TicketRow => ({
+  key,
+  id: "",
+  name: "",
+  price: "",
+  capacity: "",
+  sale_starts_at: "",
+  sale_ends_at: "",
+});
 
 /** What an administrator needs to see, by section of the editor. Checked again
     by submissionSchema on the server, which has the last word. */
@@ -48,12 +82,22 @@ export const draftSections = [
   fields: Partial<Record<DraftField, string>>;
 }[];
 
-/** `first` is the visibility that a new event starts with, where it has one. */
+/** `first` is the visibility that a new event starts with, where it has one, and
+    `lists` says whether the database keeps several showtimes and tickets. */
 export const draftValues = (
   event?: EventDetail,
   first?: Visibility,
+  lists = !!event && knowsLists(event),
 ): DraftValues => {
   const input = event && eventInput(event);
+  /** Everything as text, as the fields have it. */
+  const typed = <T extends { id: string }>(blank: T, row: object) =>
+    ({
+      ...blank,
+      ...Object.fromEntries(
+        Object.entries(row).map(([name, value]) => [name, String(value ?? "")]),
+      ),
+    }) as T;
   const visibility = event ? event.visibility : first;
   return {
     ...(Object.fromEntries(
@@ -65,16 +109,144 @@ export const draftValues = (
       ),
     ) as Record<DraftField, string>),
     ...(visibility && { visibility }),
+    ...(lists && {
+      hall: input?.hall ?? "",
+      customer_limit: String(input?.customer_limit ?? ""),
+      sessions: input?.sessions?.map((row) =>
+        typed(sessionRow(row.id!), row),
+      ) ?? [sessionRow("first")],
+      tickets: input?.tickets?.map((row) => typed(ticketRow(row.id!), row)) ?? [
+        ticketRow("first"),
+      ],
+    }),
   };
 };
+/** One field of a row, as it is called in the form and in an error. */
+export const rowField = (list: "sessions" | "tickets", n: number, name = "") =>
+  `${list}.${n}.${name}`;
+/** What a form holds, put into the values it was drawn from. */
+export function typedValues(
+  values: DraftValues,
+  form: Iterable<[string, unknown]>,
+): DraftValues {
+  const next = { ...values } as Record<string, unknown>;
+  for (const [name, value] of form) {
+    const [list, n, field] = name.split(".");
+    if (!field) {
+      next[name] = value;
+      continue;
+    }
+    const rows = next[list] as Record<string, unknown>[] | undefined;
+    if (rows?.[Number(n)])
+      next[list] = rows.with(Number(n), {
+        ...rows[Number(n)],
+        [field]: value,
+      });
+  }
+  return next as DraftValues;
+}
+/** What was saved, with the keys of the rows on screen, when the fields already
+    show just that. New rows have an id by then. Null when something differs. */
+export function sameFields(
+  saved: DraftValues,
+  shown: DraftValues,
+): DraftValues | null {
+  const alike = <T extends Row<string>>(rows?: T[], old?: T[]) =>
+    rows?.map((row, n) => ({ ...row, key: old?.[n]?.key ?? row.key }));
+  const next = {
+    ...saved,
+    ...(saved.sessions && { sessions: alike(saved.sessions, shown.sessions) }),
+    ...(saved.tickets && { tickets: alike(saved.tickets, shown.tickets) }),
+  };
+  const fields = ({ sessions, tickets, ...rest }: DraftValues) => {
+    const { starts_at, ends_at, ticket_name, price, capacity, ...plain } = rest;
+    const row = { starts_at, ends_at, ticket_name, price, capacity };
+    const bare = (rows: { id: string }[]) =>
+      rows.map((one) => ({ ...one, id: "" }));
+    return JSON.stringify([
+      Object.entries(plain).sort(),
+      sessions && tickets ? [bare(sessions), bare(tickets)] : row,
+    ]);
+  };
+  return fields(next) === fields(shown) ? next : null;
+}
+/** True for a ticket type whose name and price the seating editor changes. The
+    first one stays with the event editor, as it was before there were lists. */
+export const pricedInHall = (event: EventDetail | undefined, id: string) =>
+  !!event?.tickets.some(
+    (ticket, n) => n > 0 && ticket.id === id && ticket.kind === "numbered",
+  );
+/** The values as they are sent: the seating editor may have saved since they
+    were typed, and it decides about its own ticket types. */
+export function sentValues(
+  values: DraftValues,
+  event?: EventDetail,
+): DraftValues {
+  const { sessions, tickets } = values;
+  if (!sessions || !tickets) return values;
+  const saved = draftValues(event).tickets ?? [];
+  const known = (id: string) => saved.find((row) => row.id === id);
+  const numbered = (id: string) =>
+    event?.tickets.some((t) => t.id === id && t.kind === "numbered");
+  const rows = tickets
+    .filter(({ id }) => !id || known(id))
+    .map((row) => {
+      if (!pricedInHall(event, row.id)) return row;
+      const { name, price, capacity } = known(row.id)!;
+      return { ...row, name, price, capacity };
+    })
+    .concat(
+      saved.filter(
+        ({ id }) => numbered(id) && !tickets.some((row) => row.id === id),
+      ),
+    );
+  return {
+    ...values,
+    starts_at: sessions[0]?.starts_at ?? "",
+    ends_at: sessions[0]?.ends_at ?? "",
+    ticket_name: rows[0]?.name ?? "",
+    price: rows[0]?.price ?? "",
+    capacity: rows[0]?.capacity ?? "",
+    tickets: rows,
+  };
+}
 /** What is still empty, by section. */
 export const missingFields = (values: DraftValues) =>
   draftSections.map(({ title, fields }) => ({
     title,
-    missing: (Object.entries(fields) as [DraftField, string][])
-      .filter(([name]) => !values[name].trim())
-      .map(([name, label]) => ({ name, label })),
+    missing: (Object.entries(fields) as [DraftField, string][]).flatMap(
+      ([name, label]) => missing(values, name, label),
+    ),
   }));
+/** The fields of a row and what they are called when there is one row. */
+const inRows = {
+  starts_at: ["sessions", "starts_at", "showtime"],
+  ends_at: ["sessions", "ends_at", "showtime"],
+  ticket_name: ["tickets", "name", "ticket type"],
+  price: ["tickets", "price", "ticket type"],
+  capacity: ["tickets", "capacity", "ticket type"],
+} as const;
+function missing(values: DraftValues, name: DraftField, label: string) {
+  const [list, field, what] = inRows[name as keyof typeof inRows] ?? [];
+  const rows = list && (values[list] as Record<string, string>[] | undefined);
+  if (!rows)
+    return values[name].trim() ? [] : [{ name: name as string, label }];
+  return rows.flatMap((row, n) =>
+    row[field].trim()
+      ? []
+      : [
+          {
+            name: rowField(list, n, field),
+            label:
+              rows.length === 1
+                ? label
+                : field === "name"
+                  ? `Name of ${what} ${n + 1}`
+                  : `${label} of ${what} ${n + 1}`,
+          },
+        ],
+  );
+}
 
 const nothing: EventDetail = {
   id: "draft",
@@ -108,8 +280,18 @@ export function previewEvent(
   now: number,
 ): EventDetail {
   const base = event ?? nothing;
-  const price = values.price.trim() === "" ? null : Number(values.price);
-  const sessions = [
+  const minor = (text: string) => {
+    const price = text.trim() === "" ? null : Number(text);
+    return price === null || !Number.isFinite(price)
+      ? null
+      : Math.round(price * 100);
+  };
+  const sessions = values.sessions?.map((row) => ({
+    ...base.sessions.find(({ id }) => id === row.id),
+    id: row.id || row.key,
+    starts_at: dhaka(row.starts_at),
+    ends_at: dhaka(row.ends_at),
+  })) ?? [
     {
       ...base.sessions[0],
       id: base.sessions[0]?.id ?? "session",
@@ -118,14 +300,19 @@ export function previewEvent(
     },
     ...base.sessions.slice(1),
   ];
-  const tickets = [
+  const tickets = values.tickets?.map((row) => ({
+    ...base.tickets.find(({ id }) => id === row.id),
+    id: row.id || row.key,
+    name: row.name,
+    price_minor: minor(row.price),
+    capacity: Number(row.capacity) || null,
+    sale_starts_at: dhaka(row.sale_starts_at),
+    sale_ends_at: dhaka(row.sale_ends_at),
+  })) ?? [
     {
       id: base.tickets[0]?.id ?? "ticket",
       name: values.ticket_name,
-      price_minor:
-        price === null || !Number.isFinite(price)
-          ? null
-          : Math.round(price * 100),
+      price_minor: minor(values.price),
       capacity: Number(values.capacity) || null,
     },
     ...base.tickets.slice(1),
@@ -140,6 +327,7 @@ export function previewEvent(
     .map((session) => session.starts_at!)
     .sort((a, b) => Date.parse(a) - Date.parse(b));
   const prices = tickets
+    .filter((ticket) => saleState(ticket, now) !== "ended")
     .map(({ price_minor }) => price_minor)
     .filter((minor) => minor !== null);
   return {
@@ -152,10 +340,11 @@ export function previewEvent(
       name: values.venue_name,
       address: values.address,
       city: values.city,
+      ...(values.hall !== undefined && { hall: values.hall }),
     },
     sessions,
     tickets,
-    next_session: starts[0] ?? sessions[0].starts_at,
+    next_session: starts[0] ?? sessions[0]?.starts_at ?? null,
     starting_price: prices.length ? Math.min(...prices) : null,
   };
 }

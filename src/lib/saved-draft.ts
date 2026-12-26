@@ -8,7 +8,10 @@ import { planSchema, type HallPlan } from "@/lib/seating";
 const schema = z.object({
   /** The saved version these changes were made to. */
   version: z.number().nullable(),
-  values: z.record(z.string(), z.string()),
+  values: z.record(
+    z.string(),
+    z.union([z.string(), z.array(z.record(z.string(), z.string()))]),
+  ),
   poster: z.string().nullable(),
 });
 export type SavedDraft = {

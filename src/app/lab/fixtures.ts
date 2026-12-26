@@ -3,11 +3,12 @@ import { givenTickets, type MyBooking, type MyEntry } from "@/lib/my-tickets";
 import type { Transfer } from "@/lib/transfers";
 import type { HostApplication, Review } from "@/lib/domain";
 import { dateRange, sessionToShow } from "@/lib/catalogue";
-import type {
-  CatalogueFilters,
-  EventDetail,
-  EventReview,
-  EventStatus,
+import {
+  saleState,
+  type CatalogueFilters,
+  type EventDetail,
+  type EventReview,
+  type EventStatus,
 } from "@/lib/events";
 import type {
   BookingCare,
@@ -309,6 +310,13 @@ export function labInventory(
 ): Inventory | null {
   const taken = (seat: Seat) =>
     gone.includes(seat.id) || gone.includes(seat.label);
+  for (const event of [labSales(), labSales(true), labSalesHall()])
+    if (event.sessions.some(({ id }) => id === session))
+      return salesInventory(
+        event,
+        session,
+        event.slug === "lab-sales-hall" ? labSections("theatre") : undefined,
+      );
   // labManySessions and labClosed give the first event sessions of their own.
   const from = (kind: number) => session.startsWith(labId(kind, 0).slice(0, 8));
   const grand = (Object.keys(labPlans) as (keyof typeof labPlans)[]).find(
@@ -496,6 +504,141 @@ export function labGrand(kind: keyof typeof labPlans): EventDetail {
     poster: null,
     next_session: sessions[0].starts_at,
     starting_price: Math.min(...categories.map((c) => c.price_minor)),
+  };
+}
+/** Two showtimes and ticket types in every state of their sale, for somebody who
+    can have four. With `over`, no sale is left. It has no numbered seats. */
+export function labSales(over = false): EventDetail {
+  const event = labEvents()[4];
+  const kind = "general_admission" as const;
+  return {
+    ...event,
+    id: labId(1, 90 + Number(over)),
+    slug: over ? "lab-sales-over" : "lab-sales",
+    title: "Courtyard Songs",
+    venue: { ...event.venue!, hall: "Hall 2" },
+    customer_limit: 4,
+    sessions: [6, 7].map((days, n) => ({
+      id: labId(13, 10 * Number(over) + n),
+      starts_at: at(days, 19),
+      ends_at: at(days, 21),
+      canceled_at: null,
+    })),
+    tickets: [
+      {
+        id: labId(3, 930),
+        name: "Early bird",
+        price_minor: 30000,
+        capacity: 40,
+        kind,
+        sale_ends_at: at(-1, 20),
+      },
+      {
+        id: labId(3, 931),
+        name: "Regular",
+        price_minor: 50000,
+        capacity: 200,
+        kind,
+        sale_ends_at: at(over ? -1 : 5, 22),
+      },
+      {
+        id: labId(3, 932),
+        name: "Late entry",
+        price_minor: 60000,
+        capacity: 50,
+        kind,
+        ...(over
+          ? { sale_ends_at: at(-1, 23) }
+          : { sale_starts_at: at(5, 22) }),
+      },
+    ],
+    poster: null,
+    next_session: at(6, 19),
+    starting_price: over ? null : 50000,
+  };
+}
+/** 400 seats, of which those on the balcony are not on sale any more. */
+export function labSalesHall(): EventDetail {
+  const event = labGrand("theatre");
+  return {
+    ...event,
+    id: labId(1, 92),
+    slug: "lab-sales-hall",
+    customer_limit: 3,
+    sessions: event.sessions.map((session, n) => ({
+      ...session,
+      id: labId(13, 20 + n),
+    })),
+    tickets: event.tickets.map((ticket, n) => ({
+      ...ticket,
+      kind: "numbered",
+      ...(n && { sale_ends_at: at(-1, 20) }),
+    })),
+    starting_price: event.tickets[0].price_minor,
+  };
+}
+/** What the host of labSales has in the editor: a canceled showtime as well, and
+    seats with numbers beside the other tickets. */
+export function labLists(): EventDetail {
+  const event = labSales();
+  return {
+    ...event,
+    status: "draft",
+    visibility: "public",
+    sessions: [
+      ...event.sessions,
+      {
+        id: labId(13, 5),
+        starts_at: at(8, 19),
+        ends_at: at(8, 21),
+        canceled_at: at(-1, 12),
+      },
+    ],
+    tickets: [
+      ...event.tickets.slice(0, 2),
+      {
+        id: labId(3, 933),
+        name: "Seat by the stage",
+        price_minor: 90000,
+        capacity: 24,
+        kind: "numbered",
+      },
+    ],
+  };
+}
+function salesInventory(
+  event: EventDetail,
+  session: string,
+  hall?: ReturnType<typeof labSections>,
+): Inventory {
+  const now = Date.now();
+  const open = (id: string) =>
+    saleState(
+      event.tickets.find((t) => t.id === id)!,
+      now,
+    ) === "open";
+  return {
+    session_id: session,
+    server_now: new Date(now).toISOString(),
+    eligible: true,
+    canceled: false,
+    preview: hall ? "auditorium" : null,
+    ...(hall && { sections: hall.sections }),
+    seats: (hall?.seats ?? []).map((seat) => ({
+      ...seat,
+      available: seat.available && open(seat.category_id),
+    })),
+    categories: event.tickets.map(
+      ({ id, name, price_minor, kind, capacity, ...times }) => ({
+        id,
+        name,
+        price_minor: price_minor!,
+        kind: kind!,
+        remaining:
+          kind === "numbered" ? null : open(id) ? Math.floor(capacity! / 4) : 0,
+        ...times,
+      }),
+    ),
   };
 }
 /** What the database would say about the hall of an event. */

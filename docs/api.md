@@ -177,3 +177,18 @@ A case has the review with its `version`, `event_id`, `event_title`, `hidden_rea
 | 409    | With a sentence to show. Writing: the caller was not let in (the same answer for an event that does not exist), it is not over yet, or it is their own event. Reporting: their own review. Deciding: the author changed it, it was decided already, or it is about the caller's own event or review. |
 | 422    | A value is not right. `fields` says which.                                                                                                                                                                                                                                                           |
 | 503    | On a database without the migration: "Reviews are not ready on this site yet.", `REVIEWS_UNAVAILABLE`. The three lists do not answer 503 there: an event's reviews are a 404, and the other two are empty.                                                                                           |
+
+# Showtimes, ticket types and sales rules
+
+They need `supabase/migrations/20261230090000_showtimes_and_sales_rules.sql`. The rules are in the database and in [the document](showtimes-and-sales-rules.md). Without the migration an event has no `customer_limit`, and what follows is ignored when it is sent.
+
+An event is saved with the same requests as before. `data` can also have:
+
+| Field            | Meaning                                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `hall`           | Which hall of the venue, at most 100 characters. Empty is the main hall.                                                                 |
+| `customer_limit` | 1 to 20 tickets for one customer over all showtimes, or null                                                                             |
+| `sessions`       | 1 to 20 of `{id,starts_at,ends_at}`, in Dhaka time as `2099-12-20T19:00`                                                                 |
+| `tickets`        | 1 to 8 of `{id,name,price,capacity,sale_starts_at,sale_ends_at}`, with the price in BDT. An empty sale date means no limit on that side. |
+
+A list is complete: a row whose `id` is null is new, and one that is missing is removed. A field that is left out changes nothing. A refusal is a 409 or 422 with a sentence for people in `error`: a hall conflict when an event is submitted, approved or rescheduled, and "Not on sale yet", "The sale has ended" or "This is over the limit" when tickets are reserved.

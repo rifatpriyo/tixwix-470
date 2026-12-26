@@ -7,6 +7,11 @@ export const metadata = { title: "Create event" };
 
 export default async function CreateEvent() {
   const { db, viewer } = await protectedPage("host");
+  const repository = new EventRepository(db);
+  const [secret, lists] = await Promise.all([
+    repository.knowsPrivate(),
+    repository.knowsLists(),
+  ]);
   return (
     <>
       <PageHeader
@@ -17,9 +22,8 @@ export default async function CreateEvent() {
       </PageHeader>
       <EventEditor
         owner={viewer.id}
-        first={
-          (await new EventRepository(db).knowsPrivate()) ? "public" : undefined
-        }
+        first={secret ? "public" : undefined}
+        lists={lists}
       />
     </>
   );

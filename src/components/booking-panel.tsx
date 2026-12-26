@@ -11,8 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Quantity } from "@/components/ui/quantity";
 import { Select } from "@/components/ui/select";
 import { bestSeats, listed, type BestSeats } from "@/lib/best-seats";
-import { bdt, textLang } from "@/lib/events";
-import { ticketLimit, type Inventory, type Seat } from "@/lib/reservations";
+import { bdt, saleNote, textLang } from "@/lib/events";
+import {
+  onSale,
+  saleOf,
+  ticketLimit,
+  type Inventory,
+  type Seat,
+} from "@/lib/reservations";
 import { seatName } from "@/lib/seat-map";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +61,8 @@ export function Prices({
     <ul className={cn(large ? "space-y-4" : "divide-y")}>
       {inventory.categories.map((category) => {
         const { count, text } = left(category, inventory.seats);
+        const note = saleNote(category, Date.parse(inventory.server_now));
+        const open = saleOf(inventory, category) === "open";
         const quantity = quantities[category.id] ?? 0;
         return (
           <li
@@ -85,7 +93,8 @@ export function Prices({
               </p>
               <p className="text-sm text-muted-foreground tabular-nums">
                 <span className="block">{bdt(category.price_minor)}</span>
-                {text}
+                {open && text}
+                {note && <span className="block">{note}</span>}
               </p>
             </div>
             {category.kind === "general_admission" && (
@@ -128,7 +137,7 @@ export function BestSeatsFinder({
   const [budget, setBudget] = useState("");
   const [more, setMore] = useState(false);
   const [result, setResult] = useState<BestSeats | null>(null);
-  const numbered = inventory.categories.filter((c) => c.kind === "numbered");
+  const numbered = onSale(inventory).filter((c) => c.kind === "numbered");
   function find(size = count) {
     const limit = Number.parseFloat(budget);
     const found = bestSeats(

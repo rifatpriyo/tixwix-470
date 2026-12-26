@@ -1,4 +1,4 @@
-import type { EventDetail } from "@/lib/events";
+import { venueName, type EventDetail } from "@/lib/events";
 
 const stamp = (value: string) =>
   new Date(value).toISOString().replace(/[-:]|\.\d{3}/g, "");
@@ -30,7 +30,7 @@ export function calendarFile(
   url: string,
 ) {
   const { venue } = event;
-  const place = venue && [venue.name, venue.address, venue.city];
+  const place = venue && [venueName(venue), venue.address, venue.city];
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",

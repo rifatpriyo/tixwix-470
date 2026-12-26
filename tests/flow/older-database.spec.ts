@@ -160,7 +160,22 @@ test("says that tickets cannot be sent, and everything else still works", async 
   await expect(
     organizing.getByRole("heading", { name: "This is not here" }),
   ).toBeVisible();
+  // Nor of lists of showtimes and tickets, halls, sale dates and limits.
+  const noLists = async () => {
+    for (const name of [/^Add a (showtime|ticket type)$/, /^Remove /])
+      await expect(organizing.getByRole("button", { name })).toHaveCount(0);
+    for (const label of [/^Hall/, /^Sale (starts|ends)/, /per customer$/])
+      await expect(organizing.getByLabel(label)).toHaveCount(0);
+    for (const label of ["Starts at (Asia/Dhaka)", "Ticket category"])
+      await expect(organizing.getByLabel(label)).toHaveCount(1);
+  };
+  await organizing.goto(`/host/events/${event.event_id}`);
+  await expect(
+    organizing.getByText("This event has 2 sessions."),
+  ).toBeVisible();
+  await noLists();
   await organizing.goto("/host/events/new");
+  await noLists();
   await organizing.getByLabel("Event title").fill("Still possible");
   await organizing
     .getByRole("button", { name: "Save draft", exact: true })

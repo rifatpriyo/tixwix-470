@@ -20,6 +20,47 @@ const localTime = z
           .slice(0, 16) === v),
     "Enter a valid Dhaka date and time.",
   );
+const price = optionalNumber(
+  z
+    .number()
+    .finite()
+    .min(0)
+    .max(10000000)
+    .refine(
+      (v) => Math.abs(v * 100 - Math.round(v * 100)) < 0.000001,
+      "Use at most two decimal places.",
+    ),
+);
+const capacity = optionalNumber(z.number().int().positive().max(10000000));
+const follows = "End time must follow start time.";
+/** A row without an id is new. */
+const rowId = z
+  .union([z.uuid(), z.literal(""), z.null()])
+  .transform((v) => v || null);
+const showtime = z
+  .object({
+    id: rowId,
+    starts_at: localTime,
+    ends_at: localTime,
+  })
+  .refine((v) => !v.starts_at || !v.ends_at || v.ends_at > v.starts_at, {
+    path: ["ends_at"],
+    message: follows,
+  });
+const ticketType = z
+  .object({
+    id: rowId,
+    name: z.string().trim().max(100),
+    price,
+    capacity,
+    sale_starts_at: localTime,
+    sale_ends_at: localTime,
+  })
+  .refine(
+    (v) =>
+      !v.sale_starts_at || !v.sale_ends_at || v.sale_ends_at > v.sale_starts_at,
+    { path: ["sale_ends_at"], message: "The sale must end after it starts." },
+  );
 export const draftSchema = z
   .object({
     title: z.string().trim().max(160),
@@ -31,30 +72,41 @@ export const draftSchema = z
     starts_at: localTime,
     ends_at: localTime,
     ticket_name: z.string().trim().max(100),
-    price: optionalNumber(
-      z
-        .number()
-        .finite()
-        .min(0)
-        .max(10000000)
-        .refine(
-          (v) => Math.abs(v * 100 - Math.round(v * 100)) < 0.000001,
-          "Use at most two decimal places.",
-        ),
-    ),
-    capacity: optionalNumber(z.number().int().positive().max(10000000)),
+    price,
+    capacity,
     /** Left out where the database cannot keep it, or to change nothing. */
     visibility: z.enum(visibilities).optional(),
+    /** Left out for the same reasons. The lists are all that an event has: what
+        is missing is removed. The database counts them, and says how many. */
+    hall: z.string().trim().max(100).optional(),
+    customer_limit: z
+      .union([z.string(), z.number(), z.null()])
+      .transform((v) => (v === "" || v === null ? null : Number(v)))
+      .refine(
+        (v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 20),
+        "Enter a number from 1 to 20, or nothing.",
+      )
+      .optional(),
+    sessions: z.array(showtime).min(1).max(100).optional(),
+    tickets: z.array(ticketType).min(1).max(100).optional(),
   })
   .superRefine((v, ctx) => {
     if (v.starts_at && v.ends_at && v.ends_at <= v.starts_at)
       ctx.addIssue({
         code: "custom",
         path: ["ends_at"],
-        message: "End time must follow start time.",
+        message: follows,
       });
   });
 export const submissionSchema = draftSchema.superRefine((v, ctx) => {
+  const need = (value: unknown, ...path: (string | number)[]) => {
+    if (value === "" || value === null)
+      ctx.addIssue({
+        code: "custom",
+        path,
+        message: "Required before submitting for review.",
+      });
+  };
   for (const key of [
     "title",
     "description",
@@ -62,23 +114,22 @@ export const submissionSchema = draftSchema.superRefine((v, ctx) => {
     "venue_name",
     "address",
     "city",
-    "starts_at",
-    "ends_at",
-    "ticket_name",
   ] as const)
-    if (!v[key])
-      ctx.addIssue({
-        code: "custom",
-        path: [key],
-        message: "Required before submitting for review.",
-      });
-  for (const key of ["price", "capacity"] as const)
-    if (v[key] === null)
-      ctx.addIssue({
-        code: "custom",
-        path: [key],
-        message: "Required before submitting for review.",
-      });
+    need(v[key], key);
+  if (v.sessions)
+    v.sessions.forEach((row, n) => {
+      need(row.starts_at, "sessions", n, "starts_at");
+      need(row.ends_at, "sessions", n, "ends_at");
+    });
+  else for (const key of ["starts_at", "ends_at"] as const) need(v[key], key);
+  if (v.tickets)
+    v.tickets.forEach((row, n) => {
+      for (const key of ["name", "price", "capacity"] as const)
+        need(row[key], "tickets", n, key);
+    });
+  else
+    for (const key of ["ticket_name", "price", "capacity"] as const)
+      need(v[key], key);
 });
 export const versionSchema = z.number().int().positive();
 const cataloguePrice = optionalNumber(z.number().finite().min(0).max(10000000));

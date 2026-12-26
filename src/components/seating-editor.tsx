@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
 import { Quantity } from "@/components/ui/quantity";
 import { Select } from "@/components/ui/select";
-import { bdt, textLang, type EventDetail } from "@/lib/events";
+import { bdt, knowsLists, textLang, type EventDetail } from "@/lib/events";
 import { roomFor, roomKinds, type RoomKind } from "@/lib/hall/layout";
 import { clothFor } from "@/lib/hall/palette";
 import { readHall, saveHall } from "@/lib/saved-draft";
@@ -235,6 +235,12 @@ function SectionFields({
   );
 }
 
+/** A ticket type without numbered seats, whose name and price are fields of the
+    event editor. */
+const pricedAbove = (event: EventDetail, id: string | null) =>
+  knowsLists(event) &&
+  event.tickets.some((t) => t.id === id && t.kind === "general_admission");
+
 export function SeatingEditor({
   event,
   saved,
@@ -275,14 +281,15 @@ export function SeatingEditor({
   const back = useRef(false);
   const list = useRef<HTMLOListElement>(null);
 
-  // The event editor changes the name and amount of the first price.
+  // The event editor changes the name and amount of the first price, and of
+  // every ticket type without numbered seats where it lists them all.
   const [ticket] = event.tickets;
-  const plan = useMemo<HallPlan>(() => {
-    const [own, ...others] = draft.prices;
-    return {
+  const plan = useMemo<HallPlan>(
+    () => ({
       ...draft,
-      prices: [
-        ticket && ticket.id === own?.id
+      prices: draft.prices.map((own, index) => {
+        const ticket = event.tickets.find(({ id }) => id === own.id);
+        return ticket && (!index || pricedAbove(event, own.id))
           ? {
               ...own,
               name: ticket.name,
@@ -291,11 +298,11 @@ export function SeatingEditor({
                   ? ""
                   : String(ticket.price_minor / 100),
             }
-          : own,
-        ...others,
-      ],
-    };
-  }, [draft, ticket]);
+          : own;
+      }),
+    }),
+    [draft, event],
+  );
   const baseKey = planKey(base.plan);
   const dirty = planKey(plan) !== baseKey;
   // The hall was saved elsewhere, or this page came back with what was saved.
@@ -470,7 +477,11 @@ export function SeatingEditor({
   const sold = (price: number) =>
     plan.sections.some((one) => one.price === price)
       ? `${counted(seatsAt[price])} for sale`
-      : price || saved.categories[0]?.kind === "numbered"
+      : saved.categories.some(
+            ({ id, kind }) =>
+              kind === "numbered" && id === plan.prices[price].id,
+          ) ||
+          (price && !pricedAbove(event, plan.prices[price].id))
         ? "No section uses it, so it is not kept"
         : "No section uses it";
   const shownRoom = plan.room ?? roomFor(event.category || "other");
@@ -703,14 +714,15 @@ export function SeatingEditor({
                   key={index}
                   className="flex flex-wrap items-end gap-x-4 gap-y-3 px-4 py-3 text-sm"
                 >
-                  {index === 0 ? (
+                  {index === 0 || pricedAbove(event, price.id) ? (
                     <div className="min-w-0 flex-1 basis-56">
                       <p className="flex items-center gap-3 font-medium">
-                        <Swatch color={colors.get(prices[0].id)} />
+                        <Swatch color={colors.get(prices[index].id)} />
                         <span lang={textLang(price.name)}>{priced(price)}</span>
                       </p>
                       <p className="mt-0.5 pl-6.5 text-muted-foreground tabular-nums">
-                        {sold(0)}. Its name and amount are under Tickets, above.
+                        {sold(index)}. Its name and amount are under Tickets,
+                        above.
                       </p>
                     </div>
                   ) : (
@@ -753,12 +765,12 @@ export function SeatingEditor({
                       </div>
                     </>
                   )}
-                  {index > 0 && (
+                  {index > 0 && !pricedAbove(event, price.id) && (
                     <p className="flex min-h-11 items-center text-muted-foreground tabular-nums">
                       {sold(index)}
                     </p>
                   )}
-                  {index > 0 && !locked && (
+                  {index > 0 && !locked && !pricedAbove(event, price.id) && (
                     <Button
                       variant="ghost"
                       size="sm"

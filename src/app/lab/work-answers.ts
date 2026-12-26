@@ -1,7 +1,14 @@
 import { submissionSchema } from "@/lib/event-schemas";
+import { fieldErrors } from "@/lib/errors";
 import { eventInput, type EventInput } from "@/lib/events";
 import type { CheckInResult } from "@/lib/checkout";
-import { labDraft, labEvents, labOffer, labTransfer } from "./fixtures";
+import {
+  labDraft,
+  labLists,
+  labEvents,
+  labOffer,
+  labTransfer,
+} from "./fixtures";
 import {
   decisionSchema,
   ratingSchema,
@@ -104,7 +111,7 @@ function transfers(path: string, sent: { email?: string; action?: string }) {
     return json(
       {
         error: "Check the highlighted fields.",
-        fields: checked.error.flatten().fieldErrors,
+        fields: fieldErrors(checked.error.issues),
       },
       422,
     );
@@ -129,7 +136,7 @@ function review(sent: unknown) {
     return json(
       {
         error: "Check the highlighted fields.",
-        fields: checked.error.flatten().fieldErrors,
+        fields: fieldErrors(checked.error.issues),
       },
       422,
     );
@@ -218,7 +225,7 @@ function guests(path: string, sent: { action?: string }) {
     return json(
       {
         error: "Check the highlighted fields.",
-        fields: checked.error.flatten().fieldErrors,
+        fields: fieldErrors(checked.error.issues),
       },
       422,
     );
@@ -243,7 +250,7 @@ function settled(id: string, sent: unknown) {
     return json(
       {
         error: "Check the highlighted fields.",
-        fields: checked.error.flatten().fieldErrors,
+        fields: fieldErrors(checked.error.issues),
       },
       422,
     );
@@ -337,15 +344,28 @@ export function work(
     const input =
       draft ??
       eventInput(
-        page.pathname.endsWith("/editor-draft") ? labDraft() : labEvents()[0],
+        page.pathname.endsWith("/editor-draft")
+          ? labDraft()
+          : page.pathname.endsWith("/editor-lists")
+            ? labLists()
+            : labEvents()[0],
       );
     const checked = submissionSchema.safeParse(input);
+    // As the database says it, for a hall that is called "Taken".
+    if (checked.data?.hall === "Taken")
+      return json(
+        {
+          error:
+            "Hall conflict (Dhaka time). Overlapping another event in the same hall: 24 Dec 2099, 19:00.",
+        },
+        409,
+      );
     return checked.success
       ? saved(sent().version, "pending_review")
       : json(
           {
             error: "Check the highlighted fields.",
-            fields: checked.error.flatten().fieldErrors,
+            fields: fieldErrors(checked.error.issues),
           },
           422,
         );

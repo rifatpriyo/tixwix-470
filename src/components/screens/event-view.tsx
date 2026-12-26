@@ -19,8 +19,10 @@ import {
   dhakaTime,
   fromPrice,
   posterUrl,
+  saleNote,
   sessionClosed,
   textLang,
+  venueName,
   type EventDetail,
 } from "@/lib/events";
 import type { Invitation as Invited } from "@/lib/guests";
@@ -87,7 +89,7 @@ export function EventView({
   /** Whether there is something to do for this visitor further down. */
   const leads = !!next && (event.visibility !== "private" || !!guest);
   const booking = <SeatBooking event={event} now={now} wanted={session} />;
-  const price = fromPrice(event);
+  const price = fromPrice(event, now);
   const { venue } = event;
   const address =
     venue && [venue.address, venue.city].filter(Boolean).join(", ");
@@ -152,7 +154,7 @@ export function EventView({
               {venue && (
                 <Fact icon={<SewingPinIcon />}>
                   <p lang={textLang(venue.name)} className="font-semibold">
-                    {venue.name}
+                    {venueName(venue)}
                   </p>
                   <p
                     lang={textLang(address!)}
@@ -223,16 +225,25 @@ export function EventView({
                 Tickets
               </Heading>
               <ul className="divide-y border-y">
-                {event.tickets.map((ticket) => (
-                  <li
-                    key={ticket.id}
-                    lang={textLang(ticket.name)}
-                    className="py-3 font-medium tabular-nums"
-                  >
-                    {ticket.name} · {bdt(ticket.price_minor)}
-                  </li>
-                ))}
+                {event.tickets.map((ticket) => {
+                  const note = saleNote(ticket, now);
+                  return (
+                    <li key={ticket.id} className="py-3 tabular-nums">
+                      <p lang={textLang(ticket.name)} className="font-medium">
+                        {ticket.name} · {bdt(ticket.price_minor)}
+                      </p>
+                      {note && <p className="subtle">{note}</p>}
+                    </li>
+                  );
+                })}
               </ul>
+              {!!event.customer_limit && (
+                <p className="subtle mt-3">
+                  Up to {event.customer_limit}{" "}
+                  {event.customer_limit === 1 ? "ticket" : "tickets"} for each
+                  customer{event.sessions.length > 1 && ", over all showtimes"}.
+                </p>
+              )}
             </section>
           </div>
         </div>
