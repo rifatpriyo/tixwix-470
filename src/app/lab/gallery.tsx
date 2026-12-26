@@ -148,6 +148,7 @@ export function AccountMenuStates() {
           email: `${title.toLowerCase().replace(" ", ".")}@example.com`,
           roles,
           payouts: true,
+          aftercare: true,
         };
         return (
           <section key={title} className="panel" aria-label={title}>

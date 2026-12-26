@@ -5,6 +5,8 @@ export type NavViewer = {
   roles: Role[];
   /** Whether the database knows payouts. */
   payouts: boolean;
+  /** Whether it knows complaints and points. */
+  aftercare: boolean;
 };
 export type NavGroup = {
   title: string;
@@ -12,7 +14,11 @@ export type NavGroup = {
 };
 /** Links for the account menu, grouped by what the person can do. This only
     decides what to show. Every page checks access again on the server. */
-export function accountGroups(roles: Role[], payouts = false): NavGroup[] {
+export function accountGroups(
+  roles: Role[],
+  payouts = false,
+  aftercare = false,
+): NavGroup[] {
   const customer = roles.includes("customer");
   const host = roles.includes("host");
   const checkIn = { href: "/check-in", label: "Ticket check-in" };
@@ -26,6 +32,9 @@ export function accountGroups(roles: Role[], payouts = false): NavGroup[] {
               { href: "/dashboard/tickets", label: "My tickets" },
               { href: "/dashboard/reviews", label: "My reviews" },
               { href: "/dashboard/waitlist", label: "My waitlist" },
+              ...(aftercare
+                ? [{ href: "/dashboard/points", label: "My points" }]
+                : []),
             ]
           : []),
         { href: "/dashboard/notifications", label: "Notifications" },
@@ -47,6 +56,9 @@ export function accountGroups(roles: Role[], payouts = false): NavGroup[] {
         { href: "/host", label: "Host dashboard" },
         { href: "/host/reports", label: "Reports" },
         ...(payouts ? [{ href: "/host/earnings", label: "Earnings" }] : []),
+        ...(aftercare
+          ? [{ href: "/host/complaints", label: "Complaints" }]
+          : []),
         { href: "/host/events/new", label: "Create event" },
         checkIn,
       ],
@@ -58,6 +70,9 @@ export function accountGroups(roles: Role[], payouts = false): NavGroup[] {
         { href: "/admin/events", label: "Review events" },
         { href: "/admin/host-applications", label: "Review applications" },
         { href: "/admin/reviews", label: "Reported reviews" },
+        ...(aftercare
+          ? [{ href: "/admin/complaints", label: "Complaint cases" }]
+          : []),
         { href: "/admin/payments", label: "Payment reconciliation" },
         ...(payouts
           ? [{ href: "/admin/settlements", label: "Settlements" }]
@@ -71,8 +86,12 @@ export function accountGroups(roles: Role[], payouts = false): NavGroup[] {
 
 /** The same places for the workspace menu. "Create event" is left out because
     it is something to do, not a place, and its button is on the host dashboard. */
-export const workspaceGroups = (roles: Role[], payouts = false) =>
-  accountGroups(roles, payouts).map((group) => ({
+export const workspaceGroups = (
+  roles: Role[],
+  payouts = false,
+  aftercare = false,
+) =>
+  accountGroups(roles, payouts, aftercare).map((group) => ({
     ...group,
     links: group.links.filter(({ href }) => href !== "/host/events/new"),
   }));

@@ -5,6 +5,7 @@ import type { SettlementList } from "@/lib/payouts";
 import { PayoutRepository } from "@/repositories/payouts";
 import { requireRole } from "@/services/authorization";
 import type { pageContext } from "@/services/context";
+import { readiness } from "@/services/readiness";
 
 export class PayoutService {
   constructor(
@@ -30,24 +31,13 @@ export class PayoutService {
   }
 }
 
-let ready = false;
-/** After "no", ask again in a minute, so that applying the migration needs no
-    restart. */
-let askAgainAt = 0;
-/** Whether the menu shows the payout pages. Every page has a menu, so a "yes" is
-    remembered. */
+const ready = readiness();
+/** Whether the menu shows the payout pages. */
 export async function showsPayouts(
   context: Awaited<ReturnType<typeof pageContext>>,
 ) {
   const roles = context?.viewer.roles ?? [];
   if (!context || !(roles.includes("host") || roles.includes("admin")))
     return false;
-  if (!ready && Date.now() >= askAgainAt) {
-    const answer = await new PayoutRepository(context.db)
-      .ready()
-      .catch(() => null);
-    ready = answer === true;
-    if (answer === false) askAgainAt = Date.now() + 60_000;
-  }
-  return ready;
+  return ready(() => new PayoutRepository(context.db).ready());
 }

@@ -33,7 +33,7 @@ function Groups({
   close: typeof SheetClose | typeof Popover.Close;
 }) {
   const path = usePathname();
-  return accountGroups(viewer.roles, viewer.payouts).map(({ title, links }) => (
+  return accountGroups(viewer.roles, viewer.payouts, viewer.aftercare).map(({ title, links }) => (
     <section key={title} aria-label={title} className="border-b p-2">
       <p className="px-3 pt-1.5 pb-1 text-xs text-muted-foreground">{title}</p>
       {links.map(({ href, label }) => (

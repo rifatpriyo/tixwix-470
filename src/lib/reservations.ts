@@ -151,6 +151,8 @@ export type Reservation = {
   quote_version: number;
   refund_policy?: RefundPolicy | null;
   session_canceled?: boolean;
+  /** Missing on a database without 20261231090000_complaints_and_points.sql. */
+  points?: BookingPoints;
   payment: PaymentAttempt | null;
   reconciliation: Reconciliation | null;
   server_now: string;

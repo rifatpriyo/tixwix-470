@@ -11,6 +11,12 @@ const promoCode = z
   .toUpperCase()
   .regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/);
 export const checkoutPromoSchema = z.object({ code: promoCode.nullable() });
+export const checkoutPointsSchema = z.object({
+  points: z
+    .int("Enter a whole number of points.")
+    .min(0, "Enter a whole number of points.")
+    .max(1_000_000_000, "Enter fewer points."),
+});
 
 export const promoCampaignSchema = z
   .object({
@@ -109,6 +115,8 @@ export type PaymentAttempt = {
   discount_minor: number;
   amount_minor: number;
   promo_code: string | null;
+  /** Missing on a database without 20261231090000_complaints_and_points.sql. */
+  points_used?: number;
   currency: "BDT";
   expires_at: string;
   created_at: string;
