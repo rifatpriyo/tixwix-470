@@ -29,7 +29,7 @@ export default async function Login({
           <Notice tone="danger" role="alert" className="mb-5">
             {error === "setup"
               ? "Account services need to be configured before this link can be used."
-              : "This confirmation link is invalid or has expired. If you have already confirmed your email, sign in. Otherwise, ask the project administrator for a new confirmation link."}
+              : "This confirmation link is invalid or has expired. Sign in below. If your email still needs confirming, we ask for a code."}
           </Notice>
         )}
         <AuthForm mode="login" configured={supabaseConfigured()} next={back} />

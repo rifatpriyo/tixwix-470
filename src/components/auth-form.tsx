@@ -3,6 +3,7 @@ import { Notice } from "@/components/ui/notice";
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { ConfirmEmail } from "@/components/confirm-email";
 import { Field } from "@/components/field";
 import { mutate, type ApiResult } from "@/lib/client-api";
 import { withReturn } from "@/lib/return-path";
@@ -18,6 +19,8 @@ export function AuthForm({
   next?: string | null;
 }) {
   const [result, setResult] = useState<ApiResult>({});
+  /** Whose address waits for its code. */
+  const [unconfirmed, setUnconfirmed] = useState("");
   const [pending, setPending] = useState(false);
   const locked = useRef(false);
   const register = mode === "register";
@@ -29,11 +32,16 @@ export function AuthForm({
     setResult({});
     const data = Object.fromEntries(new FormData(event.currentTarget));
     try {
-      const response = await mutate(`/api/auth/${mode}`, data);
+      const response = await mutate<{ confirm: boolean }>(
+        `/api/auth/${mode}`,
+        data,
+      );
       if (response.redirect) {
         window.location.assign(response.redirect);
         return;
       }
+      if (response.confirm || response.code === "EMAIL_NOT_CONFIRMED")
+        setUnconfirmed(String(data.email).trim());
       setResult(response);
     } catch {
       setResult({
@@ -44,18 +52,7 @@ export function AuthForm({
       setPending(false);
     }
   }
-  if (result.message)
-    return (
-      <div className="space-y-6">
-        <Notice tone="success" role="status">
-          <h2 className="text-xl">Check your inbox</h2>
-          <p>{result.message}</p>
-        </Notice>
-        <Link href={withReturn("/login", next)} className="text-link">
-          Back to sign in
-        </Link>
-      </div>
-    );
+  if (unconfirmed) return <ConfirmEmail email={unconfirmed} next={next} />;
   return (
     <form
       // Without the script the browser sends the form itself. As a POST, so that
