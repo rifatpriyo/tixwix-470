@@ -105,6 +105,24 @@ The script works on the project named in `.env.local`. It creates three host acc
 
 Dates count from the day of the first run, and the films play for about three weeks. To start again with new dates, run `npm run demo:events -- --remove` and then `--write`. Removing skips any event that someone has booked. To use a better poster, put a file named after the event, such as `king.jpg`, in `.qa/demo-posters` before writing.
 
+## Fill the site with real events and made-up people
+
+`npm run seed:real` goes further than the demo events above. It prepares 40 real films, concerts, shows and matches with their official posters, six invented organizers, and 40 invented customers with about 280 bookings: a sold-out show with a waitlist, promo codes, refunds, tickets passed on, and five evenings that are over, with check-ins and reviews. On its own the command only shows the plan and sends nothing.
+
+The project needs every migration in `supabase/migrations`, the last one included. If the older demo events are on the site, remove them first with `npm run demo:events -- --remove`.
+
+1. Fill `.env.local` for the project, and create `.env.seed.local` with `SUPABASE_SECRET_KEY=...` as above.
+2. Sign in to the Supabase CLI as the owner of the project: `npx supabase@3 login`. The script changes dates with `db query`, because no step of the site can sell a ticket last week.
+3. Run `npm run seed:real -- --write`. Supabase takes about 30 sign-ins in five minutes from one address, so the script waits now and then.
+4. Run `npm run worker:post-purchase` until it delivers nothing more. That fills the inboxes.
+5. Delete `.env.seed.local`.
+
+Everything else goes through the site's own steps, as in a real sale. Running `--write` again adds only what is missing. The passwords are saved only in `.qa/real-accounts.json`; try `tixwix-demo-customer-01@example.com` and `tixwix-demo-host-live@example.com`.
+
+`npm run seed:real -- --remove` deletes the made-up customers with their bookings, the events and the organizers. An event that a real account has booked, or waits for, stays, and so does its organizer.
+
+To try it without a Supabase project, start `node tests/support/stand-in.mjs 54391` and point the variables at `http://127.0.0.1:54391`, with the two keys from `tests/support/stand-in-env.mjs`.
+
 ## Verify
 
 Stop any existing application server on port 3000 before running either browser suite. Each suite starts its own production server from the build below; run the two browser suites separately.

@@ -20,4 +20,16 @@ The three pictures in `docs/images` are screenshots of a production build of thi
 
 The other sixteen events are invented, and so are their venues and organizers. Their posters are drawn by `src/app/lab/poster-art.ts`.
 
+## Real events
+
+`npm run seed:real` uses the official posters of 40 real films, concerts, shows and matches. They belong to the studios, artists and organizers and carry no free licence; they are here for a course demo only. Replace them with licensed images, or ask for permission, before any other use.
+
+The script downloads each poster from the address in `scripts/real-events.mjs` into the ignored `.qa/real-posters` folder. They are not in this repository. Next to the image address, `poster.page` names the page that shows it, and `sources` lists where the facts were read:
+
+- Films: the studio or distributor (Sony Pictures, Universal, A24), or Fandango, which shows the distributor's poster. Bonolota Express and Delupi come from their ticket seller, Tickify, and carry its frame or logos.
+- Concerts, plays, matches and the run: the organizer's poster on its ticket page, at Tickify or Quicket.
+- Filmed stage shows and the concert film: Fandango and A24.
+
+None comes from TMDB, so the footer needs no TMDB notice. No poster was enlarged or drawn by a program. One was saved again at a lower quality, because it was over 5 MB. Some posters show the real date of the event, while the site shows a made-up one; the last line of each description says so.
+
 `npm run demo:local` uses only invented events and drawn posters. Its films do not exist.

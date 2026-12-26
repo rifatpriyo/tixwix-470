@@ -24,6 +24,7 @@
     "lab:shots": "node scripts/lab-shots.mjs",
     "lab:hall": "node scripts/lab-hall.mjs",
     "demo:events": "node --no-warnings scripts/seed-demo-events.mjs",
+    "seed:real": "node --no-warnings scripts/seed-real-events.mjs",
     "demo:local": "node --no-warnings scripts/demo-site.mjs"
   },
   "dependencies": {

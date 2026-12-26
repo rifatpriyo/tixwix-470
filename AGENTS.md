@@ -26,6 +26,8 @@ The interface was redesigned in seven parts. `docs/ui-overhaul/PLAN.md` is the o
 
 Preserve existing work and unrelated changes. Never reset a shared/production database. Do not commit credentials, `.env.local`, generated browser reports, or privileged keys.
 
+`npm run seed:real` fills a hosted project with real events and made-up customers (`scripts/real-events.mjs` is the data, `scripts/seed-real-events.mjs` the steps). Every account it makes has an address that starts with `tixwix-demo-`; never touch another account with it. Try changes on `tests/support/stand-in.mjs` first, twice with `--write` and once with `--remove`.
+
 ## Architecture and checks
 
 - Next.js App Router with Node.js Route Handlers, TypeScript, React, Tailwind CSS, shadcn/ui, Supabase PostgreSQL and Auth.
