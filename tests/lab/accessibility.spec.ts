@@ -4,6 +4,7 @@ import { open } from "./open";
 
 const screens = [
   "home",
+  "confirm-email",
   "home-one",
   "home-empty",
   "explore",

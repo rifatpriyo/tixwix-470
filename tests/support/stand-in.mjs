@@ -42,6 +42,9 @@ for (const file of migrations.slice(
 
 const users = new Map();
 const sessions = new Map();
+/** Addresses that start with "needs-code-" register as if "Confirm email" was on.
+    No email is sent: the code is always 123456. */
+const waiting = new Map();
 const calls = [];
 /** Uploaded files by path. Who may see them is up to the rules in the database. */
 const files = new Map();
@@ -412,6 +415,11 @@ async function answer(request, url, body) {
   if (!role) return [401, { message: "Invalid API key" }];
   calls.push(`${request.method} ${pathname}`);
   if (pathname === "/auth/v1/token") {
+    if (waiting.get(body.email)?.password === body.password)
+      return [
+        400,
+        { error_code: "email_not_confirmed", msg: "Email not confirmed" },
+      ];
     const session = signIn(body);
     return session
       ? [200, session]
@@ -423,9 +431,22 @@ async function answer(request, url, body) {
   if (pathname === "/auth/v1/signup") {
     if (users.has(body.email))
       return [422, { code: "user_already_exists", message: "Registered" }];
+    if (body.email.startsWith("needs-code-")) {
+      waiting.set(body.email, body);
+      return [200, { id: randomUUID(), email: body.email }];
+    }
     await register(body.email, body.password, body.data ?? {});
     return [200, signIn(body)];
   }
+  if (pathname === "/auth/v1/verify") {
+    const found = waiting.get(body.email);
+    if (!found || body.token !== "123456")
+      return [403, { code: "otp_expired", message: "Token has expired" }];
+    waiting.delete(body.email);
+    await register(found.email, found.password, found.data ?? {});
+    return [200, signIn(found)];
+  }
+  if (pathname === "/auth/v1/resend") return [200, {}];
   const [admin, , id] =
     pathname.match(/^\/auth\/v1\/admin\/users(\/([0-9a-f-]+))?$/) ?? [];
   if (admin)
