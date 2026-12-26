@@ -43,6 +43,13 @@ To change a rule, change its row. What was earned or used before stays as it is.
 | A database without the migration   | `npm run test:flow:older` (it leaves out every migration from `20261224090000` on)                                                                                          |
 | How the screens look               | `/lab/complaints`, `/lab/admin-complaints`, `/lab/tickets-complaints` and `/lab/points`                                                                                     |
 
+The whole suite ran at the end, on 26 December 2026:
+
+- Lint, type check and build passed. `npm test`: 615 passed. `npm run test:postgres`: 67 checks passed.
+- `npm run test:flow`: 47 tests. In the full run with 4 workers 31 passed, 13 failed and 3 did not start, with time-outs and lost connections on a slow computer. Those 16 passed when they were repeated with 2 workers. `npm run test:flow:older`: 1 passed.
+- `npm run test:lab`: 984 passed, 11 skipped and 3 ran out of time. Those 3 passed when their file was repeated.
+- `npm run test:e2e`: 59 passed, 1 skipped and 2 failed without Supabase settings. Both are one older test that needs an address of a database. With the address of the stand-in, 61 passed and 1 was skipped.
+
 **Not tested:** hosted Supabase, and the new lab screens in the lab's own tests. The flows run on an embedded database behind a stand-in for Supabase.
 
 ## Try it
