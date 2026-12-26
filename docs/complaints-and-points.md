@@ -4,7 +4,7 @@
 >
 > F23: A purchase earns points once; redemption cannot exceed the balance; refunds apply the configured reversal.
 
-Both need one new database migration, `supabase/migrations/20261231090000_complaints_and_points.sql`. **It is not applied to the hosted project yet:** its owner has to do that, with the steps below.
+Both need one new database migration, `supabase/migrations/20261231090000_complaints_and_points.sql`. It was applied to the project's hosted Supabase database on 27 December 2026, after a backup. The steps below are for any other project.
 
 The first half of F19, choosing seats together, existed before and did not change.
 

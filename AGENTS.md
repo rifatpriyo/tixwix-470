@@ -4,7 +4,7 @@
 
 This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) and Sprint 3 Division 1: accounts and host verification, event drafts and moderation, public discovery, numbered and general admission seating with timed reservations, promo codes, signed **demo** payments, QR tickets and check-in, refunds, reschedules, waitlists and an in-app inbox. The handoffs in `docs/` record what was verified and how.
 
-On 26 December 2026 every migration up to `20261230090000_showtimes_and_sales_rules.sql` was applied to the hosted project. The fallbacks below are for other databases.
+On 27 December 2026 the hosted project had every migration up to `20270101090000_event_assistant.sql`. The fallbacks below are for other databases.
 
 F5 (price and availability filters, full sorting) works only where the owner has applied `20261222140000_catalogue_filters.sql`. Elsewhere the site falls back to the older search and hides those controls; keep that fallback.
 
@@ -22,7 +22,9 @@ F25 (host earnings and payouts, records only) works only where the owner has app
 
 F3 (several showtimes, halls, no overlaps) and F4 (several ticket types, sale dates, a limit per customer) work only where the owner has applied `20261230090000_showtimes_and_sales_rules.sql`. Elsewhere an event has no `customer_limit` field and the editor shows one showtime and one ticket type as before (`knowsLists` in `src/lib/events.ts`); keep that fallback. `docs/showtimes-and-sales-rules.md` has the rules, what was tested and the steps for the owner.
 
-F19 (booking complaints) and F23 (loyalty points) work only where the owner has applied `20261231090000_complaints_and_points.sql`, which the hosted project does not have yet. Elsewhere the menu hides the three pages, their addresses say that they are not ready, a booking has no `points` field and the requests answer 503; keep that fallback. The other half of F19, "best seats together", needs no migration. `docs/complaints-and-points.md` has the rules, what was tested and the steps for the owner.
+F19 (booking complaints) and F23 (loyalty points) work only where the owner has applied `20261231090000_complaints_and_points.sql`. Elsewhere the menu hides the three pages, their addresses say that they are not ready, a booking has no `points` field and the requests answer 503; keep that fallback. The other half of F19, "best seats together", needs no migration. `docs/complaints-and-points.md` has the rules, what was tested and the steps for the owner.
+
+F27 (the AI assistant, with DeepSeek) works only with `DEEPSEEK_API_KEY` and where the owner has applied `20270101090000_event_assistant.sql`. Elsewhere there is no chat and no "Questions and rules" tab, and the requests answer 503; keep that fallback. The key belongs only in `.env.local` and the settings of the host. `docs/assistant.md` says what is sent to DeepSeek, what was tested and how to switch it off.
 
 Still partial, so do not call it complete: F9 (no real payment gateway).
 

@@ -206,3 +206,13 @@ An event is saved with the same requests as before. `data` can also have:
 | `tickets`        | 1 to 8 of `{id,name,price,capacity,sale_starts_at,sale_ends_at}`, with the price in BDT. An empty sale date means no limit on that side. |
 
 A list is complete: a row whose `id` is null is new, and one that is missing is removed. A field that is left out changes nothing. A refusal is a 409 or 422 with a sentence for people in `error`: a hall conflict when an event is submitted, approved or rescheduled, and "Not on sale yet", "The sale has ended" or "This is over the limit" when tickets are reserved.
+
+## The assistant
+
+These need `DEEPSEEK_API_KEY` and `supabase/migrations/20270101090000_event_assistant.sql`; without them every request answers 503 with the code `ASSISTANT_UNAVAILABLE`, as it does when DeepSeek does not answer. Too many questions are a 429. See [the document](assistant.md).
+
+| Method | Path                                      | What it does                                                                                                                         |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| POST   | `/api/events/[slug]/assistant`            | `{question, earlier?, booking?}` → `{answer, sources, suggestion}`, for signed-in people. `answer` is null when no source covers it. |
+| POST   | `/api/host/events/[id]/knowledge`         | `{id, kind, title, body, published}` → `{entry}`, for the event's host. `id` is null for a new entry (201).                          |
+| POST   | `/api/host/events/[id]/knowledge/[entry]` | `{"action":"delete"}` → `{deleted}`, for the event's host                                                                            |

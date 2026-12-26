@@ -41,6 +41,8 @@
 - Money for hosts comes only from `private.report_movements`, and the fee only from `private.platform_fee_percent()`. A page about payouts shows `recordsOnly` from `src/lib/payouts.ts`.
 - Complaints and points share one migration and `src/{repositories,services,controllers}/aftercare.ts`; pages read them through `unlessMissing`. The outcome of a complaint moves no money, and no answer to a host has the buyer's address.
 - Points are `discount_minor` with `points_used` beside it, never together with a promo code. Lock the event's row first and then call `private.lock_points`. `private.point_entries` is only added to, and the rules are one row in `private.point_rules`.
+- The assistant's model only gets what `src/services/assistant-sources.ts` lists, and only suggests: a person confirms with the page's own requests. Never add a name, an address, a code or an id to a source. What `src/lib/platform-rules.ts` says must stay true when the code changes.
+- Tests never ask the real DeepSeek: `test:flow` uses `tests/support/fake-deepseek.mjs`. `npm run demo:local` asks the real one when `.env.local` has a key.
 - Never add a `loading.tsx` above a public page. Its placeholder is all a visitor without JavaScript sees, and an unknown event would answer 200. Private sections have their own.
 - The browser tests find controls by accessible name. Read `tests/e2e` and `tests/e2e-live` before renaming one.
 - Showtimes and ticket types in the editor are rows (`event-rows.tsx`) with fields named `sessions.0.starts_at`. The lists that `save_event` gets are complete: a row that is missing is removed. The name and price of a numbered type, other than the first, belong to the seating editor.
