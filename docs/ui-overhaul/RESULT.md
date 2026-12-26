@@ -108,7 +108,7 @@ Page jump is the browser's layout shift score: 0 is still, and above 0.1 is a vi
 
 ## Not tested
 
-- **The hosted Supabase project.** When it was last looked at, on 22 December 2026, four migrations were missing: checkout, refunds and waitlists, Explore filters, and halls with sections. Until they are applied, checkout, tickets and refunds cannot work there.
+- **The hosted Supabase project.** When it was last looked at, on 22 December 2026, four migrations were missing: checkout, refunds and waitlists, Explore filters, and halls with sections. They and the six later ones were applied on 26 December 2026.
 - **The integration tests for real Supabase.** They need `SUPABASE_TEST_*` settings and were skipped. The browser tests in `tests/e2e-live` passed only against the stand-in.
 - **Real phones and tablets.** Touch, vibration, the phone light and keeping the screen awake were tried in an emulated phone browser.
 - **A real camera at a door.** The scanner was tested with an imitation camera that shows real ticket codes.
@@ -121,9 +121,9 @@ Page jump is the browser's layout shift score: 0 is still, and above 0.1 is a vi
 
 ## Before real people use it
 
-1. Back up the hosted database and apply the four migrations in order. [Halls with sections](../seating-sections.md) has the steps.
+1. Back up any other database and apply every migration in order. The hosted project has them since 26 December 2026. [Halls with sections](../seating-sections.md) has the steps.
 2. Schedule the waitlist and notification worker: see [Sprint 3 Division 1](../sprint-3-division-1.md#notification-worker).
-3. Replace the film posters that `npm run demo:events` adds: see [Assets](../assets.md#demo-events).
+3. Replace the posters that `npm run demo:events` or `npm run seed:real` adds: see [Assets](../assets.md#real-events).
 4. Choose a payment gateway. Payments are a labelled demo.
 5. Try the main journey on one iPhone and one Android phone, and once with a screen reader.
 
@@ -178,7 +178,7 @@ It needs no Supabase, no keys and no internet. It was rehearsed from start to fi
 
 **4:45 What is not finished (15 s)**
 
-Payments are a demo. The newest migrations are not on the hosted project yet. The section "Not tested" above is the honest list.
+Payments are a demo. The migrations have been on the hosted project since 26 December 2026. The section "Not tested" above is the honest list.
 
 Press Ctrl+C in the terminal at the end. To repeat the demo, start it again: everything is new.
 

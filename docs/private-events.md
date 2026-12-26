@@ -2,7 +2,7 @@
 
 > An uninvited account cannot buy through a shared URL; expired guest allocations follow the release policy.
 
-It needs one new database migration, `supabase/migrations/20261228090000_private_events.sql`. The migration has run only on embedded and local test databases. It has **not** been applied to any hosted project.
+It needs one new database migration, `supabase/migrations/20261228090000_private_events.sql`. It was applied to the project's hosted Supabase database on 26 December 2026, after a backup. The steps below are for any other project.
 
 ## What it does
 

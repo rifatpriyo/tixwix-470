@@ -4,7 +4,7 @@
 >
 > F4: Expired early-bird tickets and purchases above the customer limit are rejected.
 
-Both need one new database migration, `supabase/migrations/20261230090000_showtimes_and_sales_rules.sql`. It has run only on embedded and local test databases. It has **not** been applied to any hosted project.
+Both need one new database migration, `supabase/migrations/20261230090000_showtimes_and_sales_rules.sql`. It was applied to the project's hosted Supabase database on 26 December 2026, after a backup. The steps below are for any other project.
 
 ## What F3 does
 

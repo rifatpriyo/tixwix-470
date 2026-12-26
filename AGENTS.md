@@ -4,6 +4,8 @@
 
 This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) and Sprint 3 Division 1: accounts and host verification, event drafts and moderation, public discovery, numbered and general admission seating with timed reservations, promo codes, signed **demo** payments, QR tickets and check-in, refunds, reschedules, waitlists and an in-app inbox. The handoffs in `docs/` record what was verified and how.
 
+On 26 December 2026 every migration up to `20261230090000_showtimes_and_sales_rules.sql` was applied to the hosted project. The fallbacks below are for other databases.
+
 F5 (price and availability filters, full sorting) works only where the owner has applied `20261222140000_catalogue_filters.sql`. Elsewhere the site falls back to the older search and hides those controls; keep that fallback.
 
 F2 (sections, a balcony, several prices, up to 600 seats) works only where the owner has applied `20261223090000_seating_sections.sql`. Elsewhere the host gets the older editor for one section of 8 rows of 12 seats, and the older availability answer is drawn as before; keep that fallback. `docs/seating-sections.md` is the note for the owner.
@@ -25,6 +27,8 @@ Still partial, so do not call them complete: F9 (no real payment gateway) and F1
 The interface was redesigned in seven parts. `docs/ui-overhaul/PLAN.md` is the owner's request and describes the design direction. `docs/ui-overhaul/RESULT.md` records what was done, how it was tested and what is still untested: correct it when that changes.
 
 Preserve existing work and unrelated changes. Never reset a shared/production database. Do not commit credentials, `.env.local`, generated browser reports, or privileged keys.
+
+`npm run seed:real` fills a hosted project with real events and made-up customers (`scripts/real-events.mjs` is the data, `scripts/seed-real-events.mjs` the steps). Every account it makes has an address that starts with `tixwix-demo-`; never touch another account with it. Try changes on `tests/support/stand-in.mjs` first, twice with `--write` and once with `--remove`.
 
 ## Architecture and checks
 

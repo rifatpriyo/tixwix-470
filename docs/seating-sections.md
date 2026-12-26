@@ -1,6 +1,6 @@
 # Halls with sections: a note for the owner
 
-This finishes requirement F2. It needs one new database migration, `supabase/migrations/20261223090000_seating_sections.sql`. The migration has run only on embedded and local test databases. It has **not** been applied to any hosted project.
+This finishes requirement F2. It needs one new database migration, `supabase/migrations/20261223090000_seating_sections.sql`. It was applied to the project's hosted Supabase database on 26 December 2026, after a backup. The steps below are for any other project.
 
 ## What it changes
 

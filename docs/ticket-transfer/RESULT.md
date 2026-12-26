@@ -124,7 +124,7 @@ It needs only `npm run demo:local`: no Supabase, no keys, no internet. A script 
 
 **3:30 What is not finished (30 s)**
 
-No emails are sent yet, payments are a demo, and the migration is not on the hosted project.
+No emails are sent yet, and payments are a demo. The migration has been on the hosted project since 26 December 2026.
 
 Press Ctrl+C in the terminal at the end. To repeat the demo, start it again: everything is new.
 

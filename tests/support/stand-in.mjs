@@ -255,7 +255,7 @@ async function callFunction(role, person, fn, args) {
   return [200, found.many ? values : (values[0] ?? null)];
 }
 
-/** Reads and simple inserts, with the filters the site uses. */
+/** Reads, simple inserts and deletes, with the filters the site uses. */
 async function useTable(role, person, request, table, query, body) {
   const { method } = request;
   const single = request.headers.accept?.includes("vnd.pgrst.object");
@@ -272,7 +272,8 @@ async function useTable(role, person, request, table, query, body) {
     }
     return [201];
   }
-  if (method !== "GET") throw new Error(`${method} ${table} is not covered.`);
+  if (!["GET", "DELETE"].includes(method))
+    throw new Error(`${method} ${table} is not covered.`);
   const filters = [];
   for (const [key, value] of query) {
     if (["select", "order", "limit", "offset"].includes(key)) continue;
@@ -288,6 +289,16 @@ async function useTable(role, person, request, table, query, body) {
           )}::text[])`
         : `${name(key)}::text ${op === "eq" ? "=" : "<>"} $${values.push(operand)}`,
     );
+  }
+  if (method === "DELETE") {
+    if (!filters.length) throw new Error("A delete needs a filter.");
+    await as(
+      role,
+      person,
+      `delete from public.${name(table)} where ${filters.join(" and ")}`,
+      values,
+    );
+    return [204];
   }
   const columns = (query.get("select") ?? "*")
     .split(",")
@@ -349,13 +360,37 @@ async function useStorage(role, person, request, path, body) {
     ? [200, file.body, { "Content-Type": file.type }]
     : [400, { statusCode: "404", message: "Object not found" }];
 }
-/** Making and removing accounts with the secret key, as test set-up does. */
+/** The two calls about many posters at once, for the secret key: what is in a
+    folder, and removing. */
+async function manageStorage(request, body) {
+  if (request.method === "DELETE") {
+    const { rows } = await db.query(
+      "delete from storage.objects where bucket_id = 'event-posters' and name = any($1::text[]) returning name",
+      [body.prefixes],
+    );
+    for (const row of rows) files.delete(row.name);
+    return [200, rows];
+  }
+  const { rows } = await db.query(
+    `select distinct split_part(substr(name, length($1) + 1), '/', 1) as name
+    from storage.objects where bucket_id = 'event-posters' and starts_with(name, $1)`,
+    [`${body.prefix}/`],
+  );
+  return [200, rows];
+}
+/** Making, changing and removing accounts with the secret key. */
 async function manageUsers(request, id, body) {
   if (request.method === "GET")
     return [200, { users: [...users.values()].map(({ user }) => user) }];
   if (request.method === "POST")
     return [200, await register(body.email, body.password, body.user_metadata)];
-  const [email] = [...users].find(([, { user }]) => user.id === id) ?? [];
+  const [email, found] =
+    [...users].find(([, { user }]) => user.id === id) ?? [];
+  if (request.method === "PUT") {
+    found.password = body.password ?? found.password;
+    return [200, found.user];
+  }
+  await db.query("delete from auth.users where id = $1", [id]);
   users.delete(email);
   return [200, {}];
 }
@@ -366,6 +401,9 @@ async function answer(request, url, body) {
   if (pathname === "/stand-in/seed") return [200, await seed()];
   if (pathname === "/stand-in/move-sale") return moveSale(body);
   if (pathname === "/stand-in/end-event") return endEvent(body);
+  // What the owner of a project can do with the Supabase CLI.
+  if (pathname === "/stand-in/sql")
+    return [200, (await db.exec(body.sql)).at(-1)?.rows ?? []];
   const bearer = (request.headers.authorization ?? "").replace("Bearer ", "");
   const person = sessions.get(bearer);
   const role = person
@@ -411,6 +449,14 @@ async function answer(request, url, body) {
   const [, table] = pathname.match(/^\/rest\/v1\/(\w+)$/) ?? [];
   if (table)
     return useTable(role, person?.id, request, table, searchParams, body);
+  if (
+    pathname === "/storage/v1/object/list/event-posters" ||
+    (pathname === "/storage/v1/object/event-posters" &&
+      request.method === "DELETE")
+  )
+    return role === "service_role"
+      ? manageStorage(request, body)
+      : [403, { statusCode: "403", message: "Not covered for this role." }];
   const [, path] =
     pathname.match(/^\/storage\/v1\/object\/event-posters\/(.+)$/) ?? [];
   if (path) return useStorage(role, person?.id, request, path, body);
