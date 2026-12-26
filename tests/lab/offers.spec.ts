@@ -164,7 +164,9 @@ test("lets the sender share the link and take the offer back", async ({
 }) => {
   await open(page, "/lab/offer-sent-pending");
   await expect(title(page)).toHaveText("Waiting for arif@example.com");
-  await expect(main(page)).toContainText("TixWix does not send emails yet");
+  await expect(main(page)).toContainText(
+    "TixWix can only tell somebody who has an account",
+  );
   await expect(button(page, "Share link")).toBeVisible();
   await button(page, "Take offer back").click();
   await expect(title(page)).toHaveText("You took the offer back");

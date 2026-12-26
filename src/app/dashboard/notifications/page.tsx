@@ -13,13 +13,18 @@ export default async function NotificationsPage({
 }) {
   const { db, viewer } = await protectedPage();
   const page = pageSchema.catch(1).parse((await searchParams).page);
-  const notices = await new PostPurchaseService(
+  const service = new PostPurchaseService(
     new PostPurchaseRepository(db),
     viewer,
-  ).inbox(page);
+  );
+  const [notices, emails] = await Promise.all([
+    service.inbox(page),
+    service.sendsEmails(),
+  ]);
   return (
     <InboxView
       notices={notices.slice(0, pageSize)}
+      emails={emails}
       page={page}
       more={notices.length > pageSize}
     />

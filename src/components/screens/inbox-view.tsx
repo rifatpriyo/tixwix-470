@@ -7,16 +7,21 @@ import type { Notice } from "@/lib/post-purchase";
 
 export function InboxView({
   notices,
+  emails = false,
   page = 1,
   more = false,
 }: {
   notices: Notice[];
+  /** Whether this site sends them by email as well. */
+  emails?: boolean;
   page?: number;
   more?: boolean;
 }) {
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Notifications" />
+      <PageHeader title="Notifications">
+        {emails && "Notices also go to your account’s email address."}
+      </PageHeader>
       {notices.length ? (
         <div className="divide-y border-y">
           {notices.map((notice) => (

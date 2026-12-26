@@ -223,6 +223,16 @@ export type ReviewQueues = {
     completed_at: string;
     error_code: string | null;
   }[];
+  /** Missing on a database that sends no emails. */
+  email_failures?: EmailFailure[];
+};
+/** An email that was given up. It never says to whom. */
+export type EmailFailure = {
+  id: string;
+  kind: string;
+  attempts: number;
+  completed_at: string;
+  error_code: string | null;
 };
 
 export function policyTerms(

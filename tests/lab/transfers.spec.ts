@@ -44,7 +44,9 @@ test("sends a ticket and takes it back with the keyboard alone", async ({
   await expect(sent.getByRole("status").first()).toHaveText(
     "The offer is made.",
   );
-  await expect(sent).toContainText("TixWix does not send emails yet");
+  await expect(sent).toContainText(
+    "TixWix can only tell somebody who has an account",
+  );
   await page.keyboard.press("Tab");
   await expect(sent.getByRole("button", { name: "Share link" })).toBeFocused();
   await page.keyboard.press("Escape");

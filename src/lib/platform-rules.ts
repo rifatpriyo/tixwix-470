@@ -19,7 +19,7 @@ export const platformRules: { title: string; text: string }[] = [
   },
   {
     title: "TixWix: passing on a ticket",
-    text: "On the booking's page a ticket can be sent to somebody else's email address. The offer lasts 48 hours, but not past the start. TixWix sends no emails, so the sender shares the link. Once it is accepted the old code stops working and the other person has the ticket. Refunds still go to the buyer only.",
+    text: "On the booking's page a ticket can be sent to somebody else's email address. The offer lasts 48 hours, but not past the start. Somebody who has an account gets a notice, on the site and by email. Somebody without an account gets nothing, so the sender shares the link. Once it is accepted the old code stops working and the other person has the ticket. Refunds still go to the buyer only.",
   },
   {
     title: "TixWix: points",

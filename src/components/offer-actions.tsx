@@ -14,8 +14,8 @@ export function WaitingNote({ expires_at }: { expires_at: string }) {
         . Your code works until they do.
       </p>
       <p className="font-medium">
-        TixWix does not send emails yet, so send them the link yourself. Only an
-        account with this address can open it.
+        TixWix can only tell somebody who has an account, so send them the link
+        yourself. Only an account with this address can open it.
       </p>
     </>
   );

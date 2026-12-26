@@ -916,7 +916,10 @@ export const screens: Record<string, Screen> = {
   inbox: {
     title: "Notifications",
     render: () =>
-      work("/dashboard/notifications", <InboxView notices={labNotices()} />),
+      work(
+        "/dashboard/notifications",
+        <InboxView notices={labNotices()} emails />,
+      ),
   },
   "inbox-empty": {
     title: "Notifications, none yet",

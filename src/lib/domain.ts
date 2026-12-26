@@ -4,6 +4,7 @@ import type {
   Notice,
   RefundPolicy,
   RefundRecord,
+  EmailFailure,
   ReviewQueues,
   WaitlistEntry,
 } from "./post-purchase";
@@ -216,6 +217,12 @@ export type Database = {
         Returns: { id: string; read_at: string };
       };
       post_purchase_review: { Args: { p_page: number }; Returns: ReviewQueues };
+      /** These two come with 20270102090000_notice_emails.sql. */
+      notice_emails_ready: { Args: Record<never, never>; Returns: boolean };
+      notice_email_failures: {
+        Args: { p_page: number };
+        Returns: EmailFailure[];
+      };
       session_availability: { Args: { p_session: string }; Returns: Inventory };
       create_reservation: {
         Args: {

@@ -1,0 +1,32 @@
+# Sends waitlist offers and notices, to the inbox and by email.
+# docs/email-notices.md says how to switch it on and off.
+name: Notices
+on:
+  schedule:
+    # Every 5 minutes, but not on the full hour, when GitHub is busy and late.
+    - cron: "3-58/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: notices
+  cancel-in-progress: false
+jobs:
+  send:
+    if: vars.TIXWIX_NOTICES == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npm run worker:post-purchase
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          TIXWIX_WORKER_SERVICE_KEY: ${{ secrets.TIXWIX_WORKER_SERVICE_KEY }}
+          TIXWIX_EMAIL_USER: ${{ secrets.TIXWIX_EMAIL_USER }}
+          TIXWIX_EMAIL_PASSWORD: ${{ secrets.TIXWIX_EMAIL_PASSWORD }}
+          APP_URL: ${{ vars.APP_URL }}

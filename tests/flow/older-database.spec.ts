@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { apiAs, buy, checkIn, deliverNotices } from "./api";
+import { fakeSmtp } from "../support/fake-smtp.mjs";
 import { another, onlyTheStandIn, person, seed, signIn } from "./support";
+import { runWorker } from "./worker";
 
 // Only for playwright.flow-older.config.ts, whose database does not have
 // 20261224090000_ticket_transfers.sql. The site must work there as it did before.
@@ -66,6 +68,17 @@ test("says that tickets cannot be sent, and everything else still works", async 
   await expect(
     page.getByRole("link", { name: "Open booking" }).first(),
   ).toBeVisible();
+  // Nor does this database know about emails, whatever the settings say.
+  await expect(page.getByText(/email address/)).toHaveCount(0);
+  const server = await fakeSmtp();
+  const worker = await runWorker(
+    "https://tickets.tixwix-check.org",
+    server.port,
+  );
+  await server.close();
+  expect(worker).toMatchObject({ status: 0 });
+  expect(worker.output).toMatch(/deliver_notices \{[^}]*\}\s+Email is off/);
+  expect(server.emails).toEqual([]);
 
   // Reports came later than this database.
   for (const path of ["host/reports", "host/reports/export"])
@@ -133,6 +146,11 @@ test("says that tickets cannot be sent, and everything else still works", async 
       name: "Reviews are not ready on this site yet",
     }),
   ).toBeVisible();
+  await deciding.goto("/admin/post-purchase");
+  await expect(
+    deciding.getByRole("heading", { name: "Notifications that were not" }),
+  ).toBeVisible();
+  await expect(deciding.getByText("Emails that were not sent")).toHaveCount(0);
   await deciding.context().close();
 
   // Private events and payouts came last. Nothing on the pages speaks of them.

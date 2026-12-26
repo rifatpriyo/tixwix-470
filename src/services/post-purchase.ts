@@ -6,6 +6,7 @@ import type {
   Notice,
   operationsAction,
   reviewAction,
+  ReviewQueues,
   waitlistAction,
 } from "@/lib/post-purchase";
 import { byLabel } from "@/lib/utils";
@@ -145,12 +146,19 @@ export class PostPurchaseService {
       ...waiting.map((entry) => [entry.id, entry.event_title] as const),
     ]);
   }
+  sendsEmails() {
+    return this.repository.sendsEmails();
+  }
   readNotice(id: string) {
     return this.repository.run("read_notification", { p_id: id });
   }
-  review(page: number) {
+  async review(page: number): Promise<ReviewQueues> {
     requireRole(this.viewer, "admin");
-    return this.repository.run("post_purchase_review", { p_page: page });
+    const [review, emails] = await Promise.all([
+      this.repository.run("post_purchase_review", { p_page: page }),
+      this.repository.emailFailures(page),
+    ]);
+    return emails ? { ...review, email_failures: emails } : review;
   }
   async resolve(input: z.infer<typeof reviewAction>) {
     requireRole(this.viewer, "admin");

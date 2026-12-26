@@ -691,4 +691,45 @@ export async function verifyPostPurchase({ owner, rpc, as, ids, hold, check }) {
       );
     },
   );
+
+  await check("Two workers at once never take the same email", async () => {
+    const f = await fixture("Notice emails", 12);
+    await owner.query("delete from private.notice_emails");
+    const { rows } = await owner.query(
+      "select email from auth.users where id=$1",
+      [ids.a],
+    );
+    await owner.query("update auth.users set email=$2 where id=$1", [
+      ids.a,
+      "buyer@people.tixwix",
+    ]);
+    for (let n = 0; n < 12; n++) {
+      const booking = await gaHold(ids.a, f);
+      await receivePayment(await start(ids.a, booking));
+    }
+    await privileged("deliver_notices", [100]);
+    const taken = (
+      await Promise.all(
+        [1, 2, 3, 4].map(() => privileged("claim_notice_emails", [4])),
+      )
+    ).flat();
+    assert.equal(taken.length, 12);
+    assert.equal(new Set(taken.map(({ id }) => id)).size, 12);
+    // Of the last 2 of a day two workers get 2, and not 2 each.
+    await owner.query(
+      "update private.notice_emails set state='queued', attempts=0, claimed_at=null",
+    );
+    await owner.query(
+      "update private.notice_emails set state='sent', attempts=398, claimed_at=clock_timestamp() where job_id=$1",
+      [taken[0].id],
+    );
+    const last = await Promise.all(
+      [1, 2].map(() => privileged("claim_notice_emails", [2])),
+    );
+    assert.equal(last.flat().length, 2);
+    await owner.query("update auth.users set email=$2 where id=$1", [
+      ids.a,
+      rows[0].email,
+    ]);
+  });
 }
