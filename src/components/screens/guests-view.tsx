@@ -14,16 +14,18 @@ export function GuestsView({
   list,
   page = 1,
   more = false,
+  assistant,
 }: {
   event: EventDetail;
   /** Null for a public event. */
   list: GuestList | null;
   page?: number;
   more?: boolean;
+  assistant?: boolean;
 }) {
   const path = `/host/events/${event.id}`;
   return (
-    <EventFrame event={event} current="guests">
+    <EventFrame event={event} current="guests" assistant={assistant}>
       {list ? (
         <>
           <GuestManager event={event} list={list} />

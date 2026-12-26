@@ -5,6 +5,7 @@ import { idSchema } from "@/lib/checkout";
 import { AppError } from "@/lib/errors";
 import { EventRepository } from "@/repositories/events";
 import { PostPurchaseRepository } from "@/repositories/post-purchase";
+import { showsAssistant } from "@/services/assistant";
 import { protectedPage } from "@/services/context";
 import { PostPurchaseService } from "@/services/post-purchase";
 
@@ -29,7 +30,11 @@ export default async function EventOperationsPage({
   ]);
   if (!event) notFound();
   return (
-    <EventFrame event={event} current="operations">
+    <EventFrame
+      event={event}
+      current="operations"
+      assistant={await showsAssistant(db)}
+    >
       <EventOperations id={id} operations={operations} />
     </EventFrame>
   );

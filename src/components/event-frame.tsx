@@ -12,12 +12,15 @@ export function EventFrame({
   event,
   current,
   admin = false,
+  assistant = false,
   children,
 }: {
   event: Pick<EventDetail, "id" | "slug" | "title" | "status" | "visibility">;
-  current: "details" | "guests" | "promos" | "operations";
+  current: "details" | "guests" | "knowledge" | "promos" | "operations";
   /** An administrator who does not host this event. */
   admin?: boolean;
+  /** Whether this site has the assistant, and with it the page for its answers. */
+  assistant?: boolean;
   children: React.ReactNode;
 }) {
   const secret = event.visibility === "private";
@@ -30,6 +33,15 @@ export function EventFrame({
         ["details", `/host/events/${event.id}`, "Details"],
         ...(secret
           ? [["guests", `/host/events/${event.id}/guests`, "Guests"] as const]
+          : []),
+        ...(assistant
+          ? [
+              [
+                "knowledge",
+                `/host/events/${event.id}/knowledge`,
+                "Questions and rules",
+              ] as const,
+            ]
           : []),
         ["promos", `/manage/events/${event.id}/promos`, "Promo campaigns"],
         [

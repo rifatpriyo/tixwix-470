@@ -90,6 +90,7 @@ test("a host's pages have no accessibility faults", async ({ page }) => {
     "a returned event": `/host/events/${events.returned.id}`,
     "schedule and refunds": `/host/events/${events["the-last-ferry"].id}/operations`,
     "promo campaigns": `/manage/events/${events["the-last-ferry"].id}/promos`,
+    "questions and rules": `/host/events/${events["the-last-ferry"].id}/knowledge`,
     "ticket check-in": "/check-in",
     "the guests of a private event": `/host/events/${events.private.id}/guests`,
     "the guests of a public event": `/host/events/${events["the-last-ferry"].id}/guests`,

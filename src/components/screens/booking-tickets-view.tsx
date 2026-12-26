@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BookingAssistant } from "@/components/booking-assistant";
 import { BookingCare } from "@/components/booking-care";
 import { BookingComplaints } from "@/components/booking-complaints";
 import type { TicketCard } from "@/components/ticket-cards";
@@ -14,6 +15,7 @@ export function BookingTicketsView({
   demo,
   event,
   complaints = null,
+  assistant = false,
 }: {
   id: string;
   cards: TicketCard[];
@@ -23,6 +25,9 @@ export function BookingTicketsView({
   event: EventLook | null;
   /** Null on a database without them. */
   complaints?: BuyerComplaint[] | null;
+  /** Whether the site has the chat. It answers only about an event that is
+      published. */
+  assistant?: boolean;
 }) {
   if (!cards.length)
     return (
@@ -54,6 +59,14 @@ export function BookingTicketsView({
       )}
     />
   );
+  const chat = assistant && event && care && (
+    <BookingAssistant
+      booking={id}
+      slug={event.slug}
+      care={care}
+      complaints={complaints}
+    />
+  );
   return (
     <TicketPage
       cards={cards}
@@ -61,12 +74,13 @@ export function BookingTicketsView({
       declined={care?.schedule?.decision === "declined"}
       before={urgent && options}
       after={
-        ((!urgent && options) || complaints) && (
+        ((!urgent && options) || complaints || chat) && (
           <div className="space-y-12">
             {!urgent && options}
             {complaints && (
               <BookingComplaints booking={id} complaints={complaints} />
             )}
+            {chat}
           </div>
         )
       }

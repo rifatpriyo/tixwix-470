@@ -5,6 +5,7 @@ import { idSchema } from "@/lib/checkout";
 import { AppError } from "@/lib/errors";
 import { CheckoutRepository } from "@/repositories/checkout";
 import { EventRepository } from "@/repositories/events";
+import { showsAssistant } from "@/services/assistant";
 import { CheckoutService } from "@/services/checkout";
 import { protectedPage } from "@/services/context";
 
@@ -38,6 +39,7 @@ export default async function EventPromos({
       event={event}
       current="promos"
       admin={admin && event.host_id !== viewer.id}
+      assistant={await showsAssistant(db)}
     >
       <PromoManager
         eventId={id}

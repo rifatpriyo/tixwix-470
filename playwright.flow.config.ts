@@ -9,6 +9,7 @@ import { standInEnv } from "./tests/support/stand-in-env.mjs";
 // of the project built in. Stop `npm run dev` first.
 const site = "http://127.0.0.1:3100";
 const standIn = "http://127.0.0.1:54390";
+const model = "http://127.0.0.1:54392";
 export default defineConfig({
   testDir: "./tests/flow",
   // It needs another database: see playwright.flow-older.config.ts.
@@ -36,7 +37,18 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 120000,
       // These win over .env.local.
-      env: standInEnv(site, standIn),
+      // The assistant's as well, so that no test asks the real DeepSeek.
+      env: {
+        ...standInEnv(site, standIn),
+        DEEPSEEK_API_KEY: "only-for-the-fake",
+        DEEPSEEK_API_URL: model,
+      },
+    },
+    {
+      command: "node tests/support/fake-deepseek.mjs 54392",
+      url: model,
+      reuseExistingServer: false,
+      timeout: 30000,
     },
   ],
 });

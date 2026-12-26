@@ -21,7 +21,7 @@ const reasons = {
   declined_reschedule: "Declined reschedule",
 };
 /** What a confirmed refund does, said before the button that does it. */
-const consequences: Record<RefundMode, string> = {
+export const consequences: Record<RefundMode, string> = {
   voluntary:
     "The codes of these tickets stop working at once. They only work again if the refund fails.",
   organizer_cancel:
@@ -35,7 +35,7 @@ const decisions = {
   declined: "You declined the new date",
   superseded: "Replaced by a later change",
 };
-const refundStates: Record<
+export const refundStates: Record<
   RefundRecord["state"],
   [tone: "secondary" | "success" | "destructive" | "warning", text: string]
 > = {
@@ -47,6 +47,42 @@ const refundStates: Record<
     "We do not know yet whether the refund went through. Someone is checking, so there is nothing for you to do.",
   ],
 };
+
+/** Asks for the money back for these tickets. The amount is the one that the
+    database named, and it refuses another. Pressed again after a lost answer, it
+    is the same request and not a second refund. */
+export function useRefund(id: string, care: Care) {
+  const action = usePostPurchaseAction<{ refund: RefundRecord }>(
+    `/api/reservations/${id}/care`,
+  );
+  const retry = useRef<{ signature: string; key: string }>(null);
+  function refund(
+    options: Care["options"],
+    onDone: (refund?: RefundRecord) => void,
+  ) {
+    const input = {
+      action: "refund",
+      mode: care.mode,
+      change_id: care.schedule?.id ?? null,
+      ticket_ids: options.map((option) => option.id),
+      amount_minor: options.reduce(
+        (total, option) => total + option.refund_minor,
+        0,
+      ),
+    };
+    const signature = JSON.stringify(input);
+    if (retry.current?.signature !== signature)
+      retry.current = { signature, key: crypto.randomUUID() };
+    void action.run(
+      { ...input, idempotency_key: retry.current.key },
+      (answer) => {
+        retry.current = null;
+        onDone(answer.refund);
+      },
+    );
+  }
+  return { ...action, refund };
+}
 
 export function BookingCare({
   id,
@@ -63,12 +99,9 @@ export function BookingCare({
   /** The ids of the tickets that somebody else has now. */
   passed?: string[];
 }) {
-  const { run, busy, error } = usePostPurchaseAction(
-    `/api/reservations/${id}/care`,
-  );
+  const { run, busy, error, refund } = useRefund(id, care);
   const [picked, setPicked] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
-  const retry = useRef<{ signature: string; key: string }>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const question = useRef<HTMLHeadingElement>(null);
   const review = useRef<HTMLButtonElement>(null);
@@ -114,24 +147,6 @@ export function BookingCare({
     } else if (document.activeElement === document.body)
       (review.current ?? title.current)?.focus();
   }, [confirming, place]);
-
-  function refund() {
-    const input = {
-      action: "refund",
-      mode: care.mode,
-      change_id: care.schedule?.id ?? null,
-      ticket_ids: pickedOptions.map((option) => option.id),
-      amount_minor: amount,
-    };
-    const signature = JSON.stringify(input);
-    if (retry.current?.signature !== signature)
-      retry.current = { signature, key: crypto.randomUUID() };
-    void run({ ...input, idempotency_key: retry.current.key }, () => {
-      setConfirming(false);
-      setPicked([]);
-      retry.current = null;
-    });
-  }
 
   const row = "flex items-baseline justify-between gap-4";
   return (
@@ -359,7 +374,12 @@ export function BookingCare({
                   size="lg"
                   variant="destructive"
                   disabled={busy}
-                  onClick={refund}
+                  onClick={() =>
+                    refund(pickedOptions, () => {
+                      setConfirming(false);
+                      setPicked([]);
+                    })
+                  }
                 >
                   {pendingChoice
                     ? "Confirm decline and refund"

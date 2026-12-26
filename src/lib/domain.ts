@@ -26,6 +26,7 @@ import type {
   HostComplaint,
   Topic,
 } from "./complaints";
+import type { Kind, KnowledgeEntry } from "./assistant";
 import type { MyPoints, PointRules } from "./points";
 import type { HostReport, ReportRow } from "./reports";
 import type { ReceivedTickets, Transfer, TransferAction } from "./transfers";
@@ -411,6 +412,32 @@ export type Database = {
       };
       point_rules: { Args: Record<never, never>; Returns: PointRules };
       my_points: { Args: { p_page: number }; Returns: MyPoints };
+      /** These four come with 20270101090000_event_assistant.sql. */
+      event_knowledge: { Args: { p_event: string }; Returns: KnowledgeEntry[] };
+      save_knowledge: {
+        Args: {
+          p_event: string;
+          p_id: string | null;
+          p_kind: Kind;
+          p_title: string;
+          p_body: string;
+          p_published: boolean;
+        };
+        Returns: KnowledgeEntry;
+      };
+      delete_knowledge: {
+        Args: { p_event: string; p_id: string };
+        Returns: { id: string };
+      };
+      ask_assistant: {
+        Args: { p_event: string; p_question: string };
+        Returns: {
+          refund_policy: RefundPolicy;
+          /** For each ticket type in each session that is still to come. */
+          free: { session_id: string; category_id: string; free: number }[];
+          entries: Pick<KnowledgeEntry, "kind" | "title" | "body">[];
+        };
+      };
       reconciliation_queue: {
         Args: { p_page: number };
         Returns: ReconciliationEntry[];
