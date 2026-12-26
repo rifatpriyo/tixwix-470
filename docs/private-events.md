@@ -8,7 +8,7 @@ It needs one new database migration, `supabase/migrations/20261228090000_private
 
 - In the event editor a host chooses **Public** (as every event was until now) or **Private**. This cannot change once somebody has held or bought a ticket. An administrator approves the event as before.
 - A private event has a page **Guests**. The host invites an email address with a ticket limit (1 to 20) and a time to reply by, sees every reply, and can withdraw an invitation while that guest has no active hold and no ticket.
-- TixWix sends no emails, so the host sends the link of the event. The invitation belongs to the account whose **confirmed** email address matches.
+- TixWix sends invited guests no email, so the host sends the link of the event. The invitation belongs to the account whose **confirmed** email address matches.
 - The guest accepts or declines on the event's page. Only a guest who accepted can buy, up to the limit. Active holds count, and so do tickets they bought that are not canceled.
 - Only the host, administrators and guests with an open or accepted invitation see the event. For everybody else it is not on the home page, in Explore or in search, and its link says "Event unavailable" with a way to sign in. That page is the same as for an event that does not exist.
 - **Release policy.** An invitation that is not accepted by its time expires, and its places go back to the host to give to somebody else. The same happens after "no" and after a withdrawal. Nothing runs in the background: every query compares the times.

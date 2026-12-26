@@ -71,7 +71,7 @@ A ticket also has `transfer`: `refusal` (why it cannot be sent now, as a sentenc
 | 422    | An address that is not one (`fields.email`), an unknown `action`, or an id that is not a UUID                                                                                                                                                           |
 | 503    | On a database without the migration, both POST requests answer "Tickets cannot be sent on this site yet." with the code `TRANSFERS_UNAVAILABLE`. The list is empty there, and every offer is a 404.                                                     |
 
-The answer to an offer is the same whether or not the address has an account. TixWix sends no emails yet, so the sender has to tell the recipient.
+The answer to an offer is the same whether or not the address has an account. Somebody with an account gets a notice, which may also go out by email. Somebody without one gets nothing, so the sender has to tell the recipient.
 
 At the door, `POST /api/admission/check-in` answers `{result:{status:"invalid",reason:"transferred"}}` for a code that was replaced when its ticket was passed on. In `GET /api/host/events/:id/operations` each session also has `passed_on`: how many of its unused tickets somebody other than the buyer has.
 
