@@ -84,6 +84,8 @@ try {
         venue_name: "Demo Concert Hall",
         address: "Dhanmondi, Dhaka",
         city: "Dhaka",
+        // Two runs would otherwise be in one hall at the same time.
+        hall: `Hall ${run}`,
         starts_at: "2099-12-20T14:00:00+06:00",
         ends_at: "2099-12-20T16:00:00+06:00",
         ticket_name: "Numbered seats",

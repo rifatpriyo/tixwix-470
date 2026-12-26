@@ -1,4 +1,5 @@
 import type { RefundPolicy } from "./post-purchase";
+import { saleState, type SaleTimes } from "./events";
 import { z } from "zod";
 import type { PaymentAttempt, Reconciliation } from "./checkout";
 /** The most tickets in one booking. */
@@ -88,14 +89,22 @@ export type Inventory = {
   /** Missing from a database without sections. */
   sections?: Section[];
   seats: Seat[];
-  categories: {
+  /** One that is not on sale has no free places. */
+  categories: ({
     id: string;
     name: string;
     price_minor: number;
     kind: "numbered" | "general_admission";
     remaining: number | null;
-  }[];
+  } & SaleTimes)[];
 };
+/** Whether a ticket type was on sale when the database answered. */
+export const saleOf = (
+  { server_now }: Pick<Inventory, "server_now">,
+  category: SaleTimes,
+) => saleState(category, Date.parse(server_now));
+export const onSale = (inventory: Inventory) =>
+  inventory.categories.filter((c) => saleOf(inventory, c) === "open");
 /** The newest answer, with the seats that did not change taken from the one
     before. The site asks every 3 seconds, and usually nothing has to be drawn
     again. */

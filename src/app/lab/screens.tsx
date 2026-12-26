@@ -33,6 +33,9 @@ import {
   labEvent,
   labDoor,
   labDraft,
+  labLists,
+  labSales,
+  labSalesHall,
   labEvents,
   labGrand,
   labHall,
@@ -302,6 +305,9 @@ const event = (
     />
   );
 };
+const onSale = (found: EventDetail, seated = false) => (
+  <EventView event={found} seated={seated} now={Date.now()} />
+);
 /** The page of an event with what people who were there say. */
 const reviewed = (
   kind: LabRatings,
@@ -530,6 +536,18 @@ export const screens: Record<string, Screen> = {
   "event-small": {
     title: "Event, 4×6 seats, Bangla",
     render: () => event(labSlug.small),
+  },
+  "event-sales": {
+    title: "Event, two showtimes, a sale that ended and one to come",
+    render: () => onSale(labSales()),
+  },
+  "event-sales-over": {
+    title: "Event, every sale ended",
+    render: () => onSale(labSales(true)),
+  },
+  "event-sales-hall": {
+    title: "Event, 400 seats, the balcony not on sale",
+    render: () => onSale(labSalesHall(), true),
   },
   "event-sold-out": {
     title: "Event, sold out",
@@ -990,13 +1008,18 @@ export const screens: Record<string, Screen> = {
           >
             <p>A draft can be saved at any point, even with only a title.</p>
           </PageHeader>
-          <EventEditor owner="lab" />
+          <EventEditor owner="lab" first="public" lists />
         </>,
       ),
   },
   "editor-draft": {
     title: "Event editor, unfinished draft",
     render: () => editor(labDraft(), []),
+  },
+  "editor-lists": {
+    title: "Event editor, several showtimes and ticket types",
+    render: () =>
+      editor(labLists(), [section("Main", 4, 6, { price: 2, aisles: [] })]),
   },
   "editor-hall": {
     title: "Event editor, 400 seats with a balcony",

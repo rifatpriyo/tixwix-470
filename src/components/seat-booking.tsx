@@ -38,9 +38,11 @@ import { WaitlistJoin } from "@/components/waitlist";
 import { listed, nearestFree } from "@/lib/best-seats";
 import {
   bdt,
+  byStart,
   dhakaDay,
   dhakaTime,
   posterUrl,
+  saleNote,
   sessionClosed,
   type EventDetail,
 } from "@/lib/events";
@@ -50,6 +52,8 @@ import { clothFor } from "@/lib/hall/palette";
 import { hallFirst } from "@/lib/hall/support";
 import {
   keepSeats,
+  onSale,
+  saleOf,
   ticketLimit,
   type CheckoutInput,
   type Inventory,
@@ -104,7 +108,7 @@ type Lost = {
   seats: Seat[];
   /** Free seats to take instead. */
   swap: Seat[];
-  /** "Only 2 Standing floor tickets are left." */
+  /** "Only 2 Standing floor tickets are left.", or that a sale has ended. */
   fewer: string[];
   /** The visitor may be holding these seats already. */
   maybeMine: boolean;
@@ -121,12 +125,7 @@ export function SeatBooking({
   /** A session id from the address, not yet checked. */
   wanted?: string;
 }) {
-  const sessions = [...event.sessions].sort(
-    (a, b) =>
-      Date.parse(a.starts_at ?? "") - Date.parse(b.starts_at ?? "") ||
-      Number(!a.starts_at) - Number(!b.starts_at) ||
-      a.id.localeCompare(b.id),
-  );
+  const sessions = [...event.sessions].sort(byStart);
   const open = sessions.filter((candidate) => !sessionClosed(candidate, now));
   const [session, setSession] = useState(
     () =>
@@ -242,6 +241,15 @@ export function SeatBooking({
       (c) => c.remaining !== null && (quantities[c.id] ?? 0) > c.remaining,
     );
     if (!gone.length && !short.length) return;
+    // Nobody took these: their sale ended while the visitor was choosing.
+    const closed = next.categories.filter(
+      (c) =>
+        saleOf(next, c) !== "open" &&
+        (short.includes(c) || gone.some((seat) => seat.category_id === c.id)),
+    );
+    const taken = gone.filter(
+      (seat) => !closed.some(({ id }) => id === seat.category_id),
+    );
     const keep = selection.seat_ids.filter(
       (id) => !gone.some((seat) => seat.id === id),
     );
@@ -251,16 +259,24 @@ export function SeatBooking({
       ...Object.fromEntries(short.map((c) => [c.id, c.remaining!])),
     }));
     setLost({
-      seats: gone,
+      seats: taken,
       swap: next.eligible
-        ? nearestFree(gone, next.seats, keep, next.sections)
+        ? nearestFree(taken, next.seats, keep, next.sections)
         : none,
-      fewer: short.map((c) =>
-        c.remaining
-          ? `Only ${c.remaining} ${c.name} left, so we changed your number.`
-          : `${c.name} is sold out now, so we took it off your list.`,
-      ),
-      maybeMine: gone.some((seat) => sent.current?.seat_ids.includes(seat.id)),
+      fewer: [
+        ...closed.map(
+          (c) =>
+            `The sale of ${c.name} has ended, so we took it off your list.`,
+        ),
+        ...short
+          .filter((c) => !closed.includes(c))
+          .map((c) =>
+            c.remaining
+              ? `Only ${c.remaining} ${c.name} left, so we changed your number.`
+              : `${c.name} is sold out now, so we took it off your list.`,
+          ),
+      ],
+      maybeMine: taken.some((seat) => sent.current?.seat_ids.includes(seat.id)),
     });
     setMessage("");
   }, []);
@@ -328,6 +344,7 @@ export function SeatBooking({
   const locked = busy || leaving;
   const picked = open.find(({ id }) => id === session);
   const seat = seats.find(({ id }) => id === focused) ?? null;
+  const focusedPrice = numbered.find((c) => c.id === seat?.category_id);
   const sections = current?.sections;
   const across = useMemo(
     () => seatPlan(seats, sections).width,
@@ -338,10 +355,14 @@ export function SeatBooking({
   const mapped = !!room && seats.length > 0;
   const called = (seat: Seat) => seatName(seat, sections);
   const names = (list: Seat[]) => listed(list.map(called));
-  const soldOut =
+  const nothing =
     !!current?.eligible &&
     seats.every((s) => !s.available) &&
     current.categories.every((c) => c.kind === "numbered" || !c.remaining);
+  const sales = current?.categories.map((c) => saleOf(current, c)) ?? [];
+  const soldOut = nothing && sales.includes("open") && !sales.includes("soon");
+  /** The most tickets that one customer can choose here. */
+  const most = Math.min(ticketLimit, event.customer_limit ?? ticketLimit);
   /** Chosen, not free, and kept because this visitor may be the one holding. */
   const held = chosen.filter((s) => !s.available);
 
@@ -351,13 +372,17 @@ export function SeatBooking({
     setLost(null);
   }
   const roomFull = () =>
-    setMessage(`One booking can have up to ${ticketLimit} tickets.`);
+    setMessage(
+      most < ticketLimit
+        ? `One customer can have up to ${most} ${most === 1 ? "ticket" : "tickets"} for this event.`
+        : `One booking can have up to ${ticketLimit} tickets.`,
+    );
   /** The seat map and the 3D hall pick seats the same way. Answers whether
       that changed the choice. */
   function pick(seat: Seat) {
     setFocused(seat.id);
     if (!seat.available || locked) return false;
-    if (!selected.includes(seat.id) && count >= ticketLimit) {
+    if (!selected.includes(seat.id) && count >= most) {
       roomFull();
       return false;
     }
@@ -513,11 +538,11 @@ export function SeatBooking({
     ? `${dhakaDay(picked.starts_at)}, ${dhakaTime(picked.starts_at)}`
     : null;
   const tickets = `${count} ${count === 1 ? "ticket" : "tickets"}`;
-  const finder = current?.eligible && seats.length > 0 && !soldOut && (
+  const finder = current?.eligible && seats.length > 0 && !nothing && (
     <BestSeatsFinder
       inventory={current}
       disabled={locked}
-      max={finderLimit}
+      max={Math.min(finderLimit, most)}
       accessible={marked}
       onPrice={(category) => {
         const name = seats.find((s) => s.category_id === category)?.section;
@@ -559,18 +584,15 @@ export function SeatBooking({
       <p className="mt-3 min-h-6 text-sm font-medium tabular-nums">
         {seat && (
           <>
-            {seat.section} {seat.label} ·{" "}
-            {numbered.find((c) => c.id === seat.category_id)?.name} ·{" "}
-            {bdt(
-              numbered.find((c) => c.id === seat.category_id)?.price_minor ??
-                null,
-            )}{" "}
-            ·{" "}
+            {seat.section} {seat.label} · {focusedPrice?.name} ·{" "}
+            {bdt(focusedPrice?.price_minor ?? null)} ·{" "}
             {seat.available
               ? "Available"
               : seat.blocked
                 ? "Not for sale"
-                : "Unavailable"}
+                : focusedPrice && saleOf(current!, focusedPrice) !== "open"
+                  ? saleNote(focusedPrice, Date.parse(current!.server_now))
+                  : "Unavailable"}
             {seat.accessible && !seat.blocked && " · Accessible"}
           </>
         )}
@@ -649,6 +671,18 @@ export function SeatBooking({
                   </p>
                 ) : (
                   open.length > 1 && <p>Try another session above.</p>
+                )}
+              </Notice>
+            )}
+            {nothing && !soldOut && (
+              <Notice tone="warning" role="status">
+                <p className="font-medium">
+                  {sales.includes("soon")
+                    ? "No tickets are free right now."
+                    : "The ticket sale has ended."}
+                </p>
+                {sales.includes("soon") && (
+                  <p>The prices say when each ticket type goes on sale.</p>
                 )}
               </Notice>
             )}
@@ -751,16 +785,22 @@ export function SeatBooking({
                   inventory={current}
                   colors={colors}
                   quantities={quantities}
-                  room={ticketLimit - count}
+                  room={Math.max(0, most - count)}
                   disabled={locked || !current.eligible}
                   large={!seats.length}
                   onQuantity={setQuantity}
                 />
               </div>
             )}
-            {current.eligible && event.visibility !== "private" && (
-              <WaitlistJoin key={current.session_id} inventory={current} />
-            )}
+            {current.eligible &&
+              event.visibility !== "private" &&
+              onSale(current).length > 0 && (
+                <WaitlistJoin
+                  key={current.session_id}
+                  inventory={current}
+                  max={most}
+                />
+              )}
           </div>
           {wide ? (
             <aside
@@ -779,7 +819,7 @@ export function SeatBooking({
                     inventory={current}
                     colors={colors}
                     quantities={quantities}
-                    room={ticketLimit - count}
+                    room={Math.max(0, most - count)}
                     disabled={locked || !current.eligible}
                     onQuantity={setQuantity}
                   />

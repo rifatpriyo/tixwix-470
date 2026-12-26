@@ -168,12 +168,14 @@ export async function fillWorld(standIn, site) {
       venue_name: event.venue[0],
       address: event.venue[1],
       city: event.venue[2],
+      hall: event.venue[3] ?? "",
       ...sessions[0],
       ticket_name: ticket[0],
       price_minor: ticket[1] * 100,
       capacity: ticket[2],
       poster: null,
       ...(event.visibility && { visibility: event.visibility }),
+      ...event.lists,
     };
     const save = async (id, version, poster) =>
       unwrap(
@@ -295,12 +297,17 @@ export async function fillWorld(standIn, site) {
       layout: event.seats && block(host, event.seats),
     });
   }
-  for (const film of films)
+  for (const [index, film] of films.entries())
     events[film.key] = await publish(people.host, {
       title: film.title,
       description: `${film.text}\n\nDemo listing for a course project. The film, cinema and prices are made up.`,
       category: "movie",
-      venue: ["Lantern Cinema", "Road 27, Dhanmondi", "Dhaka"],
+      venue: [
+        "Lantern Cinema",
+        "Road 27, Dhanmondi",
+        "Dhaka",
+        `Hall ${index + 1}`,
+      ],
       sessions: [0, 1, 2, 4, 7, 9].flatMap((offset) =>
         [14, 18, 21].map((hour) => at(film.opens + offset, hour, 120)),
       ),
@@ -365,6 +372,39 @@ export async function fillWorld(standIn, site) {
     poster: { art: 5 },
   });
 
+  // Two showtimes, an early-bird ticket whose sale has ended, one that comes
+  // later, and at most four tickets for each customer.
+  const evenings = [at(10, 18, 90), at(10, 20, 90)];
+  events.sales = await publish(people.host, {
+    title: "Courtyard Songs",
+    description:
+      "Two short concerts in one evening.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+    category: "concert",
+    venue: ["Banyan Courtyard", "Lake Road, Gulshan", "Dhaka", "Hall 2"],
+    sessions: evenings.slice(0, 1),
+    tickets: [["Early bird", 250, 20]],
+    lists: {
+      customer_limit: 4,
+      sessions: evenings,
+      tickets: [
+        {
+          name: "Early bird",
+          price_minor: 25_000,
+          capacity: 20,
+          sale_ends_at: at(-1, 20, 0).starts_at,
+        },
+        { name: "Regular", price_minor: 40_000, capacity: 80 },
+        {
+          name: "Late entry",
+          price_minor: 50_000,
+          capacity: 20,
+          sale_starts_at: at(9, 12, 0).starts_at,
+        },
+      ],
+    },
+    poster: { art: 2 },
+  });
+
   // Only for guests: one has accepted, one can still answer and one declined.
   events.private = await publish(people.host, {
     title: "Friends of the House",
@@ -372,7 +412,8 @@ export async function fillWorld(standIn, site) {
       "New songs for people who have been here before.\n\nDemo listing for a course project. The event, venue and prices are made up.",
     category: "concert",
     venue: ["Basement 27", "Road 11, Banani", "Dhaka"],
-    sessions: [at(8, 20, 120)],
+    // On the 8th day the room has a comedy night.
+    sessions: [at(9, 20, 120)],
     tickets: [["Chair", 300, 30]],
     poster: { art: 3 },
     visibility: "private",
@@ -421,13 +462,20 @@ export async function fillWorld(standIn, site) {
     people.sports,
     await draft(
       people.sports,
-      sketch("Dawn Badminton Open", { category: "sports", poster: { art: 1 } }),
+      sketch("Dawn Badminton Open", {
+        category: "sports",
+        sessions: [at(20, 6, 180)],
+        poster: { art: 1 },
+      }),
     ),
     "submit",
   );
   events.returned = await move(
     people.host,
-    await draft(people.host, sketch("Lantern Parade")),
+    await draft(
+      people.host,
+      sketch("Lantern Parade", { sessions: [at(21, 18, 180)] }),
+    ),
     "submit",
   );
   await move(

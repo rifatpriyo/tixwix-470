@@ -11,23 +11,31 @@ import { Select } from "@/components/ui/select";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
 import { dhakaDate, dhakaDay, dhakaTime, textLang } from "@/lib/events";
 import type { WaitlistEntry } from "@/lib/post-purchase";
-import type { Inventory } from "@/lib/reservations";
+import { onSale, type Inventory } from "@/lib/reservations";
 
-export function WaitlistJoin({ inventory }: { inventory: Inventory }) {
+export function WaitlistJoin({
+  inventory,
+  max,
+}: {
+  inventory: Inventory;
+  /** The most tickets that one customer can have. */
+  max: number;
+}) {
+  const categories = onSale(inventory);
   const left = (id: string) =>
     inventory.categories.find((item) => item.id === id)?.remaining ??
     inventory.seats.filter((seat) => seat.available && seat.category_id === id)
       .length;
   // Nothing to choose when the only kind of ticket is sold out.
   const [category, setCategory] = useState(() => {
-    const [only, ...others] = inventory.categories;
+    const [only, ...others] = categories;
     return only && !others.length && !left(only.id) ? only.id : "";
   });
   const [quantity, setQuantity] = useState(1);
   const [joined, setJoined] = useState(false);
   const field = useId();
   const { run, busy, error } = usePostPurchaseAction("/api/waitlist");
-  const chosen = inventory.categories.find((item) => item.id === category);
+  const chosen = categories.find((item) => item.id === category);
   const available = left(category);
   const enough = !!chosen && quantity <= available;
   return (
@@ -67,7 +75,7 @@ export function WaitlistJoin({ inventory }: { inventory: Inventory }) {
             }}
           >
             <option value="">Choose a category</option>
-            {inventory.categories.map((item) => (
+            {categories.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
               </option>
@@ -82,7 +90,7 @@ export function WaitlistJoin({ inventory }: { inventory: Inventory }) {
             label="Waitlist quantity"
             item="ticket"
             min={1}
-            max={20}
+            max={max}
             value={quantity}
             onChange={(value) => {
               setQuantity(value);

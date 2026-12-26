@@ -9,6 +9,8 @@ const input = (more = {}) => ({
   description: "Two storeys of seats for one evening.",
   category: "other",
   venue_name: "Grand Hall",
+  // All of these events are at the same time.
+  hall: randomUUID(),
   address: "1 Road",
   city: "Dhaka",
   starts_at: "2099-12-20T19:00:00+06:00",

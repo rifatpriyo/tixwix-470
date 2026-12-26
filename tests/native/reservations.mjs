@@ -12,6 +12,7 @@ import { verifyPostPurchase } from "./post-purchase.mjs";
 import { verifyPrivateEvents } from "./private-events.mjs";
 import { verifyRatings } from "./ratings.mjs";
 import { verifyReports } from "./reports.mjs";
+import { verifySalesRules } from "./sales-rules.mjs";
 import { verifySeating, verifySeatingUpgrade } from "./seating.mjs";
 import { verifyTransfers } from "./transfers.mjs";
 const directory = resolve(".qa", `postgres-${randomUUID()}`);
@@ -452,6 +453,7 @@ try {
   await verifyRatings({ owner, rpc, ids, check, hold });
   await verifyPrivateEvents({ owner, rpc, ids, check, hold });
   await verifyPayouts({ owner, rpc, ids, check, hold });
+  await verifySalesRules({ owner, as, ids, check, hold });
   await owner.query("create database upgrade");
   const old = new Client({ ...config, database: "upgrade" });
   await old.connect();

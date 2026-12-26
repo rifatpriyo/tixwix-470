@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { AppError } from "@/lib/errors";
+import { AppError, fieldErrors } from "@/lib/errors";
 import { appOrigin } from "@/lib/config";
 
 export function json(data: unknown, status = 200) {
@@ -21,7 +21,7 @@ export async function endpoint(work: () => Promise<Response>) {
         {
           error: "Check the highlighted fields.",
           code: "VALIDATION_ERROR",
-          fields: z.flattenError(error).fieldErrors,
+          fields: fieldErrors(error.issues),
         },
         422,
       );

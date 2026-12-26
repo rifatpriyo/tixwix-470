@@ -457,7 +457,11 @@ export function demoEvents(now) {
         category: "movie",
         title: film.title,
         description: `${film.text}\n\n${filmNote}`,
-        venue: cinemas[film.cinema],
+        // Films of one cinema play at the same hours, so each has its own hall.
+        venue: [
+          ...cinemas[film.cinema],
+          `Hall ${films.filter(({ cinema }, n) => cinema === film.cinema && n <= index).length}`,
+        ],
         // Two showings on each of eight days over three weeks.
         sessions: [0, 1, 2, 4, 7, 10, 14, 21].flatMap((offset, n) =>
           [0, 2].map((later) =>

@@ -18,6 +18,8 @@ F22 (private events with invited guests) works only where the owner has applied 
 
 F25 (host earnings and payouts, records only) works only where the owner has applied `20261229090000_host_payouts.sql`. Elsewhere the menu hides both pages, their addresses say that payouts are not ready and the requests answer 503; keep that fallback. `docs/host-payouts.md` has the rules, what was tested and the steps for the owner.
 
+F3 (several showtimes, halls, no overlaps) and F4 (several ticket types, sale dates, a limit per customer) work only where the owner has applied `20261230090000_showtimes_and_sales_rules.sql`. Elsewhere an event has no `customer_limit` field and the editor shows one showtime and one ticket type as before (`knowsLists` in `src/lib/events.ts`); keep that fallback. `docs/showtimes-and-sales-rules.md` has the rules, what was tested and the steps for the owner.
+
 Still partial, so do not call them complete: F9 (no real payment gateway) and F19 (only "best seats together").
 
 The interface was redesigned in seven parts. `docs/ui-overhaul/PLAN.md` is the owner's request and describes the design direction. `docs/ui-overhaul/RESULT.md` records what was done, how it was tested and what is still untested: correct it when that changes.

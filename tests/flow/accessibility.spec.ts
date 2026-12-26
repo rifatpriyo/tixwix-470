@@ -85,6 +85,7 @@ test("a host's pages have no accessibility faults", async ({ page }) => {
     "host dashboard": "/host",
     "new event": "/host/events/new",
     "a draft": `/host/events/${events.draft.id}`,
+    "an event with lists": `/host/events/${events.sales.id}`,
     "a returned event": `/host/events/${events.returned.id}`,
     "schedule and refunds": `/host/events/${events["the-last-ferry"].id}/operations`,
     "promo campaigns": `/manage/events/${events["the-last-ferry"].id}/promos`,

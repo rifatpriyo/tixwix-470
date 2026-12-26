@@ -278,6 +278,7 @@ async function publish(service, admin, host, event) {
     venue_name: event.venue[0],
     address: event.venue[1],
     city: event.venue[2],
+    hall: event.venue[3] ?? "",
     ...first,
     ticket_name: ticket[0],
     price_minor: ticket[1] * 100,

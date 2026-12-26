@@ -163,6 +163,8 @@ Promo code there:    FERRY10
 The host's report:   ${site}/host/reports?event=${theatre.id}
 An evening with reviews:
   ${site}/events/${events.over.slug}
+Two showtimes, an early-bird ticket that ended and a limit:
+  ${site}/events/${events.sales.slug}
 A private event, for the customer and the guest:
   ${site}/events/${events.private.slug}
 A ticket that waits for the guest's answer:

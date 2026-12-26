@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/domain";
 import type { CheckoutInput, SeatingInput } from "@/lib/reservations";
 import type { LayoutInput } from "@/lib/seating";
-import { AppError } from "@/lib/errors";
+import { AppError, forPeople } from "@/lib/errors";
 function check(error: { code?: string } | null) {
   if (!error) return;
   if (["PT409", "23505", "40001"].includes(error.code ?? ""))
@@ -32,8 +32,6 @@ function check(error: { code?: string } | null) {
     "DATABASE_UNAVAILABLE",
   );
 }
-/** What create_reservation says to a guest of a private event. */
-const guestRefusal = /^This (event is private|is over your limit)\. /;
 /** Why assign_seating and save_seating say no, in the host's words. */
 const seatingRefusals: Record<string, string> = {
   "Refresh event before editing":
@@ -64,7 +62,8 @@ export class ReservationRepository {
       p_seats: input.seat_ids,
       p_ga: input.general_admission,
     });
-    if (error?.code === "PT409" && guestRefusal.test(error.message))
+    // A guest without an invitation, a ticket that is not on sale, or a limit.
+    if (error?.code === "PT409" && forPeople(error.message))
       throw new AppError(409, error.message, "CONFLICT");
     check(error);
     return data!;
@@ -110,7 +109,7 @@ export class ReservationRepository {
         "CONFLICT",
       );
     // The rules of a layout are written for people, as whole sentences.
-    if (error?.code === "22023" && /^[A-Z].*\.$/.test(error.message))
+    if (error?.code === "22023" && forPeople(error.message))
       throw new AppError(422, error.message, "VALIDATION_ERROR");
     checkSeating(error);
     return data!;
