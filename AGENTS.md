@@ -22,7 +22,9 @@ F25 (host earnings and payouts, records only) works only where the owner has app
 
 F3 (several showtimes, halls, no overlaps) and F4 (several ticket types, sale dates, a limit per customer) work only where the owner has applied `20261230090000_showtimes_and_sales_rules.sql`. Elsewhere an event has no `customer_limit` field and the editor shows one showtime and one ticket type as before (`knowsLists` in `src/lib/events.ts`); keep that fallback. `docs/showtimes-and-sales-rules.md` has the rules, what was tested and the steps for the owner.
 
-Still partial, so do not call them complete: F9 (no real payment gateway) and F19 (only "best seats together").
+F19 (booking complaints) and F23 (loyalty points) work only where the owner has applied `20261231090000_complaints_and_points.sql`, which the hosted project does not have yet. Elsewhere the menu hides the three pages, their addresses say that they are not ready, a booking has no `points` field and the requests answer 503; keep that fallback. The other half of F19, "best seats together", needs no migration. `docs/complaints-and-points.md` has the rules, what was tested and the steps for the owner.
+
+Still partial, so do not call it complete: F9 (no real payment gateway).
 
 The interface was redesigned in seven parts. `docs/ui-overhaul/PLAN.md` is the owner's request and describes the design direction. `docs/ui-overhaul/RESULT.md` records what was done, how it was tested and what is still untested: correct it when that changes.
 

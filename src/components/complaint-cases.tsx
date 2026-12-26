@@ -32,7 +32,7 @@ function Case({
   heading?: React.Ref<HTMLHeadingElement>;
   children?: React.ReactNode;
 }) {
-  const buyer = one.buyer_name || "A customer without a name";
+  const buyer = one.buyer_name || "a customer without a name";
   return (
     <Card asChild>
       <li className="grid gap-x-10 gap-y-6 p-5 sm:p-6 @3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

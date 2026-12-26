@@ -39,6 +39,8 @@
 - A field in a form that only JavaScript sends needs care: pressed before the script is there, the browser puts every named field in the address. A ticket code or an address must not get there.
 - An event's page, its availability, poster and reviews are read as a signed-out visitor first, and only then with the visitor's own sign-in (`src/services/visible-event.ts`). A private event must never be cached for others. A new database function that shows a published event to people has to ask `private.may_see_event` too.
 - Money for hosts comes only from `private.report_movements`, and the fee only from `private.platform_fee_percent()`. A page about payouts shows `recordsOnly` from `src/lib/payouts.ts`.
+- Complaints and points share one migration and `src/{repositories,services,controllers}/aftercare.ts`; pages read them through `unlessMissing`. The outcome of a complaint moves no money, and no answer to a host has the buyer's address.
+- Points are `discount_minor` with `points_used` beside it, never together with a promo code. Lock the event's row first and then call `private.lock_points`. `private.point_entries` is only added to, and the rules are one row in `private.point_rules`.
 - Never add a `loading.tsx` above a public page. Its placeholder is all a visitor without JavaScript sees, and an unknown event would answer 200. Private sections have their own.
 - The browser tests find controls by accessible name. Read `tests/e2e` and `tests/e2e-live` before renaming one.
 - Showtimes and ticket types in the editor are rows (`event-rows.tsx`) with fields named `sessions.0.starts_at`. The lists that `save_event` gets are complete: a row that is missing is removed. The name and price of a numbered type, other than the first, belong to the seating editor.
