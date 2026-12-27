@@ -44,20 +44,31 @@ The current development project is already configured. The steps below are for a
    - `https://YOUR-PREVIEW-DOMAIN/auth/callback`
    - `https://YOUR-PREVIEW-DOMAIN/auth/confirm`
 5. In Authentication → Providers → Email, choose whether Confirm email is enabled. The application handles both settings. Configure SMTP for reliable verification delivery before a public launch; provider delivery limits still apply.
-6. Register a customer. With confirmation enabled, follow the email link in the same browser to complete the default PKCE flow. With confirmation disabled, registration creates a session immediately.
+6. Register a customer. With confirmation enabled, type the code from the email (see below). With confirmation disabled, registration creates a session immediately.
 7. Register a separate administrator account, verify its email, and follow the bootstrap procedure below.
 
-### Email templates
+### Code by email
 
-The default Supabase `{{ .ConfirmationURL }}` signup email link works with the `/auth/callback` PKCE exchange and requires the browser that initiated registration. An alternative that works when the email is opened on another device is this signup confirmation template link:
+With "Confirm email" on, somebody who registers gets a code by email and types it on the site. In the Supabase dashboard:
 
-```html
-<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email"
-  >Confirm your email</a
->
-```
+1. **Authentication → Emails → SMTP Settings:** turn on custom SMTP. Host `smtp.gmail.com`, port `465`, username and sender address the Gmail account of `TIXWIX_EMAIL_USER`, sender name `TixWix`, password its app password (`TIXWIX_EMAIL_PASSWORD` in `.env.local`).
+2. **Authentication → Emails → Confirm signup:** subject `Your TixWix code`, and this body:
 
-Set Site URL to the intended environment when using that template. A dedicated Supabase project for previews avoids sending preview users to production. The confirmation endpoint accepts signup email confirmation only; password reset, OAuth, and email-change workflows are outside this milestone. Callback destinations are fixed local paths, and callback responses are not cached.
+   ```html
+   <h2>Welcome to TixWix</h2>
+   <p>Your code is</p>
+   <p style="font-size:32px;font-weight:bold;letter-spacing:4px">
+     {{ .Token }}
+   </p>
+   <p>
+     Type it on the TixWix page to finish your account. If this was not you,
+     ignore this email.
+   </p>
+   ```
+
+3. **Authentication → Providers → Email:** turn on "Confirm email".
+
+Accounts from before stay confirmed. Supabase allows 30 of these emails an hour at first (Authentication → Rate Limits), and Gmail 500 emails a day for these and the notices together. `/auth/callback` and `/auth/confirm` still accept the older links. The code step is `src/components/confirm-email.tsx`; in `test:flow`, an address that starts with `needs-code-` is asked for `123456`.
 
 ### Optional CLI workflow
 

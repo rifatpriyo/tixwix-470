@@ -98,6 +98,7 @@ import type { Invitation } from "@/lib/guests";
 import NotFound from "@/app/not-found";
 import { EventUnavailable } from "@/components/screens/event-unavailable-view";
 import { AuthForm } from "@/components/auth-form";
+import { ConfirmEmail } from "@/components/confirm-email";
 import { EventEditor } from "@/components/event-editor";
 import { EventFrame } from "@/components/event-frame";
 import { EventHistory } from "@/components/event-history";
@@ -937,6 +938,18 @@ export const screens: Record<string, Screen> = {
         </section>
         <section className="panel" aria-label="Register">
           <AuthForm mode="register" configured={false} />
+        </section>
+      </div>
+    ),
+  },
+  "confirm-email": {
+    title: "Register, the code from the email",
+    render: () => (
+      <div className="page">
+        <h1 className="page-title mb-6">New to TixWix?</h1>
+        <section className="panel max-w-lg">
+          <h2 className="mb-6 text-2xl">Create your account</h2>
+          <ConfirmEmail email="nusrat@example.com" />
         </section>
       </div>
     ),
