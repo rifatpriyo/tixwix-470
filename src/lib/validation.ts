@@ -30,6 +30,18 @@ export const loginSchema = z
     next,
   })
   .strict();
+/** The code from the email. Supabase can be set to 6 up to 10 digits. */
+export const confirmSchema = z
+  .object({
+    email,
+    code: z
+      .string()
+      .transform((value) => value.replace(/\s/g, ""))
+      .pipe(z.string().regex(/^\d{6,10}$/, "Enter the code from the email.")),
+    next,
+  })
+  .strict();
+export const codeSchema = z.object({ email }).strict();
 export const applicationSchema = z
   .object({
     organizer_name: z

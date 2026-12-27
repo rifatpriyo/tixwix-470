@@ -1,5 +1,6 @@
 export type ApiResult = {
   error?: string;
+  code?: string;
   fields?: Record<string, string[]>;
   message?: string;
   redirect?: string;
