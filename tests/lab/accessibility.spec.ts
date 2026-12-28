@@ -5,6 +5,7 @@ import { open } from "./open";
 const screens = [
   "home",
   "confirm-email",
+  "forgot-password",
   "home-one",
   "home-empty",
   "explore",

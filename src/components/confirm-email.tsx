@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, type FormEvent } from "react";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { mutate, type ApiResult } from "@/lib/client-api";
+import { useAccountRequest } from "@/components/use-account-request";
 import { withReturn } from "@/lib/return-path";
 
 /** The last step of a registration: the code that was sent to the address. */
@@ -14,38 +14,15 @@ export function ConfirmEmail({
   email: string;
   next?: string | null;
 }) {
-  const [result, setResult] = useState<ApiResult>({});
-  const [pending, setPending] = useState<"confirm" | "code" | null>(null);
-  const locked = useRef(false);
+  const { result, pending, send } = useAccountRequest<"confirm" | "code">();
   const title = useRef<HTMLHeadingElement>(null);
   // The form that was here before is gone, and the focus with it.
   useEffect(() => title.current?.focus(), []);
 
-  async function send(action: "confirm" | "code", data: object) {
-    if (locked.current) return;
-    locked.current = true;
-    setPending(action);
-    setResult({});
-    try {
-      const response = await mutate(`/api/auth/${action}`, { email, ...data });
-      if (response.redirect) {
-        window.location.assign(response.redirect);
-        return;
-      }
-      setResult(response);
-    } catch {
-      setResult({
-        error: "Unable to connect. Check your connection and try again.",
-      });
-    } finally {
-      locked.current = false;
-      setPending(null);
-    }
-  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = new FormData(event.currentTarget).get("code");
-    void send("confirm", { code, ...(next && { next }) });
+    void send("confirm", { email, code, ...(next && { next }) });
   }
   return (
     <form
@@ -88,7 +65,7 @@ export function ConfirmEmail({
         variant="outline"
         className="w-full"
         disabled={!!pending}
-        onClick={() => void send("code", {})}
+        onClick={() => void send("code", { email })}
       >
         {pending === "code" ? "Sending…" : "Send a new code"}
       </Button>

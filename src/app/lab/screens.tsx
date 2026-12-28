@@ -99,6 +99,7 @@ import NotFound from "@/app/not-found";
 import { EventUnavailable } from "@/components/screens/event-unavailable-view";
 import { AuthForm } from "@/components/auth-form";
 import { ConfirmEmail } from "@/components/confirm-email";
+import { ForgotPassword } from "@/components/forgot-password";
 import { EventEditor } from "@/components/event-editor";
 import { EventFrame } from "@/components/event-frame";
 import { EventHistory } from "@/components/event-history";
@@ -951,6 +952,24 @@ export const screens: Record<string, Screen> = {
           <h2 className="mb-6 text-2xl">Create your account</h2>
           <ConfirmEmail email="nusrat@example.com" />
         </section>
+      </div>
+    ),
+  },
+  "forgot-password": {
+    title: "Forgot password, the email and the code",
+    render: () => (
+      <div className="page">
+        <h1 className="page-title mb-6">Forgot password?</h1>
+        <div className="grid items-start gap-6 md:grid-cols-2">
+          {["", "nusrat@example.com"].map((sentTo) => (
+            <section key={sentTo} className="panel">
+              <h2 className="mb-6 text-2xl">
+                {sentTo ? "The code" : "The email"}
+              </h2>
+              <ForgotPassword configured sentTo={sentTo} />
+            </section>
+          ))}
+        </div>
       </div>
     ),
   },
