@@ -430,13 +430,20 @@ async function answer(request, url, body) {
   }
   if (pathname === "/auth/v1/signup") {
     if (users.has(body.email))
-      return [422, { code: "user_already_exists", message: "Registered" }];
+      return [422, { error_code: "user_already_exists", msg: "Registered" }];
     if (body.email.startsWith("needs-code-")) {
       waiting.set(body.email, body);
       return [200, { id: randomUUID(), email: body.email }];
     }
     await register(body.email, body.password, body.data ?? {});
     return [200, signIn(body)];
+  }
+  if (pathname === "/auth/v1/recover") return [200, {}];
+  if (pathname === "/auth/v1/verify" && body.type === "recovery") {
+    const found = users.get(body.email);
+    return found && body.token === "123456"
+      ? [200, signIn({ email: body.email, password: found.password })]
+      : [403, { error_code: "otp_expired", msg: "Token has expired" }];
   }
   if (pathname === "/auth/v1/verify") {
     const found = waiting.get(body.email);
@@ -453,6 +460,10 @@ async function answer(request, url, body) {
     return role === "service_role"
       ? manageUsers(request, id, body)
       : [403, { code: "not_admin", message: "User not allowed" }];
+  if (pathname === "/auth/v1/user" && request.method === "PUT" && person) {
+    users.get(person.email).password = body.password;
+    return [200, person];
+  }
   if (pathname === "/auth/v1/user")
     return person ? [200, person] : [401, { message: "No session" }];
   if (pathname === "/auth/v1/logout") {

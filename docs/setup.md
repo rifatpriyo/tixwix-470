@@ -66,9 +66,21 @@ With "Confirm email" on, somebody who registers gets a code by email and types i
    </p>
    ```
 
-3. **Authentication → Providers → Email:** turn on "Confirm email".
+3. **Authentication → Emails → Reset password:** subject `Your TixWix password code`, and this body:
 
-Accounts from before stay confirmed. Supabase allows 30 of these emails an hour at first (Authentication → Rate Limits), and Gmail 500 emails a day for these and the notices together. `/auth/callback` and `/auth/confirm` still accept the older links. The code step is `src/components/confirm-email.tsx`; in `test:flow`, an address that starts with `needs-code-` is asked for `123456`.
+   ```html
+   <h2>Choose a new password</h2>
+   <p>Your code is</p>
+   <h1>{{ .Token }}</h1>
+   <p>
+     Type it on the TixWix page and choose a new password. If this was not you,
+     ignore this email.
+   </p>
+   ```
+
+4. **Authentication → Providers → Email:** turn on "Confirm email".
+
+Accounts from before stay confirmed. Supabase allows 30 of these emails an hour at first (Authentication → Rate Limits), and Gmail 500 emails a day for these and the notices together. `/auth/callback` and `/auth/confirm` still accept the older links. An address that already has an account gets no code, and the site says so. The code steps are `src/components/confirm-email.tsx` and `forgot-password.tsx`; in `test:flow`, an address that starts with `needs-code-` is asked for `123456`.
 
 ### Optional CLI workflow
 

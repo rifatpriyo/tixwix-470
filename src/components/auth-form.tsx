@@ -101,9 +101,33 @@ export function AuthForm({
           register ? "At least 8 characters. Use a unique password." : undefined
         }
       />
+      {!register && (
+        <p className="text-sm">
+          <Link
+            className="text-link"
+            href={withReturn("/forgot-password", next)}
+          >
+            Forgot password?
+          </Link>
+        </p>
+      )}
       {result.error && (
         <Notice tone="danger" role="alert">
-          {result.error}
+          <p>{result.error}</p>
+          {result.code === "EMAIL_TAKEN" && (
+            <p>
+              <Link className="text-link" href={withReturn("/login", next)}>
+                Sign in
+              </Link>{" "}
+              or{" "}
+              <Link
+                className="text-link"
+                href={withReturn("/forgot-password", next)}
+              >
+                choose a new password
+              </Link>
+            </p>
+          )}
         </Notice>
       )}
       <Button

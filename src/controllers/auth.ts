@@ -7,6 +7,7 @@ import {
   codeSchema,
   confirmSchema,
   loginSchema,
+  passwordSchema,
   registerSchema,
 } from "@/lib/validation";
 import { AuthService } from "@/services/auth";
@@ -32,13 +33,28 @@ async function service() {
 
 export function authController(
   request: Request,
-  action: "register" | "login" | "logout" | "confirm" | "code",
+  action:
+    | "register"
+    | "login"
+    | "logout"
+    | "confirm"
+    | "code"
+    | "password"
+    | "password-code",
 ) {
   return endpoint(async () => {
     mutationGuard(request, false);
     if (action === "confirm") {
       const { next, ...input } = confirmSchema.parse(await body(request));
       return json(onward(await (await service()).confirm(input), next));
+    }
+    if (action === "password") {
+      const { next, ...input } = passwordSchema.parse(await body(request));
+      return json(onward(await (await service()).changePassword(input), next));
+    }
+    if (action === "password-code") {
+      const input = codeSchema.parse(await body(request));
+      return json(await (await service()).sendPasswordCode(input));
     }
     if (action === "code") {
       const input = codeSchema.parse(await body(request));

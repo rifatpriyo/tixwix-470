@@ -9,6 +9,7 @@ const pages = {
   "an empty search": "/events?q=nothing-has-this-name",
   "sign in": "/login",
   "create account": "/register",
+  "forgot password": "/forgot-password",
   "a ticket offer": "/transfers/11111111-1111-4111-8111-111111111111",
   "a page that does not exist": "/no-such-page",
 };

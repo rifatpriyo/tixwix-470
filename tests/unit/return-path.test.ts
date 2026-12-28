@@ -32,6 +32,7 @@ describe("the way back after signing in", () => {
     "/auth/callback?code=1",
     "/login?next=/login",
     "/Register",
+    "/forgot-password",
   ])("refuses %j", (path) => {
     expect(returnPath(path)).toBeNull();
   });

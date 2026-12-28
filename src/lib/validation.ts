@@ -8,6 +8,10 @@ export const email = z
   .trim()
   .max(254)
   .email("Enter a valid email address.");
+const newPassword = z
+  .string()
+  .min(8, "Use at least 8 characters.")
+  .max(128, "Use no more than 128 characters.");
 export const registerSchema = z
   .object({
     display_name: z
@@ -16,10 +20,7 @@ export const registerSchema = z
       .min(2, "Enter at least 2 characters.")
       .max(100),
     email,
-    password: z
-      .string()
-      .min(8, "Use at least 8 characters.")
-      .max(128, "Use no more than 128 characters."),
+    password: newPassword,
     next,
   })
   .strict();
@@ -31,16 +32,18 @@ export const loginSchema = z
   })
   .strict();
 /** The code from the email. Supabase can be set to 6 up to 10 digits. */
+const code = z
+  .string()
+  .transform((value) => value.replace(/\s/g, ""))
+  .pipe(z.string().regex(/^\d{6,10}$/, "Enter the code from the email."));
 export const confirmSchema = z
   .object({
     email,
-    code: z
-      .string()
-      .transform((value) => value.replace(/\s/g, ""))
-      .pipe(z.string().regex(/^\d{6,10}$/, "Enter the code from the email.")),
+    code,
     next,
   })
   .strict();
+export const passwordSchema = confirmSchema.extend({ password: newPassword });
 export const codeSchema = z.object({ email }).strict();
 export const applicationSchema = z
   .object({

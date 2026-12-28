@@ -16,7 +16,8 @@ export function returnPath(value: unknown): string | null {
   // "/..//other.example" only starts with two slashes once it is tidied up.
   if (url.origin !== site || path.startsWith("//")) return null;
   // Pages to land on. Not an API answer, and not sign-in again.
-  if (/^\/(api|auth|login|register)(\/|$)/i.test(url.pathname)) return null;
+  if (/^\/(api|auth|login|register|forgot-password)(\/|$)/i.test(url.pathname))
+    return null;
   return path;
 }
 /** A link to an account page that remembers the way back. */

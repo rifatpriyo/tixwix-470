@@ -11,6 +11,8 @@ function setup() {
     signOut: vi.fn(),
     verifyOtp: vi.fn(),
     resend: vi.fn(),
+    resetPasswordForEmail: vi.fn(),
+    updateUser: vi.fn(),
   };
   return {
     auth,
@@ -37,6 +39,19 @@ describe("Authentication workflows (mocked Auth provider)", () => {
         emailRedirectTo: "https://tixwix.example/auth/callback",
       },
     });
+  });
+  it("says when the address already has an account", async () => {
+    const { auth, service } = setup();
+    // What Supabase answers with "Confirm email" on, and with it off.
+    for (const answer of [
+      { data: { session: null, user: { identities: [] } }, error: null },
+      { data: {}, error: { status: 422, code: "user_already_exists" } },
+    ]) {
+      auth.signUp.mockResolvedValue(answer);
+      await expect(
+        service.register(signup, "https://tixwix.example"),
+      ).rejects.toMatchObject({ status: 409, code: "EMAIL_TAKEN" });
+    }
   });
   it("continues immediately when email verification is disabled", async () => {
     const { auth, service } = setup();
@@ -95,6 +110,46 @@ describe("Authentication workflows (mocked Auth provider)", () => {
     auth.resend.mockResolvedValue({ error: { status: 429 } });
     await expect(service.sendCode({ email: signup.email })).rejects.toThrow(
       "wait a minute",
+    );
+  });
+  it("changes a password only after the code", async () => {
+    const { auth, service } = setup();
+    const input = {
+      email: signup.email,
+      code: "123456",
+      password: "a-new-passphrase",
+    };
+    auth.signOut.mockResolvedValue({ error: null });
+    auth.verifyOtp.mockResolvedValue({ data: {}, error: { status: 403 } });
+    await expect(service.changePassword(input)).rejects.toThrow(
+      "wrong or too old",
+    );
+    expect(auth.updateUser).not.toHaveBeenCalled();
+
+    auth.verifyOtp.mockResolvedValue({ data: { session: {} }, error: null });
+    auth.updateUser.mockResolvedValue({ error: null });
+    expect(await service.changePassword(input)).toMatchObject({
+      authenticated: true,
+    });
+    expect(auth.verifyOtp).toHaveBeenLastCalledWith({
+      email: signup.email,
+      token: "123456",
+      type: "recovery",
+    });
+    expect(auth.updateUser).toHaveBeenCalledWith({ password: input.password });
+
+    // Not saved: nobody stays signed in with half of the work done.
+    auth.updateUser.mockResolvedValue({ error: { code: "weak_password" } });
+    await expect(service.changePassword(input)).rejects.toThrow("stronger");
+    expect(auth.signOut).toHaveBeenCalledOnce();
+  });
+  it("sends a password code without saying who has an account", async () => {
+    const { auth, service } = setup();
+    auth.resetPasswordForEmail.mockResolvedValue({ error: null });
+    const known = await service.sendPasswordCode({ email: signup.email });
+    auth.resetPasswordForEmail.mockResolvedValue({ error: { status: 400 } });
+    expect(await service.sendPasswordCode({ email: signup.email })).toEqual(
+      known,
     );
   });
   it("signs out the current session and reports logout failures", async () => {
