@@ -73,10 +73,10 @@ test("a host's rule answers a question, and a refund is confirmed in the chat", 
   await expect(
     chat.getByRole("heading", { name: "Your refund" }),
   ).toBeFocused();
-  await expect(chat.getByText("processing · BDT 500")).toBeVisible();
-  // The real state, also when it changes.
-  await ready(page);
-  await button(page, "Simulate failure").click();
-  await expect(chat.getByText("failed · BDT 500")).toBeVisible();
+  // The real state, and the booking's own list says the same.
+  await expect(chat.getByText("Refunded · BDT 500")).toBeVisible();
+  await expect(
+    page.getByText("Refunded · BDT 500 · 1 ticket", { exact: true }),
+  ).toBeVisible();
   await fits(page);
 });

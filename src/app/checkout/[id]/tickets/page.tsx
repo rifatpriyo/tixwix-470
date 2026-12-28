@@ -13,7 +13,7 @@ import { AftercareService, unlessMissing } from "@/services/aftercare";
 import { showsAssistant } from "@/services/assistant";
 import { CheckoutService } from "@/services/checkout";
 import { protectedPage } from "@/services/context";
-import { bookingLook } from "@/services/event-look";
+import { eventLook } from "@/services/event-look";
 import { ReservationService } from "@/services/reservations";
 
 export const metadata = { title: "Booking tickets" };
@@ -38,15 +38,19 @@ export default async function BookingTickets({
       qr: ticket.code ? await ticketQr(ticket.code) : null,
     })),
   );
-  const [care, event, complaints, assistant] = tickets.length
+  const [care, [event, method], complaints, assistant] = tickets.length
     ? await Promise.all([
         new PostPurchaseService(new PostPurchaseRepository(db), viewer).booking(
           id,
         ),
-        bookingLook(
-          new ReservationService(new ReservationRepository(db), viewer),
-          id,
-        ),
+        // The tickets are shown without these too.
+        new ReservationService(new ReservationRepository(db), viewer)
+          .get(id)
+          .then(
+            async ({ event_id, payment }) =>
+              [await eventLook(event_id), payment?.method] as const,
+          )
+          .catch(() => [null, null] as const),
         unlessMissing(
           new AftercareService(
             new AftercareRepository(db),
@@ -55,7 +59,7 @@ export default async function BookingTickets({
         ),
         showsAssistant(db),
       ])
-    : [null, null, null, false];
+    : [null, [null, null] as const, null, false];
   return (
     <BookingTicketsView
       id={id}
@@ -65,6 +69,7 @@ export default async function BookingTickets({
       complaints={complaints}
       assistant={assistant}
       demo={demoPaymentsEnabled()}
+      method={method}
     />
   );
 }

@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Notice } from "@/components/ui/notice";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
+import { RefundSteps } from "@/components/refund-steps";
 import { listed } from "@/lib/best-seats";
 import { bdt, dhakaDate, textLang } from "@/lib/events";
+import { methodInText } from "@/lib/payment-methods";
 import {
   policyTerms,
   type BookingCare as Care,
@@ -37,14 +39,23 @@ const decisions = {
 };
 export const refundStates: Record<
   RefundRecord["state"],
-  [tone: "secondary" | "success" | "destructive" | "warning", text: string]
+  [
+    tone: "secondary" | "success" | "destructive" | "warning",
+    text: string,
+    name: string,
+  ]
 > = {
-  processing: ["secondary", "The refund is on its way."],
-  succeeded: ["success", "The refund went through. The tickets are canceled."],
-  failed: ["destructive", "The refund did not go through."],
+  processing: ["secondary", "The refund is on its way.", "Processing"],
+  succeeded: [
+    "success",
+    "The refund went through. The tickets are canceled.",
+    "Refunded",
+  ],
+  failed: ["destructive", "The refund did not go through.", "Refund failed"],
   uncertain: [
     "warning",
     "We do not know yet whether the refund went through. Someone is checking, so there is nothing for you to do.",
+    "Being checked",
   ],
 };
 
@@ -88,12 +99,16 @@ export function BookingCare({
   id,
   care,
   demo,
+  method,
   offers = {},
   passed = [],
 }: {
   id: string;
   care: Care;
+  /** Whether payments work here at all. */
   demo: boolean;
+  /** How the booking was paid, which is where a refund goes. */
+  method?: string | null;
   /** Who the tickets are waiting for that are on offer, by the ticket's id. */
   offers?: Record<string, string>;
   /** The ids of the tickets that somebody else has now. */
@@ -233,7 +248,7 @@ export function BookingCare({
         {care.mode === "voluntary" &&
           care.terms?.cutoff_hours !== undefined && (
             <p>
-              {care.terms.demo_default ? "Demo default refund policy. " : ""}
+              {care.terms.demo_default ? "Standard refund policy. " : ""}
               {policyTerms({
                 cutoff_hours: care.terms.cutoff_hours,
                 refund_percent: care.terms.refund_percent,
@@ -243,7 +258,7 @@ export function BookingCare({
           )}
         {care.mode !== "voluntary" && (
           <p>
-            Unused admissions qualify for the full amount paid.
+            Unused tickets qualify for the full amount paid.
             {care.mode === "organizer_cancel" &&
               gone.some(({ eligible }) => eligible) && (
                 <>
@@ -282,8 +297,8 @@ export function BookingCare({
               {pendingChoice
                 ? "Admissions included when declining"
                 : care.mode === "organizer_cancel"
-                  ? "Select admissions to refund"
-                  : "Select admissions to cancel"}
+                  ? "Select tickets to refund"
+                  : "Select tickets to cancel"}
             </legend>
             {care.options.map((option) => (
               <label
@@ -381,9 +396,11 @@ export function BookingCare({
                     })
                   }
                 >
-                  {pendingChoice
-                    ? "Confirm decline and refund"
-                    : "Confirm cancellation"}
+                  {busy
+                    ? "Processing refund…"
+                    : pendingChoice
+                      ? "Confirm decline and refund"
+                      : "Confirm cancellation"}
                 </Button>
                 <Button
                   size="lg"
@@ -419,16 +436,17 @@ export function BookingCare({
         <div className="space-y-5 border-t pt-6">
           <h3 className="text-xl">Refund history</h3>
           {care.refunds.map((refund) => {
-            const [tone, text] = refundStates[refund.state];
+            const [tone, text, name] = refundStates[refund.state];
+            const number = refund.items.length;
             return (
-              <article key={refund.id} className="space-y-2">
+              <article key={refund.id} className="space-y-3">
                 <Badge variant={tone} className="text-sm whitespace-normal">
-                  <p className="first-letter:uppercase">
-                    {refund.state} · {bdt(refund.amount_minor)} ·{" "}
-                    {refund.items.length}{" "}
-                    {refund.items.length === 1 ? "admission" : "admissions"}
+                  <p>
+                    {name} · {bdt(refund.amount_minor)} · {number}{" "}
+                    {number === 1 ? "ticket" : "tickets"}
                   </p>
                 </Badge>
+                <RefundSteps refund={refund} />
                 <p>
                   {text}
                   {refund.state === "failed" &&
@@ -436,58 +454,32 @@ export function BookingCare({
                       ? " Your tickets work again, and you can ask once more."
                       : " Please ask for it again above.")}
                 </p>
-                <p className="subtle">
-                  {reasons[refund.reason]} · {dhakaDate(refund.created_at)}{" "}
-                  (Asia/Dhaka)
+                <p className="subtle break-words">
+                  {reasons[refund.reason]}
+                  {refund.provider === "demo" &&
+                    refund.state !== "failed" &&
+                    ` · Back to ${methodInText(method)}`}
                 </p>
-                <ol className="space-y-1 border-l-2 pl-4">
-                  {refund.history.map((entry) => (
-                    <li key={entry.id} className="subtle break-words">
-                      <span className="capitalize">{entry.state}</span> ·{" "}
-                      {dhakaDate(entry.created_at)}
-                      {entry.provider_reference && (
-                        <span className="break-all">
-                          {" "}
-                          · {entry.provider_reference}
-                        </span>
-                      )}
-                      {entry.detail && ` · ${entry.detail}`}
-                    </li>
-                  ))}
-                </ol>
+                {refund.history.map(
+                  ({ id, detail }) =>
+                    detail && (
+                      <p key={id} className="subtle break-words">
+                        {detail}
+                      </p>
+                    ),
+                )}
                 {demo &&
                   refund.state === "processing" &&
                   refund.provider === "demo" && (
-                    <div className="space-y-2 pt-2">
-                      <p className="text-sm font-medium">
-                        This refund is a demo, so you decide how it ends.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {(["succeeded", "failed", "uncertain"] as const).map(
-                          (outcome) => (
-                            <Button
-                              key={outcome}
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() =>
-                                run({
-                                  action: "demo",
-                                  refund_id: refund.id,
-                                  outcome,
-                                })
-                              }
-                            >
-                              Simulate{" "}
-                              {outcome === "succeeded"
-                                ? "success"
-                                : outcome === "failed"
-                                  ? "failure"
-                                  : "uncertainty"}
-                            </Button>
-                          ),
-                        )}
-                      </div>
-                    </div>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        run({ action: "settle", refund_id: refund.id })
+                      }
+                    >
+                      Check refund status
+                    </Button>
                   )}
               </article>
             );

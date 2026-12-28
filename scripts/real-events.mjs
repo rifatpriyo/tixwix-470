@@ -133,13 +133,6 @@ const expo = (hall) => [
   hall,
 ];
 
-const showing =
-  "Demo listing for a course project. The film is real and was showing in Dhaka in December 2026; the organizer, showtimes, seats and prices here are made up.";
-const screening =
-  "Demo listing for a course project. The film is real; the organizer, this screening, its showtimes, seats and prices are made up.";
-const madeUp = (what) =>
-  `Demo listing for a course project. ${what}; the organizer, date, seats and prices here are made up.`;
-
 /** Days from today for a film's showtimes: many in the first weeks, then fewer. */
 const spread = [
   1, 2, 3, 4, 6, 7, 9, 10, 13, 14, 17, 20, 21, 24, 28, 31, 35, 41, 48, 54,
@@ -176,7 +169,6 @@ export function realEvents(now) {
   const film = ({ minutes, count, hours, opens = 1, ...event }) => ({
     category: "movie",
     sessions: showtimes(minutes, count, hours, opens),
-    truth: showing,
     ...event,
   });
 
@@ -290,7 +282,6 @@ export function realEvents(now) {
         "The film was shown at the International Film Festival Rotterdam in 2026. It is a quiet film with a stubborn heart.",
         "In Bangla. About 1 hour 36 minutes.",
       ],
-      truth: screening,
       poster: tickify("delupi-2", "6fa69062990f341c24abc2ebfc414d47"),
       sources: [
         "https://iffr.com/en/iffr/2026/films/delupi",
@@ -314,7 +305,6 @@ export function realEvents(now) {
         "Zahid Hasan is the man in question, with Jaya Ahsan, Chanchal Chowdhury and Aupee Karim around him. The poster says it is forbidden to watch it without your family.",
         "In Bangla. About 1 hour 52 minutes.",
       ],
-      truth: screening,
       poster: fandango("utshob-2025-240833", "Utshob.jpg"),
       sources: [
         wiki("Utshob"),
@@ -338,7 +328,6 @@ export function realEvents(now) {
         "Afran Nisho carries most of the film, with Puja Cherry and Chanchal Chowdhury.",
         "In Bangla. About 2 hours 8 minutes. Some scenes are hard to watch.",
       ],
-      truth: screening,
       poster: fandango("domm-until-the-last-breath-2026-245138", "domm.jpg"),
       sources: [
         wiki("Domm_(film)"),
@@ -362,7 +351,6 @@ export function realEvents(now) {
         "With Idhika Paul, Jisshu Sengupta and Misha Sawdagor.",
         "In Bangla. About 2 hours 19 minutes. For adults: there is a lot of violence.",
       ],
-      truth: screening,
       poster: fandango("borbaad-2025-240093", "borbaad.jpg"),
       sources: [
         wiki("Borbaad"),
@@ -385,7 +373,6 @@ export function realEvents(now) {
         "Shah Rukh Khan leads Siddharth Anand's action film, with Suhana Khan and Abhishek Bachchan beside him. It opened around the world on 24 December 2026.",
         "In Hindi. About 3 hours 17 minutes, so eat before you come.",
       ],
-      truth: screening,
       poster: fandango("king-2026-248678", "KING%20-%2027x40.jpg"),
       sources: [
         wiki("King_(2026_film)"),
@@ -408,7 +395,6 @@ export function realEvents(now) {
         "Nobody remembers Peter Parker, which makes it easier to be Spider-Man and harder to be anything else. Tom Holland returns, with Zendaya and Sadie Sink. Destin Daniel Cretton directs.",
         "In English. About 2 hours 25 minutes.",
       ],
-      truth: screening,
       poster: sony(
         "spidermanbrandnewday",
         "spidermanbrandnewday_onesheet_1400x2100_1.jpg",
@@ -435,7 +421,6 @@ export function realEvents(now) {
         "Phil Lord and Christopher Miller made the film from Andy Weir's novel. It is as much about friendship as about physics.",
         "In English. About 2 hours 36 minutes.",
       ],
-      truth: screening,
       poster: fandango(
         "project-hail-mary-2026-243816",
         "2765x4096_Theatrical-Rerelease_AW_PHM.jpg",
@@ -461,7 +446,6 @@ export function realEvents(now) {
         "The oldest story about trying to get home, on the largest scale that Christopher Nolan could find. Matt Damon is Odysseus, with Tom Holland, Anne Hathaway and Zendaya.",
         "In English. About 2 hours 53 minutes. We use the hall with the balcony, because this film wants height.",
       ],
-      truth: screening,
       poster: {
         page: "https://www.universalpictures.com/movies/the-odyssey",
         image:
@@ -492,7 +476,6 @@ export function realEvents(now) {
         "Directed by Bob Persichetti, Peter Ramsey and Rodney Rothman, with the voices of Shameik Moore, Jake Johnson and Hailee Steinfeld.",
         "In English. About 1 hour 57 minutes.",
       ],
-      truth: screening,
       poster: sony(
         "spidermanintothespiderverse",
         "spidermanintothespiderverse_onesheet_1400x2100_2026.jpg",
@@ -519,7 +502,6 @@ export function realEvents(now) {
         "With Greta Lee, Teo Yoo and John Magaro.",
         "In Korean and English, with English subtitles. About 1 hour 46 minutes.",
       ],
-      truth: screening,
       poster: a24("past-lives", "past-lives.jpg"),
       sources: [
         wiki("Past_Lives_(film)"),
@@ -543,7 +525,6 @@ export function realEvents(now) {
         "With Miles Teller, and J.K. Simmons in the part that won him an Academy Award.",
         "In English. About 1 hour 46 minutes. We play it loud.",
       ],
-      truth: screening,
       poster: sony("whiplash", "whiplash_onesheet_1400x2100_0.jpg"),
       sources: [
         wiki("Whiplash_(2014_film)"),
@@ -567,7 +548,6 @@ export function realEvents(now) {
         "With Chow Yun-fat, Michelle Yeoh and Zhang Ziyi.",
         "In Mandarin, with English subtitles. About 2 hours.",
       ],
-      truth: screening,
       poster: sony(
         "crouchingtigerhiddendragon",
         "crouchingtiger_onesheet_1400x2100_pg13.jpg",
@@ -597,8 +577,6 @@ export function realEvents(now) {
         "Twenty years after the album Hok Kolorob, Arnob brought its songs back with friends on the stage of the Ruposhi Bangla Ballroom.",
         "Sunidhi Nayak, Masha Islam and Ahmed Hasan Sunny joined the evening. It was a long evening, and all of it was indoors.",
       ],
-      truth:
-        "Demo listing for a course project. This concert took place on 27 November 2026 at InterContinental Dhaka; the organizer, seats, prices, bookings and reviews here are made up.",
       poster: tickify("hok-kolorob", "fc0856a0ce8b86a02e0ddec673065ec6"),
       sources: [
         "https://www.thedailystar.net/culture/music/news/arnob-celebrate-20-years-hok-kolorob-special-concert-4325126",
@@ -656,8 +634,6 @@ export function realEvents(now) {
         "The Romanian singer Otilia came back to Dhaka with Bilionera and her other dance hits, for one night at Courtside.",
         "Fuad Al Muqtadir shared the bill. The evening was in the open air, so people came with jackets and went home without a voice.",
       ],
-      truth:
-        "Demo listing for a course project. This concert took place on 27 November 2026 at Courtside, Madani Avenue; the organizer, places, bookings and reviews here are made up.",
       poster: tickify(
         "otilia-returns-bilionera",
         "3d66919e5a19aefa4fd1c982f9e45bd7",
@@ -700,8 +676,6 @@ export function realEvents(now) {
         "How a small book of songs travelled from Bengal to the Nobel Prize of 1913, told through music, words and poems.",
         "Azizur Rahman Tuhin and Shemonty Monjari sang and told the story in an art space with room for a small audience.",
       ],
-      truth:
-        "Demo listing for a course project. This evening took place on 4 December 2026 at Batighar Art Space, Banani; the organizer, seats, bookings and reviews here are made up.",
       poster: quicket("ds-gitanjali", 1654),
       sources: [
         "https://quicket.me/events/ds-gitanjali",
@@ -741,8 +715,6 @@ export function realEvents(now) {
         "Not quite a concert and not quite a play. Kaaktaal built an evening from their own songs, about an abandoned garden and the people who should have looked after it.",
         "One man, a guitar, a piano that answers back, and some 25 songs between light and shadow.",
       ],
-      truth:
-        "Demo listing for a course project. This show took place on 19 December 2026 at the National Library Auditorium; the organizer, seating plan, bookings and reviews here are made up.",
       poster: tickify("a-kaaktaal-emprise", "883b4be1241c4fa108633d342b2273b2"),
       sources: [
         "https://www.tbsnews.net/splash/kaaktaal-stage-musical-play-bagaan-1636711",
@@ -794,8 +766,6 @@ export function realEvents(now) {
         "Nripoti is a play by Humayun Ahmed about a ruler who does as he likes, and a people who slowly notice. Badruddoza directed this production for the theatre group Nandonik.",
         "It is a satire with a crown on: funny for as long as you do not think about it, and then not funny at all. In Bangla.",
       ],
-      truth:
-        "Demo listing for a course project. This performance took place on 7 December 2026 at the National Theatre Hall; the organizer, seats, prices, bookings and reviews here are made up.",
       poster: tickify(
         "nripoti-noya-manush",
         "6118860ae0be2f5f461a0db112e84bb3",
@@ -850,8 +820,6 @@ export function realEvents(now) {
         "An evening of qawwali and Sufi rhythms beside a rooftop pool, with Fana, The Sufi Band. Harmonium, hand claps and the winter sky.",
         "There is a small bazaar with attar, books and tea before the music starts, and a corner for children, so families can stay for the whole mehfil.",
       ],
-      truth:
-        "Demo listing for a course project. The concert, its date (8 January 2027), venue and prices are real; the organizer and the number of places here are made up, and a ticket from this site does not let you in.",
       poster: tickify("rooh-e-sukoon", "d7e6564c7a0e13b4959de144d8ae339f"),
       sources: [
         "https://tickify.live/o/tickify/rooh-e-sukoon",
@@ -879,9 +847,6 @@ export function realEvents(now) {
         "Atif Aslam, on an open stadium ground in Itahari, in the east of Nepal. Twenty years of songs that half of South Asia knows by heart.",
         "Standing places are in front of the stage. Take a warm jacket, because the evenings are cold there in winter.",
       ],
-      truth: madeUp(
-        "This concert took place on 19 December 2026 at Itahari Stadium",
-      ),
       poster: tickify(
         "atif-aslam-live-in-concert-itahari",
         "d1090e396595076af1178c7940369bb9",
@@ -907,7 +872,6 @@ export function realEvents(now) {
         "When the engines stop, the amplifiers start. Two nights of Bangladeshi rock at the motor festival in Purbachal.",
         "First night: Artcell, Cryptic Fate and Nemesis. Second night: Karnival, AvoidRafa, and Fuad and Friends.",
       ],
-      truth: madeUp("These two nights took place on 11 and 12 December 2026"),
       poster: tickify(
         "generations-on-wheels-2026",
         "f8ab6bb561490906d9232399d49068c5",
@@ -931,7 +895,6 @@ export function realEvents(now) {
         "Jonathan Demme filmed Talking Heads at the Pantages Theatre in Hollywood in December 1983. This is a film of the concert, not the band in person.",
         "About 1 hour 28 minutes. Dancing in the aisles is allowed.",
       ],
-      truth: madeUp("The concert film of 1984 is real"),
       poster: a24(
         "stop-making-sense",
         "theatrical_poster_Stop_Making_Sense.jpg",
@@ -955,7 +918,6 @@ export function realEvents(now) {
         "The band Wishlist plays songs of its own that most people have not heard yet, up close, at Jatra Biroti.",
         "Guests come and go through the evening: Alex & The Monsters, Iyman & Wrivu, Labonya and Adon.",
       ],
-      truth: madeUp("This concert took place on 18 December 2026"),
       poster: tickify(
         "wishlist-originals-live-7842e2eeefb520b0",
         "5676313e83400badabc4f5d69f4f9200",
@@ -979,7 +941,6 @@ export function realEvents(now) {
         "A tribute to Mohiner Ghoraguli, the Kolkata band whose songs found their listeners a generation late and never let them go.",
         "Tapesh Chakraborty and Aseer Arman sing. The name means songs for going home.",
       ],
-      truth: madeUp("This concert took place on 18 December 2026"),
       poster: tickify(
         "in-the-zone-presents-ghore-pherar-gaan",
         "91d085ab7fbdf67b71840866d689ce58",
@@ -1003,7 +964,6 @@ export function realEvents(now) {
         "Songs of Baul Abdur Rahman, from the wetlands of Bhati Bangla, in his own words and melodies.",
         "Kotha Diya Jao Re Bondhu Ashibay means: give me your word, friend, that you will come. This listing is for people who like to hear the words as much as the tune.",
       ],
-      truth: madeUp("This evening took place on 4 December 2026"),
       poster: tickify("kotha-diya-jaore", "07523bac00ac729aac3dd112bb403be6"),
       sources: [
         "https://tickify.live/o/tickify/kotha-diya-jaore",
@@ -1024,9 +984,6 @@ export function realEvents(now) {
         "Music, art, food and workshops on one ground, with concerts in the evening. Pritom Hasan and Blue Jeans were among the names of the 2026 edition.",
         "One ticket is good for one day. Come in the afternoon for the stalls, and stay for the stage.",
       ],
-      truth: madeUp(
-        "The festival took place at the end of October 2026 at Gulshan Shooting Club",
-      ),
       poster: tickify(
         "dhaka-socials-the-autumn-fest-2026",
         "ad76d8e2a89f9a80beb26229b44d7d9c",
@@ -1054,8 +1011,6 @@ export function realEvents(now) {
         "Bonbibi watches over the people who go into the Sundarbans for honey, fish and wood. Folklore Expedition Bangladesh reads her old verse tale again, through the eyes of women.",
         "The evening mixes reading, storytelling and talk. The group's book of research on Bonbibi is on sale at the door. In Bangla.",
       ],
-      truth:
-        "Demo listing for a course project. The show, its date (15 January 2027), venue and prices are real; the organizer and the number of places here are made up, and a ticket from this site does not let you in.",
       poster: tickify("dohai-ma-bonbibi", "93145b9d8d39ec3a6126a31560612236"),
       sources: [
         "https://tickify.live/o/tickify/dohai-ma-bonbibi",
@@ -1078,7 +1033,6 @@ export function realEvents(now) {
         "Pake Bipake is a play by Manoj Mitra, and the 43rd production of Padatik Natya Sangsad. Sanjib Kumar Dey directs.",
         "On a moonless night a simple man runs towards a lantern for help, and tells a silent stranger what he thinks of the landlord. In Bangla.",
       ],
-      truth: madeUp("This performance took place on 21 December 2026"),
       poster: tickify("pake-bipake", "eb04426dfdbf905890223ddb4ff61c46"),
       sources: [
         "https://www.bssnews.net/news/386491",
@@ -1107,9 +1061,6 @@ export function realEvents(now) {
         "Stand-up in a hotel ballroom, with dinner. Amin Hannan and K. Jubayer take the microphone, and then the band Blue Jeans takes over.",
         "You sit in rows for the comedy. The first row is for brave people.",
       ],
-      truth: madeUp(
-        "This show took place on 3 December 2026 at Crowne Plaza Dhaka Gulshan",
-      ),
       poster: tickify("laughs-in-luxury", "f81b901a051286fb0db115fc61add8c7"),
       sources: [
         "https://ibtbd.net/crowne-plaza-presents-laughs-in-luxury",
@@ -1134,7 +1085,6 @@ export function realEvents(now) {
         "Five leads of the first Broadway cast came back for it, among them Reeve Carney, Eva Noblezada and André De Shields. Brett Sullivan directed the film.",
         "In English. About 2 hours 21 minutes. This is a film of the show, not the cast in person.",
       ],
-      truth: madeUp("The filmed show is real"),
       poster: fandango(
         "hadestown-the-musical-2026-245859",
         "Hadestown_Poster_1.jpg",
@@ -1162,7 +1112,6 @@ export function realEvents(now) {
         "Jonathan Groff, Daniel Radcliffe and Lindsay Mendez lead Maria Friedman's Broadway production, filmed with an audience.",
         "In English. About 2 hours 30 minutes. This is a film of the show, not the cast in person.",
       ],
-      truth: madeUp("The filmed show is real"),
       poster: fandango(
         "merrily-we-roll-along-2025-242385",
         "SONY-MWMI-08_FathomExhibitorAssets_TicketingThumbnailGeneral_1000x1480_jpg.jpg",
@@ -1188,7 +1137,6 @@ export function realEvents(now) {
         "Two football matches with one ticket, from the first day of the SAFF Championship 2026. Bangladesh met Bhutan in front of a home crowd, and India played Pakistan.",
         "Your seat is numbered. The West stand costs more than the East stand, and the pitch is the same size from both.",
       ],
-      truth: madeUp("These matches were played on 5 November 2026"),
       poster: tickify(
         "saff-2026-matchday-1",
         "7ea396e8b62105a01dc0260ba763a951",
@@ -1227,7 +1175,6 @@ export function realEvents(now) {
         "India against Bhutan, then Pakistan against Bangladesh: two semi-finals of the SAFF Championship 2026 on one evening.",
         "Both were decided by a single goal. One ticket is good for both matches.",
       ],
-      truth: madeUp("These matches were played on 14 November 2026"),
       poster: tickify(
         "saff-2026-semi-finals",
         "0f1ee033c232ed1f2a3fbdd0d70d3131",
@@ -1253,7 +1200,6 @@ export function realEvents(now) {
         "The last match of the SAFF Championship 2026, under the lights of the National Stadium. India beat Pakistan 2-1.",
         "Gates open ninety minutes before the kick-off. Flags are welcome, drums stay outside.",
       ],
-      truth: madeUp("The final was played on 17 November 2026"),
       poster: tickify("saff-2026-final", "aa69f95c4acf55261f05d2472afdc1ed"),
       sources: [
         wiki("2026_SAFF_Championship"),
@@ -1276,7 +1222,6 @@ export function realEvents(now) {
         "Eight mixed martial arts bouts in one evening, and live rock music on the same night. KHAR is a fight series from Dhaka with fighters from gyms across the country.",
         "You choose your own seat inside the area on your ticket, so early guests sit closest to the cage.",
       ],
-      truth: madeUp("This fight night took place on 18 December 2026"),
       poster: quicket("khar-14", 1657),
       sources: [
         "https://www.thedailystar.net/culture/entertainment/news/more-fight-night-inside-khars-bid-build-bangladeshs-mma-movement-4240021",
@@ -1300,8 +1245,6 @@ export function realEvents(now) {
         "A run around the water at Hatirjheel, before the city wakes up. Choose 21.1 km or 7.5 km. The race village is at the amphitheatre.",
         "Runners get a chip for the time, a jersey, a medal and breakfast.",
       ],
-      truth:
-        "Demo listing for a course project. The race, its date (23 January 2027), venue and prices are real; the organizer and the number of places here are made up, and a ticket from this site does not let you start.",
       poster: tickify(
         "university-of-scholars-half-marathon-season-1",
         "76899121508164a94734df24ea30cf4a",
@@ -1328,7 +1271,6 @@ export function realEvents(now) {
         "Cars against the clock on the ground in Purbachal, with gymkhana and rallycross as well. It is the sporting half of the Generations on Wheels festival.",
         "This ticket is for watching. Bring something for your ears.",
       ],
-      truth: madeUp("The motor festival took place on 11 and 12 December 2026"),
       poster: tickify(
         "shell-helix-presents-generations-on-wheels-2026-motorsport",
         "c9fe77506edc1a1f79070d503d3d909f",
@@ -1342,9 +1284,9 @@ export function realEvents(now) {
       tickets: [["Spectator", 300, 150]],
       sales: [0.03],
     },
-  ].map(({ about, truth, ...event }) => ({
+  ].map(({ about, ...event }) => ({
     ...event,
-    description: [...about, truth].join("\n\n"),
+    description: about.join("\n\n"),
   }));
 }
 

@@ -423,7 +423,7 @@ function PolicyForm({
           <p className="font-medium">
             {same
               ? policy.demo_default
-                ? "In use now, the demo default"
+                ? "In use now, the standard policy"
                 : `In use now, version ${policy.version}`
               : "What customers will read at checkout"}
           </p>

@@ -13,6 +13,7 @@ export function BookingTicketsView({
   cards,
   care,
   demo,
+  method,
   event,
   complaints = null,
   assistant = false,
@@ -20,7 +21,10 @@ export function BookingTicketsView({
   id: string;
   cards: TicketCard[];
   care: Care | null;
+  /** Whether payments work here at all. */
   demo: boolean;
+  /** How it was paid. */
+  method?: string | null;
   /** Null when the event is no longer public. */
   event: EventLook | null;
   /** Null on a database without them. */
@@ -49,6 +53,7 @@ export function BookingTicketsView({
       id={id}
       care={care}
       demo={demo}
+      method={method}
       passed={cards.flatMap(({ ticket: { id, status, transfer } }) =>
         status === "passed_on" || transfer?.passed_to ? [id] : [],
       )}
@@ -71,6 +76,14 @@ export function BookingTicketsView({
     <TicketPage
       cards={cards}
       event={event}
+      about={
+        <Link
+          href={`/checkout/${id}/receipt`}
+          className="text-link mt-1 inline-flex min-h-9 items-center text-sm"
+        >
+          View receipt
+        </Link>
+      }
       declined={care?.schedule?.decision === "declined"}
       before={urgent && options}
       after={

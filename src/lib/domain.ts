@@ -19,7 +19,15 @@ import type {
   Visit,
 } from "./ratings";
 import type { GuestList, Invitation } from "./guests";
-import type { Earnings, Payout, Settlement, SettlementList } from "./payouts";
+import type {
+  Earnings,
+  Payout,
+  PayoutAccount,
+  PayoutDetails,
+  Settlement,
+  SettlementList,
+  SettlementSummary,
+} from "./payouts";
 import type {
   AdminComplaint,
   BuyerComplaint,
@@ -366,6 +374,33 @@ export type Database = {
       respond_to_invitation: {
         Args: { p_id: string; p_action: "accept" | "decline" };
         Returns: Invitation;
+      };
+      /** These six come with 20270103090000_payments_and_payouts.sql. */
+      choose_payment_method: {
+        Args: { p_booking: string; p_attempt: string; p_method: string };
+        Returns: PaymentAttempt;
+      };
+      payout_account: {
+        Args: Record<never, never>;
+        Returns: { account: PayoutAccount | null };
+      };
+      save_payout_account: {
+        Args: {
+          p_kind: PayoutAccount["kind"];
+          p_holder: string;
+          p_provider: string;
+          p_last4: string;
+        };
+        Returns: { account: PayoutAccount | null };
+      };
+      request_payout_to_account: {
+        Args: { p_amount: number | null };
+        Returns: Payout;
+      };
+      payout_details: { Args: { p_id: string }; Returns: PayoutDetails };
+      settlement_summary: {
+        Args: Record<never, never>;
+        Returns: SettlementSummary;
       };
       /** These five come with 20261229090000_host_payouts.sql. */
       platform_fee_percent: { Args: Record<never, never>; Returns: number };

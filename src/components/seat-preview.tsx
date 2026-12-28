@@ -623,8 +623,7 @@ export default function SeatPreview({
           <div className="max-w-prose space-y-1 text-sm">
             <p>
               Approximate audience view from {sitting.seat.section}{" "}
-              {sitting.seat.label}. This model illustrates the demo hall;
-              sightlines may vary.
+              {sitting.seat.label}. The real hall can look different.
             </p>
             <p className="text-muted-foreground">
               {sitting.facts.text}

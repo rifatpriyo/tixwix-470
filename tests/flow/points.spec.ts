@@ -4,6 +4,7 @@ import {
   button,
   fits,
   onlyTheStandIn,
+  payNow,
   person,
   ready,
   seed,
@@ -59,11 +60,15 @@ test("points are earned, pay for a part of the next booking and follow its refun
   await fits(page);
 
   await page.getByLabel("I accept the refund policy above.").check();
-  await button(page, "Start demo payment").click();
-  await button(page, "Simulate failure").click();
-  await expect(page.getByText("Demo payment failed")).toBeVisible();
-  await button(page, "Retry demo payment").click();
-  await button(page, "Simulate success").click();
+  await button(page, "Continue to payment").click();
+  await page.getByRole("tab", { name: "Mobile wallet" }).click();
+  await page.getByRole("radio", { name: /Wallet ending 0009/ }).check();
+  await payNow(page).click();
+  await expect(
+    page.getByText("This wallet does not have enough balance."),
+  ).toBeVisible();
+  await button(page, "Try another way to pay").click();
+  await payNow(page).click();
   await expect(
     page.getByRole("heading", { name: "Your tickets are ready" }),
   ).toBeVisible();

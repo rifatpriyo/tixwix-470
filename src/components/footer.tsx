@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { testMode } from "@/lib/test-mode";
 
 const columns = [
   {
@@ -24,14 +25,22 @@ const columns = [
     title: "For organizers",
     links: [["Apply to host", "/dashboard/host-application"]],
   },
+  {
+    title: "Support",
+    links: [
+      ["Help", "/help"],
+      ["Terms", "/terms"],
+      ["Privacy", "/privacy"],
+    ],
+  },
 ];
 
 export function Footer() {
   return (
     <footer className="mt-10 border-t bg-card">
       <div className="mx-auto max-w-(--site-width) px-4 py-10 sm:px-8">
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div className="col-span-2 sm:col-span-1">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">
+          <div className="col-span-full lg:col-span-1">
             <Logo />
             <p className="mt-3 max-w-56 text-sm text-muted-foreground">
               Tickets for concerts, movies, comedy and sports in Bangladesh.
@@ -56,8 +65,7 @@ export function Footer() {
           ))}
         </div>
         <p className="mt-8 border-t pt-5 text-sm text-muted-foreground">
-          TixWix is a CSE470 course project. Payments are a demo and take no
-          real money.
+          {testMode.site}
         </p>
       </div>
     </footer>

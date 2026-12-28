@@ -65,11 +65,11 @@ function RefundStep({
   const options = care.options.filter(({ eligible }) => eligible);
   const chosen = options.filter(({ id }) => all || picked.includes(id));
   if (made) {
-    const [tone, words] = refundStates[made.state];
+    const [tone, words, name] = refundStates[made.state];
     return (
       <Step title="Your refund" now={made.state}>
-        <Badge variant={tone} className="text-sm first-letter:uppercase">
-          {made.state} · {bdt(made.amount_minor)}
+        <Badge variant={tone} className="text-sm">
+          {name} · {bdt(made.amount_minor)}
         </Badge>
         <p>{words}</p>
         <Button type="button" variant="outline" onClick={onClose}>

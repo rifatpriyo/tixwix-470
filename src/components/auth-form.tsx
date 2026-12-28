@@ -66,8 +66,8 @@ export function AuthForm({
       {next && <input type="hidden" name="next" value={next} />}
       {!configured && (
         <Notice role="status">
-          Account services are awaiting setup. Registration and sign in will be
-          available once Supabase is connected.
+          Creating an account and signing in are not available yet. Please come
+          back later.
         </Notice>
       )}
       {register && (
@@ -83,8 +83,12 @@ export function AuthForm({
       <Field
         name="email"
         label="Email address"
-        type="email"
-        autoComplete="email"
+        // Signing in also takes a name, which the browser's own check refuses.
+        type={register ? "email" : "text"}
+        inputMode="email"
+        autoComplete={register ? "email" : "username"}
+        autoCapitalize="none"
+        spellCheck={false}
         required
         maxLength={254}
         error={result.fields?.email}

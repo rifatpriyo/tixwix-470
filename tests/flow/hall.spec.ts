@@ -3,6 +3,7 @@ import {
   another,
   button,
   onlyTheStandIn,
+  payNow,
   person,
   seed,
   signIn,
@@ -86,9 +87,9 @@ test("a hall of 400 seats is made, reviewed, booked and checked in", async ({
     .check();
   await expect(buyer.getByRole("main")).toContainText("Balcony B7");
   await expect(buyer.getByRole("main")).toContainText("BDT 550");
-  await button(buyer, "Start demo payment").click();
-  await button(buyer, "Simulate success").click();
-  await expect(buyer.getByText("Demo payment confirmed")).toBeVisible();
+  await button(buyer, "Continue to payment").click();
+  await payNow(buyer).click();
+  await expect(buyer.getByText("Payment confirmed")).toBeVisible();
   const booking = new URL(buyer.url()).pathname.split("/")[2];
   const { tickets } = await (
     await buyer.request.get(`/api/reservations/${booking}/tickets`)

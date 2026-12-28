@@ -22,7 +22,7 @@ import {
   ownInLab,
 } from "./review-fixtures";
 import { inviteSchema } from "@/lib/guest-schemas";
-import { settlementSchema } from "@/lib/payout-schemas";
+import { payoutAccountSchema, settlementSchema } from "@/lib/payout-schemas";
 import { labInvitation } from "./guest-fixtures";
 import { labEarnings, labSettlements } from "./payout-fixtures";
 import { offerSchema } from "@/lib/transfer-schemas";
@@ -296,7 +296,7 @@ export function work(
   const asked = new URLSearchParams(page.search).get("answer");
   const sent = () => JSON.parse(String(init?.body));
   const area = path.match(
-    /^\/api\/(host\/events|host\/invitations|host\/payouts|invitations|manage\/events|admin|admission|notifications|tickets|transfers|me\/reviews|reviews)(\/|$)/,
+    /^\/api\/(host\/events|host\/invitations|host\/payouts|host\/payout-account|invitations|manage\/events|admin|admission|notifications|tickets|transfers|me\/reviews|reviews)(\/|$)/,
   );
   if (!area) return null;
   if (asked === "offline") return Promise.reject(new TypeError("No network"));
@@ -319,6 +319,19 @@ export function work(
     return decided(path.split("/").at(-1)!, sent());
   if (/^\/api\/(host\/)?invitations\/|\/guests$/.test(path))
     return guests(path, sent());
+  if (path === "/api/host/payout-account") {
+    const checked = payoutAccountSchema.safeParse(sent());
+    if (!checked.success)
+      return json(
+        {
+          error: "Check the highlighted fields.",
+          fields: fieldErrors(checked.error.issues),
+        },
+        422,
+      );
+    tellPage("lab:account", checked.data);
+    return json({ account: checked.data });
+  }
   if (path === "/api/host/payouts") {
     tellPage("lab:payout");
     const { payable } = labEarnings("usual").parts;

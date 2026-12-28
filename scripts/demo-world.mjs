@@ -328,7 +328,7 @@ export async function fillWorld(standIn, site) {
   for (const [index, film] of films.entries())
     events[film.key] = await publish(people.host, {
       title: film.title,
-      description: `${film.text}\n\nDemo listing for a course project. The film, cinema and prices are made up.`,
+      description: film.text,
       category: "movie",
       venue: [
         "Lantern Cinema",
@@ -346,7 +346,7 @@ export async function fillWorld(standIn, site) {
   events["the-last-ferry"] = await publish(people.host, {
     title: "Two Storeys High",
     description:
-      "A play in two acts about one night on a river crossing, with live music from the wings.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+      "A play in two acts about one night on a river crossing, with live music from the wings.",
     category: "other",
     venue: ["Meghna Hall", "Shahbagh", "Dhaka"],
     sessions: [at(3, 19, 120), at(4, 19, 120)],
@@ -391,8 +391,7 @@ export async function fillWorld(standIn, site) {
   });
   events["supper-club"] = await publish(people.host, {
     title: "Supper Club Trio",
-    description:
-      "A jazz trio in a very small room. Four places.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+    description: "A jazz trio in a very small room. Four places.",
     category: "concert",
     venue: ["Basement 27", "Road 11, Banani", "Dhaka"],
     sessions: [at(6, 20, 90)],
@@ -405,8 +404,7 @@ export async function fillWorld(standIn, site) {
   const evenings = [at(10, 18, 90), at(10, 20, 90)];
   events.sales = await publish(people.host, {
     title: "Courtyard Songs",
-    description:
-      "Two short concerts in one evening.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+    description: "Two short concerts in one evening.",
     category: "concert",
     venue: ["Banyan Courtyard", "Lake Road, Gulshan", "Dhaka", "Hall 2"],
     sessions: evenings.slice(0, 1),
@@ -436,8 +434,7 @@ export async function fillWorld(standIn, site) {
   // Only for guests: one has accepted, one can still answer and one declined.
   events.private = await publish(people.host, {
     title: "Friends of the House",
-    description:
-      "New songs for people who have been here before.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+    description: "New songs for people who have been here before.",
     category: "concert",
     venue: ["Basement 27", "Road 11, Banani", "Dhaka"],
     // On the 8th day the room has a comedy night.
@@ -566,7 +563,7 @@ export async function fillWorld(standIn, site) {
     });
     return reservation;
   };
-  const pay = async (person, booking, outcome = "succeeded") => {
+  const pay = async (person, booking, method = "card_4242") => {
     const { attempt } = await person.api(
       `reservations/${booking.id}/payment-attempts`,
       {
@@ -576,30 +573,50 @@ export async function fillWorld(standIn, site) {
       },
     );
     await person.api(
-      `reservations/${booking.id}/payment-attempts/${attempt.id}/demo`,
-      { outcome },
+      `reservations/${booking.id}/payment-attempts/${attempt.id}/pay`,
+      { method },
     );
     return booking;
   };
-  const refund = async (person, booking, count, outcome) => {
+  /** The site sends the money back at once. For a result that nobody is sure of,
+      this asks the database, and then says so as the payment company would. */
+  const refund = async (person, booking, count, uncertain = false) => {
     const path = `reservations/${booking.id}/care`;
     const { care } = await person.api(path);
     const chosen = care.options.filter((o) => o.eligible).slice(0, count);
-    await person.api(path, {
-      action: "refund",
-      idempotency_key: randomUUID(),
-      ticket_ids: chosen.map(({ id }) => id),
-      mode: care.mode,
-      amount_minor: chosen.reduce((sum, o) => sum + o.refund_minor, 0),
-      change_id: care.schedule?.id ?? null,
-    });
-    const { care: after } = await person.api(path);
-    if (outcome)
-      await person.api(path, {
-        action: "demo",
-        refund_id: after.refunds.find(({ state }) => state !== "succeeded").id,
-        outcome,
+    const change_id = care.schedule?.id ?? null;
+    const amount_minor = chosen.reduce((sum, o) => sum + o.refund_minor, 0);
+    const ticket_ids = chosen.map(({ id }) => id);
+    if (!uncertain)
+      return person.api(path, {
+        action: "refund",
+        idempotency_key: randomUUID(),
+        ticket_ids,
+        mode: care.mode,
+        amount_minor,
+        change_id,
       });
+    const { id } = unwrap(
+      "Ask for a refund",
+      await person.db.rpc("request_refund", {
+        p_booking: booking.id,
+        p_key: randomUUID(),
+        p_tickets: ticket_ids,
+        p_mode: care.mode,
+        p_amount: amount_minor,
+        p_change: change_id,
+      }),
+    );
+    unwrap(
+      "Leave it uncertain",
+      await service.rpc("record_refund_callback", {
+        p_reference: randomUUID(),
+        p_refund: id,
+        p_amount: amount_minor,
+        p_currency: "BDT",
+        p_outcome: "uncertain",
+      }),
+    );
   };
   /** The host calls a session off or moves it. */
   const change = async (person, event, action, days, reason) => {
@@ -684,12 +701,12 @@ export async function fillWorld(standIn, site) {
     category_id: club.categories[0].id,
     quantity: 1,
   });
-  await refund(customer, bookings.kites, 1, "succeeded");
+  await refund(customer, bookings.kites, 1);
   bookings.fair = await pay(
     guest,
     await hold(guest, events["kite-day"], { tickets: 3 }),
   );
-  await refund(guest, bookings.fair, 1, "uncertain");
+  await refund(guest, bookings.fair, 1, true);
   bookings.moved = await pay(
     customer,
     await hold(customer, events["strings-after-dark"], { seats: ["B5", "B6"] }),
@@ -755,7 +772,7 @@ export async function fillWorld(standIn, site) {
   ]);
   await past(3, "last-ferry-to-barishal", ["F2", "F3"]);
   // Paid back today for a sale of 26 days ago.
-  await refund(regular, bookings.early, 1, "succeeded");
+  await refund(regular, bookings.early, 1);
   // The doors are open early for four people.
   for (const [person, booking] of [
     [regular, bookings.early],
@@ -776,7 +793,7 @@ export async function fillWorld(standIn, site) {
   events.over = await publish(people.host, {
     title: "Courtyard Unplugged",
     description:
-      "Songs without a stage, in a courtyard with string lights. Bring a cushion.\n\nDemo listing for a course project. The event, venue and prices are made up.",
+      "Songs without a stage, in a courtyard with string lights. Bring a cushion.",
     category: "concert",
     venue: ["Banyan Courtyard", "Lake Road, Gulshan", "Dhaka"],
     sessions: [at(2, 19, 120)],
@@ -823,12 +840,21 @@ export async function fillWorld(standIn, site) {
   });
   if (!ended.ok) throw new Error(`End an event: ${ended.status}`);
   // Its money can be paid now. The first request was rejected, one waits.
-  const { payout } = await people.host.api("host/payouts", {});
+  await people.host.api("host/payout-account", {
+    kind: "bank",
+    holder: names.host,
+    provider: "City Bank",
+    last4: "4821",
+  });
+  const { earnings } = await people.host.api("host/earnings");
+  const { amount_minor } = earnings.parts.payable;
+  const { payout } = await people.host.api("host/payouts", { amount_minor });
   await admin.api(`admin/settlements/${payout.id}`, {
     action: "reject",
     note: "The account name is not the one of the organizer.",
   });
-  await people.host.api("host/payouts", {});
+  const again = await people.host.api("host/payouts", { amount_minor });
+  const payouts = { rejected: payout, requested: again.payout };
   // Nusrat has not written yet. One review is reported and one is hidden.
   const write = async (person, stars, body) => {
     const { review } = await person.api("me/reviews", {
@@ -946,5 +972,5 @@ export async function fillWorld(standIn, site) {
   bookings.hold = await hold(customer, events["monsoon-static"], {
     seats: ["D5", "D6"],
   });
-  return { events, bookings, offers, people, work };
+  return { events, bookings, offers, payouts, people, work };
 }

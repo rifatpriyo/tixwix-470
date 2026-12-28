@@ -225,10 +225,13 @@ export function plainMoney(minor: number) {
 }
 /** A spreadsheet runs a text that starts like a formula. An apostrophe before it
     keeps it a text. Never use this for numbers: -500.00 has to stay one. */
-const textCell = (text: string) =>
+export const textCell = (text: string) =>
   `"${(/^\s*[=+\-@]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
-const when = (value: string | null) =>
-  value ? dhakaInput(value).replace("T", " ") : "";
+export const whenCell = (value: string | null) =>
+  textCell(value ? dhakaInput(value).replace("T", " ") : "");
+/** Lines of cells as a file. Excel reads Bangla only after a byte order mark. */
+export const csvFile = (columns: string[], lines: string[][]) =>
+  `\uFEFF${[columns.map(textCell), ...lines, []].map((line) => line.join(",")).join("\r\n")}`;
 const kinds = { sale: "Sale", refund: "Refund", check_in: "Check-in" };
 const columns = [
   "When (Asia/Dhaka)",
@@ -246,26 +249,23 @@ const columns = [
 export function reportFile(rows: ReportRow[]) {
   const amount = (minor: number | null) =>
     minor === null ? "" : plainMoney(minor);
-  const lines = rows.map((row) =>
-    [
-      textCell(when(row.at)),
-      textCell(kinds[row.kind]),
-      textCell(row.event_title),
-      textCell(when(row.starts_at)),
-      textCell(row.category_name),
-      // A ticket without a seat has the name of its type as its label.
-      textCell(
-        row.label === row.category_name
-          ? `Admission ${row.admission_number}`
-          : row.label,
-      ),
-      amount(row.price_minor),
-      amount(row.discount_minor),
-      amount(row.amount_minor),
-    ].join(","),
-  );
-  // Excel reads Bangla only after a byte order mark.
-  return `\uFEFF${[columns.map(textCell).join(","), ...lines, ""].join("\r\n")}`;
+  const lines = rows.map((row) => [
+    whenCell(row.at),
+    textCell(kinds[row.kind]),
+    textCell(row.event_title),
+    whenCell(row.starts_at),
+    textCell(row.category_name),
+    // A ticket without a seat has the name of its type as its label.
+    textCell(
+      row.label === row.category_name
+        ? `Admission ${row.admission_number}`
+        : row.label,
+    ),
+    amount(row.price_minor),
+    amount(row.discount_minor),
+    amount(row.amount_minor),
+  ]);
+  return csvFile(columns, lines);
 }
 export const reportFileName = ({ from, to }: Period) =>
   `tixwix-${from}-to-${to}.csv`;

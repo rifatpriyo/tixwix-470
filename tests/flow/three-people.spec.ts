@@ -211,7 +211,6 @@ test("only the organizer's cancellation lets the buyer refund a ticket that was 
     buyer.getByText("Organizer cancellation · 2 selected · BDT 1,000 refund"),
   ).toBeVisible();
   await button(buyer, "Confirm cancellation").click();
-  await button(buyer, "Simulate success").click();
   await expect(buyer.getByText("The refund went through.")).toBeVisible();
   await fits(buyer);
 });
@@ -270,7 +269,6 @@ test("a moved session asks the buyer about their own ticket and nobody else", as
     buyer.getByText("Declined reschedule · 1 selected · BDT 500 refund"),
   ).toBeVisible();
   await button(buyer, "Confirm decline and refund").click();
-  await button(buyer, "Simulate success").click();
   await expect(buyer.getByText("The refund went through.")).toBeVisible();
   await expect(card(buyer, "Main C1")).toContainText("Canceled");
   await expect(card(buyer, "Main C2")).toContainText("Passed on");
@@ -358,7 +356,7 @@ test("says that it is too late when the ticket was used or refunded meanwhile", 
     buyer.getByText(`Your offer to ${api.friend.email} ends too.`),
   ).toBeVisible();
   await button(buyer, "Confirm cancellation").click();
-  await expect(button(buyer, "Simulate success")).toBeVisible();
+  await expect(buyer.getByText("The refund went through.")).toBeVisible();
 
   for (const [tab] of open) {
     await button(tab, "Accept ticket").click();

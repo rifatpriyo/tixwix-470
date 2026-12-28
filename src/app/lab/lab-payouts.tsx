@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { EarningsView } from "@/components/screens/earnings-view";
 import { SettlementsView } from "@/components/screens/settlements-view";
-import type { EarningFigures, Earnings, Settlement } from "@/lib/payouts";
+import type {
+  EarningFigures,
+  Earnings,
+  PayoutAccount,
+  Settlement,
+} from "@/lib/payouts";
+import { labSummary } from "./payout-fixtures";
 
 const none: EarningFigures = {
   sales_minor: 0,
@@ -19,8 +25,21 @@ const plus = (a: EarningFigures, b: EarningFigures): EarningFigures => ({
 });
 
 /** Earnings with a button that works: the money moves to what is requested. */
-export function LabEarningsPage({ first }: { first: Earnings }) {
+export function LabEarningsPage({
+  first,
+  account: before,
+}: {
+  first: Earnings;
+  account: PayoutAccount | null;
+}) {
   const [earnings, setEarnings] = useState(first);
+  const [account, setAccount] = useState(before);
+  useEffect(() => {
+    const next = (event: Event) =>
+      setAccount((event as CustomEvent<PayoutAccount>).detail);
+    window.addEventListener("lab:account", next);
+    return () => window.removeEventListener("lab:account", next);
+  }, []);
   useEffect(() => {
     const next = () =>
       setEarnings(({ parts, payouts, ...rest }) => ({
@@ -33,7 +52,7 @@ export function LabEarningsPage({ first }: { first: Earnings }) {
         payouts: [
           {
             ...parts.payable,
-            id: "new",
+            id: "1ab00000-0000-4000-8000-000000000099",
             state: "requested",
             fee_percent: rest.fee_percent,
             requested_at: new Date().toISOString(),
@@ -47,7 +66,7 @@ export function LabEarningsPage({ first }: { first: Earnings }) {
     window.addEventListener("lab:payout", next);
     return () => window.removeEventListener("lab:payout", next);
   }, []);
-  return <EarningsView earnings={earnings} />;
+  return <EarningsView earnings={earnings} account={account} />;
 }
 
 /** The queue. A payout leaves it once it is decided. */
@@ -61,5 +80,11 @@ export function LabSettlements({ first }: { first: Settlement[] }) {
     window.addEventListener("lab:settlement", next);
     return () => window.removeEventListener("lab:settlement", next);
   }, []);
-  return <SettlementsView settlements={settlements} list="requested" />;
+  return (
+    <SettlementsView
+      settlements={settlements}
+      summary={labSummary}
+      list="requested"
+    />
+  );
 }

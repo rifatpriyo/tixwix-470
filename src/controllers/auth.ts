@@ -25,7 +25,7 @@ async function service() {
   if (!supabaseConfigured())
     throw new AppError(
       503,
-      "Account services are not configured yet. Please try again after setup.",
+      "Accounts are not available yet. Please try again later.",
       "SETUP_REQUIRED",
     );
   return new AuthService(await serverClient());

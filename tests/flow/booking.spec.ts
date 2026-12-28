@@ -4,6 +4,7 @@ import {
   button,
   fits,
   onlyTheStandIn,
+  payNow,
   person,
   scan,
   seat,
@@ -75,19 +76,21 @@ test("books, pays, shows a ticket and refunds it with the keyboard alone", async
   await expect(page.getByText("Status: pending")).toBeVisible();
   await expect(page.getByRole("timer")).toHaveText(/^(10:00|9:\d\d)$/);
   await use(page, pay(page), "Space");
-  await use(page, button(page, "Start demo payment"));
+  await use(page, button(page, "Continue to payment"));
+  const ways = page.getByRole("heading", { name: "How do you want to pay?" });
+  await expect(ways).toBeFocused();
+  await reach(page, page.getByRole("radio", { name: /Card ending 4242/ }));
+  await page.keyboard.press("ArrowDown");
   await expect(
-    page.getByRole("heading", { name: "How should the demo payment end?" }),
-  ).toBeFocused();
-  await use(page, button(page, "Simulate failure"));
+    page.getByRole("radio", { name: /Card ending 0002/ }),
+  ).toBeChecked();
+  await use(page, payNow(page));
   await expect(page.locator("[data-slot=notice]:focus")).toContainText(
-    "Demo payment failed",
+    "The bank declined this card.",
   );
-  await use(page, button(page, "Retry demo payment"));
-  await expect(
-    page.getByRole("heading", { name: "How should the demo payment end?" }),
-  ).toBeFocused();
-  await use(page, button(page, "Simulate success"));
+  await use(page, button(page, "Try another way to pay"));
+  await expect(ways).toBeFocused();
+  await use(page, payNow(page));
   await expect(
     page.getByRole("heading", { name: "Your tickets are ready" }),
   ).toBeFocused();
@@ -115,11 +118,10 @@ test("books, pays, shows a ticket and refunds it with the keyboard alone", async
     page.getByRole("heading", { name: "Cancel 1 ticket?" }),
   ).toBeFocused();
   await use(page, button(page, "Confirm cancellation"));
-  await expect(page.getByText("Refund in progress")).toBeVisible();
-  await use(page, button(page, "Simulate success"));
   await expect(
-    page.getByText("succeeded · BDT 500 · 1 admission", { exact: true }),
+    page.getByText("Refunded · BDT 500 · 1 ticket", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByText(/Back to card ending 4242/)).toBeVisible();
   await expect(page.getByRole("img", { name: /^Admission QR/ })).toHaveCount(1);
 });
 
@@ -148,9 +150,9 @@ test.describe("on a phone", () => {
     ).toHaveCount(1);
     await fits(page);
     await pay(page).tap();
-    await button(page, "Start demo payment").tap();
-    await button(page, "Simulate success").tap();
-    await expect(page.getByText("Demo payment confirmed")).toBeVisible();
+    await button(page, "Continue to payment").tap();
+    await payNow(page).tap();
+    await expect(page.getByText("Payment confirmed")).toBeVisible();
     await expect(page.locator(".ticket-out")).toBeInViewport();
     await fits(page);
     await page.getByRole("link", { name: "View and download tickets" }).tap();

@@ -19,6 +19,9 @@ export const person = ({ users }: Seed, role: string) =>
   users.find((user) => user.role === role)!;
 export const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
+/** Pays with the account that is chosen. The button names the exact amount. */
+export const payNow = (page: Page) =>
+  page.getByRole("button", { name: /^Pay BDT\s[\d,]+\.\d\d$/ });
 export const seat = (page: Page, name: string, state = "available") =>
   page.getByRole("button", { name: `${name}, ${state}`, exact: true });
 

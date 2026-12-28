@@ -768,8 +768,8 @@ const policy: RefundPolicy = {
 export const labCheckouts = {
   pending: "to pay",
   "last-minutes": "two minutes left",
-  paying: "waiting for the demo payment",
-  failed: "payment failed",
+  paying: "choosing how to pay",
+  failed: "payment refused",
   expired: "hold expired",
   released: "released",
   review: "payment under review",
@@ -803,6 +803,7 @@ function labBooking(kind: LabCheckout): Reservation {
     booking_id: labId(6, 0),
     quote_version: 1,
     provider: "demo" as const,
+    method: null,
     subtotal_minor: 300_000,
     discount_minor: 25_000,
     amount_minor: 275_000,
@@ -833,11 +834,11 @@ function labBooking(kind: LabCheckout): Reservation {
     refund_policy: policy,
     payment:
       kind === "failed"
-        ? { ...payment, state: "failed" }
+        ? { ...payment, state: "failed", method: "card_0002" }
         : kind === "paying"
           ? { ...payment, state: "pending" }
           : kind === "confirmed"
-            ? { ...payment, state: "succeeded" }
+            ? { ...payment, state: "succeeded", method: "card_4242" }
             : null,
     reconciliation:
       kind === "review"

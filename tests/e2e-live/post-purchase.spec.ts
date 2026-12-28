@@ -23,12 +23,10 @@ async function signIn(page: Page, role: string) {
 
 async function completePayment(page: Page) {
   await page.getByRole("checkbox", { name: /I accept the/ }).check();
-  await page.getByRole("button", { name: "Start demo payment" }).click();
-  await page
-    .getByRole("button", { name: "Simulate success", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  await page.getByRole("button", { name: /^Pay BDT/ }).click();
   await expect(
-    page.getByText("Demo payment confirmed", { exact: true }),
+    page.getByText("Payment confirmed", { exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "View and download tickets" }).click();
   await expect(page).toHaveURL(/\/checkout\/[^/]+\/tickets$/);
@@ -84,9 +82,8 @@ test("partial refund releases precisely one admission, waitlist converts, and ho
       buyer.getByText("Customer cancellation · 1 selected · BDT 250 refund"),
     ).toBeVisible();
     await buyer.getByRole("button", { name: "Confirm cancellation" }).click();
-    await buyer.getByRole("button", { name: "Simulate success" }).click();
     await expect(
-      buyer.getByText("succeeded · BDT 250 · 1 admission", { exact: true }),
+      buyer.getByText("Refunded · BDT 250 · 1 ticket", { exact: true }),
     ).toBeVisible();
     await expect(
       buyer.getByRole("link", { name: /Download ticket/ }),
@@ -130,15 +127,42 @@ test("partial refund releases precisely one admission, waitlist converts, and ho
     ).toHaveCount(2);
 
     await queued.goto(queuedTickets);
-    await queued
-      .getByRole("button", { name: "Decline and review refund" })
-      .click();
-    await queued
-      .getByRole("button", { name: "Confirm decline and refund" })
-      .click();
-    await queued.getByRole("button", { name: "Simulate uncertainty" }).click();
+    // The site settles a refund at once. This one is left for an administrator,
+    // as when the payment company does not know how it ended.
+    const second_user = eventUsers().find(({ role }) => role === "customer_b")!;
+    const customer = createClient(
+      url,
+      process.env.SUPABASE_TEST_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } },
+    );
+    await customer.auth.signInWithPassword(second_user);
+    const { care } = await (
+      await second.request.get(
+        queuedTickets
+          .replace("/checkout/", "/api/reservations/")
+          .replace("/tickets", "/care"),
+      )
+    ).json();
+    const asked = await customer.rpc("request_refund", {
+      p_booking: queuedTickets.split("/")[2],
+      p_key: randomUUID(),
+      p_tickets: care.options.map(({ id }: { id: string }) => id),
+      p_mode: care.mode,
+      p_amount: 75000,
+      p_change: care.schedule.id,
+    });
+    expect(asked.error).toBeNull();
+    const unsure = await worker.rpc("record_refund_callback", {
+      p_reference: randomUUID(),
+      p_refund: asked.data.id,
+      p_amount: 75000,
+      p_currency: "BDT",
+      p_outcome: "uncertain",
+    });
+    expect(unsure.error).toBeNull();
+    await queued.reload();
     await expect(
-      queued.getByText("uncertain · BDT 750 · 3 admissions", { exact: true }),
+      queued.getByText("Being checked · BDT 750 · 3 tickets", { exact: true }),
     ).toBeVisible();
 
     await admin.goto("/admin/post-purchase");
@@ -148,15 +172,15 @@ test("partial refund releases precisely one admission, waitlist converts, and ho
     await form
       .getByLabel("Verified provider outcome")
       .selectOption("succeeded");
-    await form.getByLabel("Final provider reference (UUID)").fill(randomUUID());
+    await form.getByLabel("Final provider reference").fill(randomUUID());
     await form
       .getByLabel("Review note")
-      .fill("Demo provider verified repayment.");
+      .fill("The provider verified the repayment.");
     await form.getByRole("button", { name: "Record reconciliation" }).click();
     await expect(form).toHaveCount(0);
     await queued.reload();
     await expect(
-      queued.getByText("succeeded · BDT 750 · 3 admissions", { exact: true }),
+      queued.getByText("Refunded · BDT 750 · 3 tickets", { exact: true }),
     ).toBeVisible();
 
     const delivery = await worker.rpc("deliver_notices", { p_limit: 100 });

@@ -31,11 +31,7 @@ export const bookingAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("refund"), ...refundRequest.shape }),
   z.object({ action: z.literal("legacy_review") }),
   z.object({ action: z.literal("accept"), change_id: id }),
-  z.object({
-    action: z.literal("demo"),
-    refund_id: id,
-    outcome: refundOutcome,
-  }),
+  z.object({ action: z.literal("settle"), refund_id: id }),
 ]);
 export const waitlistAction = z.discriminatedUnion("action", [
   z.object({
@@ -238,5 +234,5 @@ export type EmailFailure = {
 export function policyTerms(
   policy: Pick<RefundPolicy, "cutoff_hours" | "refund_percent">,
 ) {
-  return `Unused admissions qualify for ${policy.refund_percent}% of the amount paid when canceled at least ${policy.cutoff_hours} hours before the session.`;
+  return `Unused tickets qualify for ${policy.refund_percent}% of the amount paid when canceled at least ${policy.cutoff_hours} hours before the session.`;
 }

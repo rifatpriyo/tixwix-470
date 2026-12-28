@@ -2,6 +2,7 @@ import "server-only";
 import QRCode from "qrcode";
 import { admissionLabel, ticketCode, type Ticket } from "@/lib/checkout";
 import { dhakaDate, textLang } from "@/lib/events";
+import { testMode } from "@/lib/test-mode";
 
 /** Whole pixels for every module and four modules of white around them, so the
     code stays sharp at any size. */
@@ -84,6 +85,7 @@ export async function ticketDocument(ticket: Ticket) {
     <img src="${qr}" alt="Admission QR code">
     <code>${ticketCode(ticket.code)}</code>
     <p class="note">Show this code at the door. It lets one person in, once.</p>
+    <p class="note">${escape(testMode.ticket)}</p>
   </div>
 </article>
 </body>

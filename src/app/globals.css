@@ -880,3 +880,38 @@ body:has([data-workspace]) {
     animation-delay: 0s !important;
   }
 }
+
+/* On paper: black on white, whatever the theme, and only the document itself. */
+@media print {
+  :root,
+  [data-theme] {
+    color-scheme: light;
+    --background: #fff;
+    --surface: #fff;
+    --secondary: #fff;
+    --foreground: #000;
+    --muted-foreground: #333;
+    --action: #000;
+    --on-action: #fff;
+    --border: #999;
+    --border-strong: #666;
+    --success-soft: #fff;
+    --on-success-soft: #000;
+    --warning-soft: #fff;
+    --on-warning-soft: #000;
+    --danger-soft: #fff;
+    --on-danger-soft: #000;
+  }
+  body > header,
+  body > footer,
+  [data-workspace] > :first-child {
+    display: none !important;
+  }
+  [data-workspace] {
+    display: block !important;
+    padding: 0;
+  }
+  @page {
+    margin: 16mm;
+  }
+}

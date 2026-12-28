@@ -7,6 +7,7 @@ vi.mock("@/lib/supabase/server", () => ({
   serverClient: async () => ({ auth }),
 }));
 import { authController } from "@/controllers/auth";
+import { codeSchema } from "@/lib/validation";
 
 const origin = "https://tixwix.example";
 const account = { email: "person@example.com", password: "a long password" };
@@ -50,6 +51,33 @@ describe("Signing in from another page (mocked Auth provider)", () => {
     expect((await send("login", { ...account, role: "admin" })).status).toBe(
       422,
     );
+  });
+  it("takes a name for an address of one kind, and changes nothing else", async () => {
+    const { password } = account;
+    for (const [typed, email] of [
+      ["door.keeper_2-b", "door.keeper_2-b@example.com"],
+      ["  usher ", "usher@example.com"],
+      ["person@else.example", "person@else.example"],
+    ]) {
+      expect((await send("login", { email: typed, password })).status).toBe(
+        200,
+      );
+      expect(auth.signInWithPassword).toHaveBeenLastCalledWith({
+        email,
+        password,
+      });
+    }
+    auth.signInWithPassword.mockClear();
+    for (const typed of ["two words", "usher+1", "উশার", "usher@", ""])
+      expect((await send("login", { email: typed, password })).status).toBe(
+        422,
+      );
+    // A new account and the codes by email need a real address.
+    const person = { email: "usher", password, display_name: "Usher" };
+    expect((await send("register", person)).status).toBe(422);
+    expect(codeSchema.safeParse({ email: "usher" }).success).toBe(false);
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(auth.signUp).not.toHaveBeenCalled();
   });
   it("returns a new account the same way, once it is signed in", async () => {
     const person = { ...account, display_name: "Person" };

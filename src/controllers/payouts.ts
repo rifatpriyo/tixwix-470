@@ -1,7 +1,14 @@
 import { endpoint, body, json, mutationGuard } from "@/controllers/http";
 import { idSchema, pageSchema, pageSize } from "@/lib/checkout";
+import { csvAnswer } from "@/lib/csv-answer";
 import { AppError } from "@/lib/errors";
-import { settlementListSchema, settlementSchema } from "@/lib/payout-schemas";
+import {
+  payoutAccountSchema,
+  payoutRequestSchema,
+  settlementListSchema,
+  settlementSchema,
+} from "@/lib/payout-schemas";
+import { statementFile, statementFileName } from "@/lib/statements";
 import { PayoutRepository } from "@/repositories/payouts";
 import { requestContext } from "@/services/context";
 import { PayoutService } from "@/services/payouts";
@@ -32,7 +39,31 @@ export function hostEarnings(request: Request) {
 export function requestPayout(request: Request) {
   return endpoint(async () => {
     mutationGuard(request);
-    return json({ payout: await (await workflow(request)).request() }, 201);
+    const service = await workflow(request);
+    const { amount_minor } = payoutRequestSchema.parse(await body(request));
+    return json({ payout: await service.request(amount_minor) }, 201);
+  });
+}
+export function savePayoutAccount(request: Request) {
+  return endpoint(async () => {
+    mutationGuard(request);
+    const service = await workflow(request);
+    const input = payoutAccountSchema.parse(await body(request));
+    return json({ account: await service.saveAccount(input) });
+  });
+}
+/** For its host and for administrators. */
+export function payoutStatement(request: Request, id: string) {
+  return endpoint(async () => {
+    const service = await workflow(request);
+    const payout = await service.details(idSchema.parse(id));
+    if (!payout.statement)
+      throw new AppError(
+        409,
+        "A rejected payout has no statement.",
+        "CONFLICT",
+      );
+    return csvAnswer(statementFile(payout), statementFileName(payout));
   });
 }
 export function settlements(request: Request) {

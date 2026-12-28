@@ -5,6 +5,7 @@ import type {
   bookingAction,
   Notice,
   operationsAction,
+  RefundRecord,
   reviewAction,
   ReviewQueues,
   waitlistAction,
@@ -44,26 +45,35 @@ export class PostPurchaseService {
             p_change: input.change_id,
           }),
         };
-      case "demo": {
+      case "settle": {
         requireDemoPayments();
         const refund = await this.repository.run("playable_refund", {
           p_booking: id,
           p_refund: input.refund_id,
         });
-        return { refund: await simulateDemoRefund(refund, input.outcome) };
+        return { refund: await this.settle(refund) };
       }
-      case "refund":
-        return {
-          refund: await this.repository.run("request_refund", {
-            p_booking: id,
-            p_key: input.idempotency_key,
-            p_tickets: input.ticket_ids,
-            p_mode: input.mode,
-            p_amount: input.amount_minor,
-            p_change: input.change_id,
-          }),
-        };
+      case "refund": {
+        const refund = await this.repository.run("request_refund", {
+          p_booking: id,
+          p_key: input.idempotency_key,
+          p_tickets: input.ticket_ids,
+          p_mode: input.mode,
+          p_amount: input.amount_minor,
+          p_change: input.change_id,
+        });
+        // The refund is asked for, whatever comes next. When it cannot be settled
+        // now, the page offers to look again.
+        return { refund: await this.settle(refund).catch(() => refund) };
+      }
     }
+  }
+  /** Sends the money back, once: the refund's own id is the reference, so asking
+      again changes nothing. Somebody has to look at an uncertain one. */
+  private async settle(refund: RefundRecord) {
+    return refund.state === "processing" && refund.provider === "demo"
+      ? simulateDemoRefund(refund, "succeeded")
+      : refund;
   }
   waitlist(page: number, entry?: string) {
     requireRole(this.viewer, "customer");

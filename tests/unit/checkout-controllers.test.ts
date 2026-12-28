@@ -12,7 +12,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.client }));
 
 import {
   demoCallback,
-  simulatePayment,
+  payAttempt,
   startPayment,
   ticketDownload,
 } from "@/controllers/checkout";
@@ -207,8 +207,8 @@ describe("checkout HTTP workflows (mocked Supabase RPCs)", () => {
     ).toBe(503);
     expect(
       (
-        await simulatePayment(
-          mutation({ outcome: "succeeded" }, "https://foreign.example"),
+        await payAttempt(
+          mutation({ method: "card_4242" }, "https://foreign.example"),
           booking,
           attempt,
         )
@@ -218,19 +218,20 @@ describe("checkout HTTP workflows (mocked Supabase RPCs)", () => {
     expect(mocks.serviceRpc).not.toHaveBeenCalled();
   });
 
-  it("lets only the owned playable attempt supply the simulated amount and reference", async () => {
+  it("lets the test account decide how a payment ends, and never the browser", async () => {
+    for (const wrong of [{ outcome: "succeeded" }, { method: "card_1234" }])
+      expect((await payAttempt(mutation(wrong), booking, attempt)).status).toBe(
+        422,
+      );
+    expect(mocks.customerRpc).not.toHaveBeenCalled();
+
     mocks.customerRpc.mockResolvedValueOnce({
       data: null,
       error: { code: "P0002" },
     });
     expect(
-      (
-        await simulatePayment(
-          mutation({ outcome: "succeeded" }),
-          booking,
-          attempt,
-        )
-      ).status,
+      (await payAttempt(mutation({ method: "card_4242" }), booking, attempt))
+        .status,
     ).toBe(404);
     expect(mocks.serviceRpc).not.toHaveBeenCalled();
 
@@ -243,16 +244,18 @@ describe("checkout HTTP workflows (mocked Supabase RPCs)", () => {
       },
       error: null,
     });
-    const response = await simulatePayment(
-      mutation({ outcome: "failed", amount_minor: 1 }),
+    // A declined card stays declined, whatever else the browser claims.
+    const response = await payAttempt(
+      mutation({ method: "card_0002", outcome: "succeeded", amount_minor: 1 }),
       booking,
       attempt,
     );
     expect(response.status).toBe(200);
     expect((await response.json()).redirect).toBe(`/checkout/${booking}`);
-    expect(mocks.customerRpc).toHaveBeenCalledWith("playable_demo_payment", {
+    expect(mocks.customerRpc).toHaveBeenCalledWith("choose_payment_method", {
       p_booking: booking,
       p_attempt: attempt,
+      p_method: "card_0002",
     });
     expect(mocks.serviceRpc).toHaveBeenCalledWith(
       "record_demo_callback",
