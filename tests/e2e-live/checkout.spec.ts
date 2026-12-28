@@ -66,16 +66,15 @@ test("a customer buys three discounted admissions and a host checks in by code a
     const payment = buyer.getByRole("region", { name: "Payment", exact: true });
     await expect(payment.getByText("BDT 700", { exact: true })).toBeVisible();
     await buyer.getByRole("checkbox", { name: /I accept the/ }).check();
-    await buyer.getByRole("button", { name: "Start demo payment" }).click();
-    await buyer.getByRole("button", { name: "Simulate failure" }).click();
+    await buyer.getByRole("button", { name: "Continue to payment" }).click();
+    await buyer.getByRole("radio", { name: /Card ending 0002/ }).check();
+    await buyer.getByRole("button", { name: "Pay BDT 700.00" }).click();
+    await expect(buyer.getByText("The bank declined this card.")).toBeVisible();
+    await buyer.getByRole("button", { name: "Try another way to pay" }).click();
+    await buyer.getByRole("radio", { name: /Card ending 4242/ }).check();
+    await buyer.getByRole("button", { name: "Pay BDT 700.00" }).click();
     await expect(
-      buyer.getByText("Demo payment failed", { exact: true }),
-    ).toBeVisible();
-    await buyer.getByRole("checkbox", { name: /I accept the/ }).check();
-    await buyer.getByRole("button", { name: "Retry demo payment" }).click();
-    await buyer.getByRole("button", { name: "Simulate success" }).click();
-    await expect(
-      buyer.getByText("Demo payment confirmed", { exact: true }),
+      buyer.getByText("Payment confirmed", { exact: true }),
     ).toBeVisible();
     await buyer.reload();
     await expect(payment.getByText("BDT 700", { exact: true })).toBeVisible();

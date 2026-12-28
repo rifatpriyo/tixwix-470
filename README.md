@@ -127,6 +127,7 @@ Full instructions: [Division 2 handoff](docs/sprint-1-division-2.md).
 | [Reviews, owner's note](docs/attendee-reviews/OWNER-NOTE.md)        | How to apply and check its migration                                |
 | [Private events](docs/private-events.md)                            | F22: what it does, what was tested, and how to apply its migration  |
 | [Showtimes and sales rules](docs/showtimes-and-sales-rules.md)      | F3 and F4: the same for halls, ticket types and limits              |
+| [Payments and payouts](docs/payments-and-payouts.md)                | Test accounts, receipts, statements, and the promo code SOSB        |
 | [The assistant](docs/assistant.md)                                  | F27: what it does, what is sent to DeepSeek, and what was tested    |
 | [Notices by email](docs/email-notices.md)                           | F16: what is sent, the settings, the schedule, and what was tested  |
 | [Earnings and payouts](docs/host-payouts.md)                        | F25: what it does, what was tested, and how to apply its migration  |

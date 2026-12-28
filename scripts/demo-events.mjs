@@ -6,29 +6,22 @@
 // concert, comedy night, match and fair. No real performer, team or venue is
 // named, because these pages offer tickets. Each description says so.
 
-const filmNote =
-  "Demo listing for a course project. The film is real; the cinema, showtimes and prices are made up.";
-const eventNote =
-  "Demo listing for a course project. The event, venue and prices are made up.";
-const eventNoteBangla =
-  "এটি একটি কোর্স প্রকল্পের নমুনা। অনুষ্ঠান, স্থান ও দাম কাল্পনিক।";
-
 /** Each signs in as its own host account, so organizer names differ. */
 export const hosts = {
   cinema: {
-    organizer: "TixWix Demo Cinemas",
+    organizer: "Lantern Pictures",
     about:
-      "Demo account for a university course project. It lists real films with made-up showtimes.",
+      "We run five neighbourhood cinemas in Dhaka, Chattogram and Sylhet, with new films every week.",
   },
   live: {
-    organizer: "TixWix Demo Live",
+    organizer: "Tin Roof Collective",
     about:
-      "Demo account for a university course project. It lists made-up concerts, comedy nights and fairs.",
+      "We put on concerts, comedy nights and fairs in small rooms and open courtyards.",
   },
   sports: {
-    organizer: "TixWix Demo Sports",
+    organizer: "Northside Sports",
     about:
-      "Demo account for a university course project. It lists made-up matches and races.",
+      "We organize neighbourhood matches, cup finals and runs from the first whistle to the last.",
   },
 };
 
@@ -221,7 +214,6 @@ const others = [
     seats: small,
     art: 1,
     text: "গান ও কবিতার এক সন্ধ্যা। পুরোনো সুর, নতুন কণ্ঠ।\n\nঅনুষ্ঠান শুরুর এক ঘণ্টা আগে গেট খুলবে।",
-    bangla: true,
   },
   {
     key: "bassline-warehouse",
@@ -398,7 +390,6 @@ const others = [
     seats: [4, 12],
     art: 4,
     text: "এক রাতের গল্প, তিনটি চরিত্র, একটি বন্ধ দরজা।",
-    bangla: true,
   },
   {
     key: "build-a-robot",
@@ -456,7 +447,7 @@ export function demoEvents(now) {
         host: "cinema",
         category: "movie",
         title: film.title,
-        description: `${film.text}\n\n${filmNote}`,
+        description: film.text,
         // Films of one cinema play at the same hours, so each has its own hall.
         venue: [
           ...cinemas[film.cinema],
@@ -477,9 +468,9 @@ export function demoEvents(now) {
         poster: { wikipedia: film.poster },
       };
     }),
-    ...others.map(({ art, text, bangla, sessions, ...event }) => ({
+    ...others.map(({ art, text, sessions, ...event }) => ({
       ...event,
-      description: `${text}\n\n${bangla ? eventNoteBangla : eventNote}`,
+      description: text,
       sessions: sessions.map((entry) => session(...entry)),
       poster: { art },
     })),

@@ -39,7 +39,7 @@ export function requireDemoPayments() {
   if (!settings)
     throw new AppError(
       503,
-      "Demo payments are unavailable on this deployment.",
+      "Payments are not available right now. Please try again later.",
       "DEMO_UNAVAILABLE",
     );
   return settings;

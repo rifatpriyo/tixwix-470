@@ -16,6 +16,7 @@ import { StubCard } from "@/components/ui/stub-card";
 import { useScreenAwake } from "@/components/use-screen-awake";
 import { admissionLabel, ticketCode, type Ticket } from "@/lib/checkout";
 import { dhakaDay, dhakaTime, textLang } from "@/lib/events";
+import { testMode } from "@/lib/test-mode";
 import { cn } from "@/lib/utils";
 
 export type TicketCard = { ticket: Ticket; qr: string | null };
@@ -189,6 +190,7 @@ export function TicketCards({
                     {ticket.venue_name}
                   </span>
                 </p>
+                <p className="subtle mt-3">{testMode.ticket}</p>
                 {ticket.checked_in_at && (
                   <p className="mt-3 text-sm font-medium">
                     Checked in {dhakaDay(ticket.checked_in_at)},{" "}

@@ -49,13 +49,12 @@ describe("real events", () => {
             ).toBe(true);
     }
   });
-  it("end with a line that says what is made up", () => {
-    for (const { description, title, past } of events) {
-      const last = description.split("\n\n").at(-1)!;
-      expect(last, title).toMatch(/^Demo listing for a course project\. /);
-      expect(last, title).toMatch(/\breal\b|took place|played on/);
-      expect(last, title).toMatch(/made up/);
-      if (past) expect(last, title).toMatch(/reviews here are made up/);
+  it("leave it to the site to say that it runs in test mode", () => {
+    for (const { description, title } of events) {
+      expect(description, title).not.toMatch(
+        /course project|\bdemo\b|made up/i,
+      );
+      expect(description.length, title).toBeGreaterThan(60);
     }
   });
   it("name two sources and where the poster comes from", () => {

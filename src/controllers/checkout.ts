@@ -8,10 +8,10 @@ import {
 import {
   admissionSchema,
   checkoutPromoSchema,
-  demoOutcome,
   idSchema,
   pageSchema,
   pageSize,
+  paySchema,
   savePromoSchema,
   startPaymentSchema,
 } from "@/lib/checkout";
@@ -21,7 +21,6 @@ import { CheckoutRepository } from "@/repositories/checkout";
 import { CheckoutService } from "@/services/checkout";
 import { requestContext } from "@/services/context";
 import { processDemoCallback } from "@/services/demo-payments";
-import { z } from "zod";
 
 async function workflow(request: Request) {
   const context = await requestContext(request);
@@ -55,22 +54,16 @@ export function startPayment(request: Request, booking: string) {
   });
 }
 
-export function simulatePayment(
-  request: Request,
-  booking: string,
-  attempt: string,
-) {
+export function payAttempt(request: Request, booking: string, attempt: string) {
   return endpoint(async () => {
     mutationGuard(request);
     const service = await workflow(request);
-    const { outcome } = z
-      .object({ outcome: demoOutcome })
-      .parse(await body(request));
+    const { method } = paySchema.parse(await body(request));
     const bookingId = idSchema.parse(booking);
     const receipt = await service.pay(
       bookingId,
       idSchema.parse(attempt),
-      outcome,
+      method,
     );
     return json({ receipt, redirect: `/checkout/${bookingId}` });
   });

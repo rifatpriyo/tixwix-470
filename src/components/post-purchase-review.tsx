@@ -127,7 +127,7 @@ export function OverallRefundReview({ refund }: { refund: RefundRecord }) {
           </Select>
         )}
       </Row>
-      <Row label="Final provider reference (UUID)">
+      <Row label="Final provider reference">
         {(id) => <Input id={id} name="reference" required />}
       </Row>
       <Row label="Review note">

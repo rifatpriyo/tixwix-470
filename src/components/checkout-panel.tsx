@@ -12,6 +12,7 @@ import {
 import { CheckCircledIcon } from "@radix-ui/react-icons";
 import { HoldTimer } from "@/components/hold-timer";
 import { amounts, OrderStub } from "@/components/order-stub";
+import { firstMethod, PaymentMethods } from "@/components/payment-method";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,10 +32,13 @@ import {
   type EventLook,
 } from "@/lib/events";
 import { holdNotice } from "@/lib/hold";
+import { methodInText, refusalOf } from "@/lib/payment-methods";
 import { policyTerms } from "@/lib/post-purchase";
 import { pointsText } from "@/lib/points";
+import { amount } from "@/lib/reports";
 import type { Reservation } from "@/lib/reservations";
 import { saveRequest, saveSelection } from "@/lib/saved-selection";
+import { testMode } from "@/lib/test-mode";
 import { cn } from "@/lib/utils";
 
 const headings = {
@@ -50,6 +54,7 @@ export function CheckoutPanel({
   event = null,
 }: {
   booking: Reservation;
+  /** Whether payments work here at all. */
   demo: boolean;
   /** Null when the event is no longer public. */
   event?: EventLook | null;
@@ -57,6 +62,8 @@ export function CheckoutPanel({
   const router = useRouter();
   const [acceptedPolicy, setAcceptedPolicy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState(firstMethod);
+  const [paying, setPaying] = useState(false);
   const [refreshing, refresh] = useTransition();
   const [message, setMessage] = useState("");
   const [promoError, setPromoError] = useState("");
@@ -163,6 +170,7 @@ export function CheckoutPanel({
   async function action(suffix: string, body: unknown) {
     pressed.current = document.activeElement;
     setBusy(true);
+    setPaying(suffix.endsWith("/pay"));
     setMessage("");
     setPromoError("");
     setPointsError("");
@@ -222,6 +230,7 @@ export function CheckoutPanel({
         previous,
         key: crypto.randomUUID(),
       };
+    setMethod(firstMethod);
     void action("/payment-attempts", {
       idempotency_key: retry.current.key,
       quote_version: booking.quote_version,
@@ -370,9 +379,21 @@ export function CheckoutPanel({
                     aria-hidden
                     className="size-5 shrink-0 text-primary"
                   />
-                  <span>Demo payment confirmed</span>
+                  <span>Payment confirmed</span>
                 </p>
                 {toPay}
+                <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+                  <span className="text-muted-foreground">
+                    Paid with {methodInText(payment?.method)}
+                  </span>
+                  <Link
+                    className="text-link"
+                    href={`/checkout/${booking.id}/receipt`}
+                  >
+                    View receipt
+                  </Link>
+                </p>
+                <p className="subtle">{testMode.ticket}</p>
               </div>
             </>
           ) : state !== "pending" || booking.session_canceled ? (
@@ -433,12 +454,15 @@ export function CheckoutPanel({
                   tone="danger"
                   className="outline-none"
                 >
-                  <p className="font-semibold">Demo payment failed</p>
+                  <p className="font-semibold">{refusalOf(payment.method)}</p>
                   <p>Nothing was charged, and your tickets are still held.</p>
                 </Notice>
               )}
               {payment?.state === "expired" && (
-                <Notice role="status">Payment attempt closed</Notice>
+                <Notice role="status">
+                  The last payment was closed before it was finished. Nothing
+                  was charged.
+                </Notice>
               )}
               {!activeAttempt && (
                 <form onSubmit={applyPromo} className="space-y-2">
@@ -543,19 +567,19 @@ export function CheckoutPanel({
                     </p>
                   </form>
                 )}
-              {policy && (
+              {policy && !activeAttempt && (
                 <div className="space-y-2 border-t pt-6 text-sm first:border-0 first:pt-0">
                   <h2 className="text-xl">
                     {policy.demo_default
-                      ? "Demo default refund policy"
+                      ? "Standard refund policy"
                       : `Refund policy · Version ${policy.version}`}
                   </h2>
                   <p>{policyTerms(policy)}</p>
                   <p>
                     Organizer cancellations and declined reschedules refund
-                    unused admissions at their full paid amount.
+                    unused tickets at their full paid amount.
                   </p>
-                  {demo && !activeAttempt && (
+                  {demo && (
                     <label className="mt-4 flex min-h-12 items-center gap-3 rounded-lg border border-input px-4 py-3 text-base has-checked:border-primary">
                       <Checkbox
                         checked={acceptedPolicy === policy.id}
@@ -570,56 +594,46 @@ export function CheckoutPanel({
                   )}
                 </div>
               )}
-              <div className="space-y-4 border-t pt-6">
+              <div
+                className={cn(
+                  "space-y-5",
+                  !activeAttempt && "space-y-4 border-t pt-6",
+                )}
+              >
                 {demo ? (
                   <>
-                    <div>
-                      <h2
-                        ref={activeAttempt ? news : undefined}
-                        tabIndex={activeAttempt ? -1 : undefined}
-                        className="text-xl outline-none"
-                      >
-                        {activeAttempt
-                          ? "How should the demo payment end?"
-                          : "Demo payment"}
-                      </h2>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {activeAttempt
-                          ? "There is no real payment company here, so you decide what it answers."
-                          : "This is a practice payment. It uses no real money and asks for no card details."}
-                      </p>
-                    </div>
-                    {toPay}
                     {activeAttempt ? (
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <>
+                        <h2
+                          ref={news}
+                          tabIndex={-1}
+                          className="text-2xl outline-none"
+                        >
+                          How do you want to pay?
+                        </h2>
+                        <PaymentMethods
+                          value={method}
+                          onChange={setMethod}
+                          disabled={locked}
+                        />
                         <Button
                           size="lg"
+                          className="w-full tabular-nums"
                           disabled={locked}
                           onClick={() =>
-                            void action(
-                              `/payment-attempts/${payment.id}/demo`,
-                              { outcome: "succeeded" },
-                            )
+                            void action(`/payment-attempts/${payment.id}/pay`, {
+                              method,
+                            })
                           }
                         >
-                          Simulate success
+                          {locked && paying
+                            ? "Processing payment…"
+                            : `Pay BDT\u00a0${amount(total)}`}
                         </Button>
-                        <Button
-                          size="lg"
-                          variant="outline"
-                          disabled={locked}
-                          onClick={() =>
-                            void action(
-                              `/payment-attempts/${payment.id}/demo`,
-                              { outcome: "failed" },
-                            )
-                          }
-                        >
-                          Simulate failure
-                        </Button>
-                      </div>
+                      </>
                     ) : (
                       <>
+                        {toPay}
                         <Button
                           size="lg"
                           className="w-full"
@@ -629,8 +643,8 @@ export function CheckoutPanel({
                           onClick={startPayment}
                         >
                           {payment?.state === "failed"
-                            ? "Retry demo payment"
-                            : "Start demo payment"}
+                            ? "Try another way to pay"
+                            : "Continue to payment"}
                         </Button>
                         {policy && acceptedPolicy !== policy.id && (
                           <p className="subtle text-center">
@@ -639,12 +653,14 @@ export function CheckoutPanel({
                         )}
                       </>
                     )}
+                    <p className="subtle text-center">{testMode.payment}</p>
                   </>
                 ) : (
                   <>
                     {toPay}
                     <Notice>
-                      Demo payment is unavailable on this deployment.
+                      Payments are not available right now. Please try again
+                      later.
                     </Notice>
                   </>
                 )}
@@ -659,7 +675,12 @@ export function CheckoutPanel({
               message ? "text-destructive" : "text-muted-foreground",
             )}
           >
-            {message || (busy ? "Updating checkout…" : "")}
+            {message ||
+              (busy
+                ? paying
+                  ? "Processing payment…"
+                  : "Updating checkout…"
+                : "")}
           </p>
         </section>
       </div>

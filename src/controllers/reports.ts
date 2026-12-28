@@ -1,4 +1,5 @@
 import { endpoint, json } from "@/controllers/http";
+import { csvAnswer } from "@/lib/csv-answer";
 import { AppError } from "@/lib/errors";
 import { reportSchema } from "@/lib/report-schemas";
 import { reportFile, reportFileName } from "@/lib/reports";
@@ -30,15 +31,9 @@ export function hostReport(request: Request) {
 export function hostReportFile(request: Request) {
   return endpoint(async () => {
     const { service, scope } = await workflow(request);
-    return new Response(reportFile(await service.rows(scope)), {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${reportFileName(scope)}"`,
-        "Cache-Control": "private, no-store",
-        Vary: "Cookie, Authorization",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "sandbox; default-src 'none'",
-      },
-    });
+    return csvAnswer(
+      reportFile(await service.rows(scope)),
+      reportFileName(scope),
+    );
   });
 }

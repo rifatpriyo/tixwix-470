@@ -20,7 +20,7 @@ export function AftercareNotReady({
       <EmptyState
         icon={<ClockIcon />}
         title={`${what} are not ready on this site yet`}
-        description="They need a change to the database that has not been made here. Bookings are not affected."
+        description="They will be added here later. Bookings are not affected."
       >
         <Link
           href={back.href}

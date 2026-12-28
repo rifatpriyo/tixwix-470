@@ -36,7 +36,16 @@ export async function apiAs(
         : null,
     };
   };
-  return { email, seen, send };
+  /** Asks the database itself, past the site. */
+  const rpc = async (fn: string, data: object) => {
+    const reply = await request.post(`${standIn}/rest/v1/rpc/${fn}`, {
+      headers: { ...headers, apikey: "sb_publishable_standin" },
+      data,
+    });
+    expect(reply.status(), await reply.text()).toBe(200);
+    return reply.json();
+  };
+  return { email, seen, send, rpc };
 }
 export type Person = Awaited<ReturnType<typeof apiAs>>;
 
@@ -93,8 +102,8 @@ export async function buy(
     quote_version: reservation.quote_version,
     refund_policy_id: reservation.refund_policy!.id,
   });
-  await ok(`${path}/payment-attempts/${attempt.id}/demo`, {
-    outcome: "succeeded",
+  await ok(`${path}/payment-attempts/${attempt.id}/pay`, {
+    method: "card_4242",
   });
   const found: { tickets: Ticket[] } = await ok(`${path}/tickets`);
   return {
@@ -169,8 +178,9 @@ export async function addPromo(
   expect(status, text).toBe(201);
 }
 
-/** Asks for the money back for one ticket. The payment service says yes, unless
-    it is asked to leave the refund open. Answers with the amount. */
+/** Asks for the money back for one ticket. The site settles it at once. One that
+    stays open is asked for past the site, as if settling had failed. Answers with
+    the amount. */
 export async function refund(
   buyer: Person,
   booking: string,
@@ -180,24 +190,43 @@ export async function refund(
   const path = `reservations/${booking}/care`;
   const { care } = (await buyer.send(path)).body;
   const option = care.options.find(({ id }: { id: string }) => id === ticket);
-  const asked = await buyer.send(path, {
-    action: "refund",
-    idempotency_key: randomUUID(),
-    ticket_ids: [ticket],
-    mode: care.mode,
-    change_id: care.schedule?.id ?? null,
-    amount_minor: option.refund_minor,
-  });
-  expect(asked.status, asked.text).toBeLessThan(300);
-  if (outcome === "succeeded") {
-    const done = await buyer.send(path, {
-      action: "demo",
-      refund_id: asked.body.refund.id,
-      outcome,
+  const change = care.schedule?.id ?? null;
+  if (outcome === "open")
+    await buyer.rpc("request_refund", {
+      p_booking: booking,
+      p_key: randomUUID(),
+      p_tickets: [ticket],
+      p_mode: care.mode,
+      p_amount: option.refund_minor,
+      p_change: change,
     });
-    expect(done.status, done.text).toBeLessThan(300);
+  else {
+    const asked = await buyer.send(path, {
+      action: "refund",
+      idempotency_key: randomUUID(),
+      ticket_ids: [ticket],
+      mode: care.mode,
+      change_id: change,
+      amount_minor: option.refund_minor,
+    });
+    expect(asked.status, asked.text).toBeLessThan(300);
+    expect(asked.body.refund.state).toBe("succeeded");
   }
   return option.refund_minor;
+}
+
+/** Gives a host an account and requests everything that can be paid. */
+export async function requestPayout(host: Person) {
+  await accepted(host, "host/payout-account", {
+    kind: "bank",
+    holder: "Main Hall",
+    provider: "City Bank",
+    last4: "4821",
+  });
+  const { earnings } = await accepted(host, "host/earnings");
+  return host.send("host/payouts", {
+    amount_minor: earnings.parts.payable.amount_minor,
+  });
 }
 
 /** Makes somebody an approved host: they apply, and an administrator agrees. */

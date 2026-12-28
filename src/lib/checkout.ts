@@ -1,3 +1,4 @@
+import { paymentMethod } from "@/lib/payment-methods";
 import { z } from "zod";
 
 export const idSchema = z.string().uuid();
@@ -61,6 +62,13 @@ export const startPaymentSchema = z.object({
   quote_version: version,
   refund_policy_id: idSchema,
 });
+/** Only which account. What comes of it is not the browser's to say, so anything
+    else that it sends is left out. */
+export const paySchema = z.object({
+  method: z
+    .string("Choose how to pay.")
+    .refine((id) => paymentMethod(id), "Choose how to pay."),
+});
 export const demoOutcome = z.enum(["succeeded", "failed"]);
 export const demoCallbackSchema = z.strictObject({
   provider_event_id: idSchema,
@@ -117,6 +125,9 @@ export type PaymentAttempt = {
   promo_code: string | null;
   /** Missing on a database without 20261231090000_complaints_and_points.sql. */
   points_used?: number;
+  /** An id from lib/payment-methods.ts. Null on an older payment, and missing on
+      a database without 20270103090000_payments_and_payouts.sql. */
+  method?: string | null;
   currency: "BDT";
   expires_at: string;
   created_at: string;
@@ -212,6 +223,10 @@ export type CheckInResult =
       reason?: "transferred";
     }
   | { status: "wrong_session" };
+
+/** Made from the ids, so that a payment has the same number on every page. */
+export const receiptNumber = (payment: Pick<PaymentAttempt, "id">) =>
+  `TWR-${payment.id.slice(0, 8).toUpperCase()}`;
 
 export const ticketCode = (code: string) =>
   code.match(/.{1,4}/g)?.join("-") ?? code;

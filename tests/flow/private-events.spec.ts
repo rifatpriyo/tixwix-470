@@ -8,6 +8,7 @@ import {
   button,
   fits,
   onlyTheStandIn,
+  payNow,
   person,
   seed,
   signIn,
@@ -157,9 +158,9 @@ test("only a guest who accepts can see a private event and buy, up to the limit"
   await visitor
     .getByRole("checkbox", { name: /I accept the refund policy/ })
     .check();
-  await button(visitor, "Start demo payment").click();
-  await button(visitor, "Simulate success").click();
-  await expect(visitor.getByText("Demo payment confirmed")).toBeVisible();
+  await button(visitor, "Continue to payment").click();
+  await payNow(visitor).click();
+  await expect(visitor.getByText("Payment confirmed")).toBeVisible();
 
   // One is left. Two more are too many, on the page as well.
   await visitor.goto(path);

@@ -7,9 +7,9 @@ import type {
   admissionSchema,
   savePromoSchema,
   startPaymentSchema,
-  demoOutcome,
 } from "@/lib/checkout";
 import { AppError } from "@/lib/errors";
+import { paymentMethod } from "@/lib/payment-methods";
 import { byLabel } from "@/lib/utils";
 import { CheckoutRepository } from "@/repositories/checkout";
 import { requireRole } from "@/services/authorization";
@@ -38,15 +38,22 @@ export class CheckoutService {
       input.refund_policy_id,
     );
   }
-  async pay(
-    booking: string,
-    attempt: string,
-    outcome: z.infer<typeof demoOutcome>,
-  ) {
+  /** The account decides how the payment ends, and only this server knows how. */
+  async pay(booking: string, attempt: string, id: string) {
     requireRole(this.viewer, "customer");
     requireDemoPayments();
-    const payable = await this.repository.playablePayment(booking, attempt);
-    return simulateDemoPayment(payable, outcome);
+    const method = paymentMethod(id);
+    if (!method)
+      throw new AppError(422, "Choose how to pay.", "VALIDATION_ERROR");
+    const payable = await this.repository.chooseMethod(
+      booking,
+      attempt,
+      method.id,
+    );
+    return simulateDemoPayment(
+      payable,
+      method.refusal ? "failed" : "succeeded",
+    );
   }
   campaigns(event: string) {
     this.requireManager();

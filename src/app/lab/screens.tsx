@@ -88,13 +88,23 @@ import { PointsView } from "@/components/screens/points-view";
 import {
   labDecided,
   labEarnings,
+  labAccount,
+  labPayout,
   labSettlements,
+  labSummary,
   type LabEarnings,
+  type LabPayout,
 } from "./payout-fixtures";
 import { PayoutsNotReady } from "@/components/screens/earnings-view";
 import { GuestsView } from "@/components/screens/guests-view";
+import { HelpView } from "@/components/screens/help-view";
+import { PayoutView } from "@/components/screens/payout-view";
+import { PrivacyView } from "@/components/screens/privacy-view";
+import { ReceiptView } from "@/components/screens/receipt-view";
 import { SettlementsView } from "@/components/screens/settlements-view";
+import { TermsView } from "@/components/screens/terms-view";
 import type { Invitation } from "@/lib/guests";
+import type { RefundRecord } from "@/lib/post-purchase";
 import NotFound from "@/app/not-found";
 import { EventUnavailable } from "@/components/screens/event-unavailable-view";
 import { AuthForm } from "@/components/auth-form";
@@ -301,7 +311,10 @@ const guestList = (title: string, children: () => React.ReactNode): Screen => ({
 const earned = (title: string, kind: LabEarnings): Screen => ({
   title: `Earnings, ${title}`,
   render: () =>
-    work("/host/earnings", <LabEarningsPage first={labEarnings(kind)} />),
+    work(
+      "/host/earnings",
+      <LabEarningsPage first={labEarnings(kind)} account={labAccount} />,
+    ),
 });
 const event = (
   slug: string,
@@ -484,6 +497,30 @@ async function Tickets({
     />
   );
 }
+const receipt = (title: string, refunds: RefundRecord[]): Screen => ({
+  title: `Receipt, ${title}`,
+  render: () => {
+    const booking = labBookings().confirmed;
+    return (
+      <ReceiptView
+        booking={booking}
+        payment={booking.payment!}
+        refunds={refunds}
+      />
+    );
+  },
+});
+const onePayout = (kind: LabPayout): Screen => ({
+  title: `A payout, ${kind}`,
+  render: () =>
+    work(
+      "/host/earnings",
+      <PayoutView
+        payout={labPayout(kind)}
+        back={{ href: "/host/earnings", label: "Earnings" }}
+      />,
+    ),
+});
 const editable = (status: EventDetail["status"]) => ({
   ...labEvents()[0],
   status,
@@ -1401,13 +1438,35 @@ export const screens: Record<string, Screen> = {
         />,
       ),
   },
+  "earnings-no-account": {
+    title: "Earnings, no payout account yet",
+    render: () =>
+      work(
+        "/host/earnings",
+        <LabEarningsPage first={labEarnings("usual")} account={null} />,
+      ),
+  },
+  payout: onePayout("paid"),
+  "payout-requested": onePayout("requested"),
+  "payout-rejected": onePayout("rejected"),
+  receipt: receipt("paid", []),
+  "receipt-refunded": receipt("with a refund", [
+    { ...labCare("refund").refunds[0], state: "succeeded" },
+  ]),
+  help: { title: "Help", render: () => <HelpView /> },
+  terms: { title: "Terms", render: () => <TermsView /> },
+  privacy: { title: "Privacy", render: () => <PrivacyView /> },
   settlements: {
     title: "Settlements, requested and decided",
     render: ({ list }) =>
       admin(
         "/admin/settlements",
         list === "decided" ? (
-          <SettlementsView settlements={labDecided()} list="decided" />
+          <SettlementsView
+            settlements={labDecided()}
+            summary={labSummary}
+            list="decided"
+          />
         ) : (
           <LabSettlements first={labSettlements()} />
         ),

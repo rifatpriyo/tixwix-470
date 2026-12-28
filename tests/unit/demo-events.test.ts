@@ -60,9 +60,9 @@ describe("demo events", () => {
     expect(first("Jumanji: Open World").slice(0, 10)).toBe("2026-12-25");
     expect(first("Avengers: Doomsday")).toBe("2026-12-23T11:00");
   });
-  it("say that they are a demo", () => {
+  it("leave it to the site to say that it runs in test mode", () => {
     for (const { description, title } of events)
-      expect(description, title).toMatch(/Demo listing|নমুনা/);
+      expect(description, title).not.toMatch(/course project|\bdemo\b|নমুনা/i);
   });
   it("mix categories on the first page of the catalogue", () => {
     const page = events

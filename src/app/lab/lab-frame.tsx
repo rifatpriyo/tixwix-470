@@ -9,6 +9,7 @@ import {
   type LabCheckout,
 } from "./fixtures";
 import { resetWork, work } from "./work-answers";
+import { paymentMethod } from "@/lib/payment-methods";
 import { saveSelection } from "@/lib/saved-selection";
 
 /** The lab's own screens for the places in the workspace menu. */
@@ -38,21 +39,25 @@ const lead = (path: string) =>
     ? `/lab/${places[path]}`
     : path.match(/^\/transfers\/1ab[^/]+$/)
       ? "/lab/offer-pending"
-      : path.match(/^\/tickets\/1ab[^/]+$/)
-        ? "/lab/tickets-given"
-        : path.match(/^\/host\/events\/1ab[^/]+$/)
-          ? "/lab/editor"
-          : path.match(/^\/host\/events\/1ab[^/]+\/operations$/)
-            ? "/lab/operations"
-            : path.match(/^\/manage\/events\/1ab[^/]+\/promos$/)
-              ? "/lab/promos"
-              : path.match(/^\/host\/events\/1ab[^/]+\/guests$/)
-                ? "/lab/guests"
-                : path.match(/^\/admin\/events\/1ab[^/]+$/)
-                  ? "/lab/admin-event"
-                  : path.match(/^\/admin\/host-applications\/1ab[^/]+$/)
-                    ? "/lab/admin-application"
-                    : null;
+      : path.match(/^\/(checkout\/1ab[^/]+\/receipt)$/)
+        ? "/lab/receipt"
+        : path.match(/^\/(host\/earnings|admin\/settlements)\/1ab[^/]+$/)
+          ? "/lab/payout"
+          : path.match(/^\/tickets\/1ab[^/]+$/)
+            ? "/lab/tickets-given"
+            : path.match(/^\/host\/events\/1ab[^/]+$/)
+              ? "/lab/editor"
+              : path.match(/^\/host\/events\/1ab[^/]+\/operations$/)
+                ? "/lab/operations"
+                : path.match(/^\/manage\/events\/1ab[^/]+\/promos$/)
+                  ? "/lab/promos"
+                  : path.match(/^\/host\/events\/1ab[^/]+\/guests$/)
+                    ? "/lab/guests"
+                    : path.match(/^\/admin\/events\/1ab[^/]+$/)
+                      ? "/lab/admin-event"
+                      : path.match(/^\/admin\/host-applications\/1ab[^/]+$/)
+                        ? "/lab/admin-application"
+                        : null;
 
 const json = (data: unknown, status = 200) =>
   Promise.resolve(Response.json(data, { status }));
@@ -92,17 +97,21 @@ function checkout(step: string, body: unknown) {
       ? "released"
       : step === "payment-attempts"
         ? "paying"
-        : step.endsWith("/demo")
-          ? sent.outcome === "succeeded"
-            ? "confirmed"
-            : "failed"
+        : step.endsWith("/pay")
+          ? paymentMethod(sent.method)!.refusal
+            ? "failed"
+            : "confirmed"
           : null;
   if (!next)
     return json(
       { error: "This promo code cannot be used for this order." },
       409,
     );
-  window.dispatchEvent(new CustomEvent("lab:checkout", { detail: next }));
+  window.dispatchEvent(
+    new CustomEvent("lab:checkout", {
+      detail: { state: next, method: sent?.method },
+    }),
+  );
   // Like the real answer, which leads back to the same page after a payment.
   return json({
     redirect: next === "confirmed" ? window.location.pathname : undefined,

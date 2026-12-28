@@ -18,13 +18,15 @@ export default async function Settlements({
   const params = await searchParams;
   const list = settlementListSchema.catch("requested").parse(params.list);
   const page = pageSchema.catch(1).parse(params.page);
-  const settlements = await new PayoutService(new PayoutRepository(db), viewer)
-    .settlements(list, page)
-    .catch((error: unknown) => {
+  const service = new PayoutService(new PayoutRepository(db), viewer);
+  const [settlements, summary] = await Promise.all([
+    service.settlements(list, page).catch((error: unknown) => {
       if (error instanceof AppError && error.code === "PAYOUTS_UNAVAILABLE")
         return null;
       throw error;
-    });
+    }),
+    service.summary(),
+  ]);
   if (!settlements)
     return (
       <PayoutsNotReady
@@ -35,6 +37,7 @@ export default async function Settlements({
   return (
     <SettlementsView
       settlements={settlements.slice(0, pageSize)}
+      summary={summary}
       list={list}
       page={page}
       more={settlements.length > pageSize}

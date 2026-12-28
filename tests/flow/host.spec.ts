@@ -5,6 +5,7 @@ import {
   button,
   fits,
   onlyTheStandIn,
+  payNow,
   person,
   seat,
   seed,
@@ -137,9 +138,9 @@ test.describe("at the door, on a phone", () => {
     await buyer
       .getByRole("checkbox", { name: /I accept the refund policy/ })
       .check();
-    await button(buyer, "Start demo payment").click();
-    await button(buyer, "Simulate success").click();
-    await expect(buyer.getByText("Demo payment confirmed")).toBeVisible();
+    await button(buyer, "Continue to payment").click();
+    await payNow(buyer).click();
+    await expect(buyer.getByText("Payment confirmed")).toBeVisible();
     const booking = new URL(buyer.url()).pathname.split("/")[2];
     const { tickets } = await (
       await buyer.request.get(`/api/reservations/${booking}/tickets`)

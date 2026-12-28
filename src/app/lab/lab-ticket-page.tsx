@@ -85,6 +85,13 @@ export function LabTicketPage({
   return id === null ? (
     <GivenTicketsView cards={cards} event={event} />
   ) : (
-    <BookingTicketsView id={id} cards={cards} care={care} event={event} demo />
+    <BookingTicketsView
+      id={id}
+      cards={cards}
+      care={care}
+      event={event}
+      demo
+      method="card_4242"
+    />
   );
 }

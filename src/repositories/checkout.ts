@@ -74,7 +74,15 @@ export class CheckoutRepository {
       }),
     );
   }
-  async playablePayment(booking: string, attempt: string) {
+  /** Writes down how the buyer pays, and answers with the open attempt. A
+      database without the column has only the attempt. */
+  async chooseMethod(booking: string, attempt: string, method: string) {
+    const chosen = await this.db.rpc("choose_payment_method", {
+      p_booking: booking,
+      p_attempt: attempt,
+      p_method: method,
+    });
+    if (chosen.error?.code !== "PGRST202") return checkoutResult(chosen);
     return checkoutResult(
       await this.db.rpc("playable_demo_payment", {
         p_booking: booking,

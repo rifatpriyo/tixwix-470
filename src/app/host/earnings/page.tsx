@@ -17,13 +17,15 @@ export default async function HostEarnings({
 }) {
   const { db, viewer } = await protectedPage("host");
   const page = pageSchema.catch(1).parse((await searchParams).page);
-  const earnings = await new PayoutService(new PayoutRepository(db), viewer)
-    .earnings(page)
-    .catch((error: unknown) => {
+  const service = new PayoutService(new PayoutRepository(db), viewer);
+  const [earnings, account] = await Promise.all([
+    service.earnings(page).catch((error: unknown) => {
       if (error instanceof AppError && error.code === "PAYOUTS_UNAVAILABLE")
         return null;
       throw error;
-    });
+    }),
+    service.account(),
+  ]);
   if (!earnings)
     return (
       <PayoutsNotReady
@@ -34,6 +36,7 @@ export default async function HostEarnings({
   return (
     <EarningsView
       earnings={{ ...earnings, payouts: earnings.payouts.slice(0, pageSize) }}
+      account={account}
       page={page}
       more={earnings.payouts.length > pageSize}
     />

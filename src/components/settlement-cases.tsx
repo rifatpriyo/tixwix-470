@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { described, Field, FieldHelp } from "@/components/field";
+import { described, FieldHelp } from "@/components/field";
+import { AccountLine } from "@/components/payout-account";
 import { usePostPurchaseAction } from "@/components/post-purchase-action";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,30 +11,36 @@ import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
 import { Textarea } from "@/components/ui/textarea";
 import { dhakaDate, textLang } from "@/lib/events";
-import { mostNote, mostReference, type Settlement } from "@/lib/payouts";
+import {
+  accountName,
+  mostNote,
+  payoutNumber,
+  type Settlement,
+} from "@/lib/payouts";
 import { taka } from "@/lib/reports";
 
 type Action = "approve" | "reject";
-/** In which field the words of a decision are, and what is missing without. */
-const needed = {
-  approve: ["reference", "Enter the payment reference."],
-  reject: ["note", "Write a note that the host can read."],
-} as const;
 
 function Case({
   one,
+  statement,
   onDone,
   onRefused,
 }: {
   one: Settlement;
+  /** Whether payouts have a page with their statement. */
+  statement: boolean;
   onDone: (one: Settlement, action: Action) => void;
   onRefused: (one: Settlement, error: string) => void;
 }) {
   const { run, busy, sending, error, fields } = usePostPurchaseAction<{
     settlement: Settlement;
   }>(`/api/admin/settlements/${one.id}`);
-  const [wrong, setWrong] = useState<Record<string, string[] | undefined>>({});
+  const [wrong, setWrong] = useState<string[]>();
+  const [asking, setAsking] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const question = useRef<HTMLHeadingElement>(null);
+  const approve = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!error || sending) return;
     if (!fields) heading.current?.focus();
@@ -41,18 +49,21 @@ function Case({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error, sending]);
 
-  function decide(event: FormEvent<HTMLFormElement>, action: Action) {
+  useEffect(() => {
+    if (asking) question.current?.focus();
+  }, [asking]);
+
+  function reject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const [name, missing] = needed[action];
     const field = event.currentTarget.elements.namedItem(
-      name,
-    ) as HTMLInputElement;
+      "note",
+    ) as HTMLTextAreaElement;
     const words = field.value.trim();
-    setWrong(words ? {} : { [name]: [missing] });
+    setWrong(words ? undefined : ["Write a note that the host can read."]);
     if (!words) return field.focus();
-    void run({ action, [name]: words }, () => onDone(one, action));
+    void run({ action: "reject", note: words }, () => onDone(one, "reject"));
   }
-  const problems = { ...fields, ...wrong };
+  const problem = wrong ?? fields?.note;
   const of = (
     <span className="sr-only"> the payout of {one.organizer_name}</span>
   );
@@ -85,6 +96,21 @@ function Case({
               </div>
             ))}
           </dl>
+          <div className="mt-5 border-t pt-4">
+            {one.account ? (
+              <AccountLine account={one.account} />
+            ) : (
+              <p className="subtle">No account was recorded with it.</p>
+            )}
+          </div>
+          {statement && (
+            <Link
+              href={`/admin/settlements/${one.id}`}
+              className="text-link mt-4 inline-block text-sm"
+            >
+              Statement of {payoutNumber(one)}
+            </Link>
+          )}
         </div>
         {one.own ? (
           <Notice className="self-start">
@@ -97,26 +123,66 @@ function Case({
                 {error}
               </Notice>
             )}
-            <form noValidate onSubmit={(event) => decide(event, "approve")}>
-              <fieldset disabled={busy} className="min-w-0 space-y-3">
-                <legend className="sr-only">Approve{of}</legend>
-                <Field
-                  id={`reference-${one.id}`}
-                  name="reference"
-                  label="Payment reference"
-                  autoComplete="off"
-                  maxLength={mostReference}
-                  error={problems.reference}
-                  hint="Where the payment is recorded. The host can read it."
-                />
-                <Button>Approve{of}</Button>
-              </fieldset>
-            </form>
-            <form
-              noValidate
-              className="border-t pt-5"
-              onSubmit={(event) => decide(event, "reject")}
-            >
+            {asking ? (
+              <div className="space-y-4 rounded-lg border border-input p-4">
+                <h3
+                  ref={question}
+                  tabIndex={-1}
+                  className="text-xl outline-none"
+                >
+                  Pay {taka(one.amount_minor)}?
+                </h3>
+                <p className="wrap-anywhere">
+                  To{" "}
+                  {one.account ? (
+                    <>
+                      <span lang={textLang(one.account.holder)}>
+                        {one.account.holder}
+                      </span>
+                      , {accountName(one.account)}
+                    </>
+                  ) : (
+                    <span lang={textLang(one.organizer_name)}>
+                      {one.organizer_name}
+                    </span>
+                  )}
+                  . The payment reference is made for you, and the host sees
+                  “Paid” at once.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void run({ action: "approve" }, () =>
+                        onDone(one, "approve"),
+                      )
+                    }
+                  >
+                    {sending ? "Paying…" : "Confirm payment"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      setAsking(false);
+                      requestAnimationFrame(() => approve.current?.focus());
+                    }}
+                  >
+                    Go back
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button
+                ref={approve}
+                className="needs-script"
+                disabled={busy}
+                onClick={() => setAsking(true)}
+              >
+                Approve and pay{of}
+              </Button>
+            )}
+            <form noValidate className="border-t pt-5" onSubmit={reject}>
               <fieldset disabled={busy} className="min-w-0 space-y-3">
                 <legend className="sr-only">Reject{of}</legend>
                 <div className="space-y-2">
@@ -127,11 +193,11 @@ function Case({
                     rows={2}
                     dir="auto"
                     maxLength={mostNote}
-                    {...described(note, problems.note, true)}
+                    {...described(note, problem, true)}
                   />
                   <FieldHelp
                     id={note}
-                    error={problems.note}
+                    error={problem}
                     hint="Why it is rejected. The money can then be requested again."
                   />
                 </div>
@@ -149,15 +215,18 @@ function Case({
 }
 
 const done: Record<Action, string> = {
-  approve: "was approved.",
+  approve: "was paid.",
   reject: "was rejected. Its money can be requested again.",
 };
 /** The payouts that wait. One goes away once it is decided, and what happened to
     it stands above the others. */
 export function SettlementCases({
   settlements,
+  statements = false,
 }: {
   settlements: Settlement[];
+  /** Whether payouts have a page with their statement. */
+  statements?: boolean;
 }) {
   const [last, setLast] = useState<{ one: Settlement; words: string } | null>(
     null,
@@ -188,6 +257,7 @@ export function SettlementCases({
           <Case
             key={one.id}
             one={one}
+            statement={statements}
             onDone={(one, action) => setLast({ one, words: done[action] })}
             onRefused={(one, error) =>
               setLast({ one, words: `was not changed: ${error}` })

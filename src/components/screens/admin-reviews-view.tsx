@@ -63,7 +63,7 @@ export function AdminReviewsView({
       ) : (
         <EmptyState
           title="Reviews are not ready on this site yet"
-          description="They need a change to the database first."
+          description="They will be added here later. Events and tickets are not affected."
         />
       )}
       <Pages

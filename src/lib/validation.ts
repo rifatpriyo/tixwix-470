@@ -8,6 +8,16 @@ export const email = z
   .trim()
   .max(254)
   .email("Enter a valid email address.");
+/** Somebody can sign in with a name instead of an address. This is the only place
+    that says which address it stands for. Nothing else takes a name: a code or a
+    new password needs a mailbox. */
+const loginEmail = z
+  .string()
+  .trim()
+  .transform((name) =>
+    /^[a-z0-9._-]+$/i.test(name) ? `${name}@example.com` : name,
+  )
+  .pipe(email);
 const newPassword = z
   .string()
   .min(8, "Use at least 8 characters.")
@@ -26,7 +36,7 @@ export const registerSchema = z
   .strict();
 export const loginSchema = z
   .object({
-    email,
+    email: loginEmail,
     password: z.string().min(1, "Enter your password.").max(128),
     next,
   })

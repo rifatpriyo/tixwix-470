@@ -6,13 +6,16 @@ import { fits, open } from "./open";
 const holdRefreshes = (page: Page) =>
   page.route(/[?&]_rsc=/, () => new Promise<void>(() => {}));
 
+const payNow = (page: Page) =>
+  page.getByRole("button", { name: /^Pay BDT\s2,\d{3}\.00$/ });
+
 test("pays with the keyboard alone and is taken to each next step", async ({
   page,
 }) => {
   await open(page, "/lab/checkout-pending");
   const payment = page.getByRole("region", { name: "Payment" });
   await expect(payment.getByText("BDT 2,750", { exact: true })).toHaveCount(1);
-  const start = page.getByRole("button", { name: "Start demo payment" });
+  const start = page.getByRole("button", { name: "Continue to payment" });
   await expect(start).toBeDisabled();
   await page.getByRole("checkbox", { name: /I accept the/ }).focus();
   await page.keyboard.press("Space");
@@ -20,24 +23,35 @@ test("pays with the keyboard alone and is taken to each next step", async ({
   await expect(start).toBeFocused();
   await page.keyboard.press("Enter");
 
-  await expect(
-    page.getByRole("heading", { name: "How should the demo payment end?" }),
-  ).toBeFocused();
+  const ways = page.getByRole("heading", { name: "How do you want to pay?" });
+  await expect(ways).toBeFocused();
+  // The three ways, then the accounts of one, then the button. No text field.
+  await expect(payment.getByRole("textbox")).toHaveCount(0);
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("tab", { name: "Card" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
-    page.getByRole("button", { name: "Simulate failure" }),
+    page.getByRole("radio", { name: /Card ending 4242/ }),
   ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(payNow(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Demo payment failed")).toBeVisible();
-  await expect(page.locator("[data-slot=notice]:focus")).toContainText(
-    "your tickets are still held",
+  const refused = page.locator("[data-slot=notice]:focus");
+  await expect(refused).toContainText("The bank declined this card.");
+  await expect(refused).toContainText(
+    "Nothing was charged, and your tickets are still held",
   );
 
-  await page.getByRole("button", { name: "Retry demo payment" }).focus();
+  await page.getByRole("button", { name: "Try another way to pay" }).focus();
   await page.keyboard.press("Enter");
+  await expect(ways).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Mobile wallet" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(
-    page.getByRole("heading", { name: "How should the demo payment end?" }),
+    page.getByRole("radio", { name: /Wallet ending 0001/ }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
@@ -47,9 +61,9 @@ test("pays with the keyboard alone and is taken to each next step", async ({
   await expect(page.getByText("Status: confirmed")).toBeVisible();
   // Even on a short phone the ticket slides out where it can be seen.
   await expect(page.locator(".ticket-out")).toBeInViewport();
-  await expect(
-    page.getByRole("link", { name: "View and download tickets" }),
-  ).toBeVisible();
+  await expect(page.getByText("Paid with wallet ending 0001")).toBeVisible();
+  for (const name of ["View and download tickets", "View receipt"])
+    await expect(page.getByRole("link", { name })).toBeVisible();
   await expect(page.getByRole("timer")).toHaveCount(0);
   await fits(page);
 });
@@ -62,7 +76,7 @@ test("celebrates once, and only when payment happens on this page", async ({
   await expect(page.locator(".stub-torn")).toHaveCount(1);
   await expect(page.locator(".stub-tearing, .ticket-out")).toHaveCount(0);
   await open(page, "/lab/checkout-paying");
-  await page.getByRole("button", { name: "Simulate success" }).click();
+  await payNow(page).click();
   await expect(page.locator(".ticket-out")).toHaveCount(1);
   const time = await page
     .locator(".ticket-out")
@@ -80,7 +94,7 @@ test("celebrates once, and only when payment happens on this page", async ({
 test("shows the ticket at once when motion is reduced", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "/lab/checkout-paying");
-  await page.getByRole("button", { name: "Simulate success" }).click();
+  await payNow(page).click();
   const time = await page
     .locator(".ticket-out")
     .evaluate((ticket) =>
@@ -120,7 +134,7 @@ test("says the time left at 5, 2 and 1 minutes and offers the seats again", asyn
   ).toBeFocused();
   await expect(page.getByText("Nothing was charged")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Start demo payment" }),
+    page.getByRole("button", { name: "Continue to payment" }),
   ).toHaveCount(0);
   const again = page.getByRole("link", { name: "Choose the same seats again" });
   await expect(again).toHaveAttribute("href", /\?session=[^#]+#tickets$/);

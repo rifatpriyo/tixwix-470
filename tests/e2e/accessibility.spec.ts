@@ -10,6 +10,9 @@ const pages = {
   "sign in": "/login",
   "create account": "/register",
   "forgot password": "/forgot-password",
+  help: "/help",
+  terms: "/terms",
+  privacy: "/privacy",
   "a ticket offer": "/transfers/11111111-1111-4111-8111-111111111111",
   "a page that does not exist": "/no-such-page",
 };

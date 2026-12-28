@@ -22,8 +22,8 @@ export function PaymentsView({
     <>
       <PageHeader title="Payment reconciliation">
         <p>
-          Demo payments whose result did not fit the booking. They are listed
-          here for a person to look into.
+          Payments whose result did not fit the booking. They are listed here
+          for a person to look into.
         </p>
       </PageHeader>
       {entries.length ? (

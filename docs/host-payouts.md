@@ -4,7 +4,7 @@
 
 It needs one new database migration, `supabase/migrations/20261229090000_host_payouts.sql`. It was applied to the project's hosted Supabase database on 26 December 2026, after a backup. The steps below are for any other project.
 
-**These are records only. No real money moves,** and both pages say so.
+**No real money moves,** and both pages say so. Since 29 December 2026 a payout has an account, a page and a statement, and the site makes the payment reference itself: see [payments and payouts](payments-and-payouts.md).
 
 ## What it does
 
@@ -13,7 +13,7 @@ It needs one new database migration, `supabase/migrations/20261229090000_host_pa
 - The fee is **5% of sales minus refunds**. The function `private.platform_fee_percent()` is the one place that says so, and each payout keeps the percentage it was made with.
 - Money can be paid once its session is over, if the session was not canceled and the ticket has no refund in progress.
 - "Request payout" takes everything that can be paid, if that is above zero. A refund that comes after a payout lowers the next balance, which can go below zero.
-- **Settlements** (`/admin/settlements`) lists the requests. An administrator approves one with a payment reference, or rejects it with a note that the host reads. Rejecting frees the money for a new request. Nobody decides on their own payout, and a decided payout never changes.
+- **Settlements** (`/admin/settlements`) lists the requests. An administrator approves and pays one, or rejects it with a note that the host reads. Rejecting frees the money for a new request. Nobody decides on their own payout, and a decided payout never changes.
 
 ## How the money stays in one place
 
