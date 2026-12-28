@@ -58,4 +58,18 @@ No email reaches such an address, so it cannot reset its password on the site. S
 
 ## What was tested
 
-TESTED
+On 29 December 2026:
+
+| What                                                                                                                                | How                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Codes for the whole site, the choice of an account, payout accounts, statements and access                                          | `tests/database/payments-and-payouts.test.ts`, on an embedded PostgreSQL |
+| A name instead of an address, a result from the browser, more than 4 digits, the words on the site                                  | `tests/unit`                                                             |
+| A buyer with SOSB who is declined, pays another way, opens the receipt and gets a refund; an administrator who signs in with a name | `tests/flow/payment.spec.ts`, in the real app on the embedded database   |
+| A payout from the account to the statement, and that others get nothing                                                             | `tests/flow/payouts.spec.ts`                                             |
+| Every state of the screens by keyboard, at two sizes, and accessibility in both themes                                              | `npm run test:lab`, and the scans in `tests/flow` and `tests/e2e`        |
+| The site from before on a database with this migration                                                                              | The older flow tests, once by hand                                       |
+| This site on a database up to `20270102090000`                                                                                      | Paying, a refund and a payout, once by hand                              |
+
+On the hosted project the migration is applied. There, only signing in with a name and opening Settlements were tried.
+
+**Not tested:** buying, refunding or paying out on hosted Supabase. The changed tests in `tests/e2e-live` were not run, because they need a project of their own. No screen reader and no printer were used; the print view was checked as a PDF.

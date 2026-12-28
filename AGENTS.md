@@ -4,7 +4,7 @@
 
 This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) and Sprint 3 Division 1: accounts and host verification, event drafts and moderation, public discovery, numbered and general admission seating with timed reservations, promo codes, signed test payments, QR tickets and check-in, refunds, reschedules, waitlists and an in-app inbox. The handoffs in `docs/` record what was verified and how.
 
-On 27 December 2026 the hosted project had every migration up to `20270102090000_notice_emails.sql`. The fallbacks below are for other databases.
+On 29 December 2026 the hosted project had every migration up to `20270103090000_payments_and_payouts.sql`. The fallbacks below are for other databases.
 
 The site is live at <https://tixwix-470.vercel.app>. Vercel publishes `main` after every merge; `docs/setup.md` says what is set where.
 
