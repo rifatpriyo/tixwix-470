@@ -4,7 +4,7 @@
 
 [Back to project overview](../README.md) | [Architecture](architecture.md) | [Verification report](sprint-1-division-1.md)
 
-Run commands from the repository root. This guide covers a fresh checkout, Supabase configuration, administrator setup, tests, and optional preview deployment.
+Run commands from the repository root. This guide covers a fresh checkout, Supabase configuration, administrator setup, tests, and how to publish the site.
 
 ## Run locally
 
@@ -27,7 +27,7 @@ Application environment variables:
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project publishable key (or legacy anon key), never a secret/service-role key          |
 | `APP_URL`                              | Exact application origin, e.g. `http://127.0.0.1:3000` or your HTTPS deployment origin |
 
-The application uses the caller's Supabase identity for database access. It requires **no service-role key**. The optional `SUPABASE_TEST_*` variables are only for a separate test project; do not configure them on Vercel.
+The application uses the caller's Supabase identity for database access. Only the demo payments need a service key, on the server. The optional `SUPABASE_TEST_*` variables are only for a separate test project; do not configure them on Vercel.
 
 ## Supabase setup
 
@@ -192,39 +192,31 @@ Use separate browser profiles for the customer and administrator:
 6. Refresh the customer's page. Verify approved status, the host navigation item, and access to `/host`. The original account and customer access remain.
 7. As a second customer, try the admin JSON endpoints, host endpoint, and another user's records through Supabase. The first two return 403; RLS returns no other-customer rows. Direct role/status/review writes fail independently of the UI.
 
-## Vercel preview deployment
+## Publish on Vercel
 
-The source repository is connected to GitHub. Vercel is not connected, and no preview URL has been deployed. To prepare a preview:
+Vercel builds `main` again after every merge. A free Hobby account is enough for a course project.
 
-1. Use the existing checkout, or clone the repository on a new computer and select the feature branch:
+1. Sign in at [vercel.com/new](https://vercel.com/new) with GitHub and import `rifatpriyo/tixwix-470`. Leave the framework (Next.js), the folder and the build command as they are.
+2. Add these variables, all for Production. Only the two that start with `NEXT_PUBLIC_` may be seen by visitors.
 
-   ```powershell
-   git clone https://github.com/rifatpriyo/tixwix-470.git
-   cd tixwix-470
-   git switch feature/sprint-1-division-1
-   ```
+   | Name                                   | Value                                                      |
+   | -------------------------------------- | ---------------------------------------------------------- |
+   | `NEXT_PUBLIC_SUPABASE_URL`             | as in `.env.local`                                         |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | as in `.env.local`                                         |
+   | `TIXWIX_DEMO_PAYMENTS`                 | `true`, or nobody can pay                                  |
+   | `TIXWIX_DEMO_PAYMENT_SECRET`           | at least 32 random bytes                                   |
+   | `TIXWIX_PAYMENT_SERVICE_KEY`           | the Supabase secret key                                    |
+   | `DEEPSEEK_API_KEY`                     | optional: without it there is no assistant                 |
+   | `APP_URL`                              | optional: only for an address other than the project's own |
 
-2. Authenticate and create/link the Vercel project without publishing:
+   Do not add an `APP_URL` with `127.0.0.1`: every sign-in would be refused. The email password, the worker's key and the `SUPABASE_TEST_*` values do not belong on Vercel.
 
-   ```powershell
-   npx vercel login
-   npx vercel link
-   ```
+3. Deploy. Then choose the region nearest to the Supabase project under Settings → Functions, and deploy again. The first choice is Washington, D.C.
+4. In Supabase, Authentication → URL Configuration: set the Site URL to the public address and add `https://ADDRESS/auth/callback` and `https://ADDRESS/auth/confirm` to the redirect URLs. Keep the local ones.
+5. In GitHub, set the repository variable `APP_URL` to the public address. The emails then have a button that leads to the site.
+6. On the public address, sign in, book a seat, pay, open the ticket and look at a poster.
 
-   Select the intended account and project. Configure **Next.js**, repository root, `npm ci`, `npm run build`, and Node **24.x** (or supported Node 22.x) in project settings. [Vercel project linking](https://vercel.com/docs/cli/link).
-
-3. Configure the application variables in the **Preview** environment. Never put a privileged key in `NEXT_PUBLIC_*` or in the application client bundle.
-4. For a changing preview URL, leave `APP_URL` unset and the server uses Vercel's `VERCEL_URL`; for a stable alias set `APP_URL` to that exact origin. Do not reuse a production-only origin in Preview variables.
-5. From the feature branch, explicitly deploy a preview:
-
-   ```powershell
-   npx vercel deploy --target=preview
-   ```
-
-   Record the returned URL. This selects Preview rather than relying on whichever branch GitHub treats as the default. [Vercel deployment targets](https://vercel.com/docs/cli/deploy#target).
-
-6. Add that preview's callback and confirmation URLs to Supabase's redirect allowlist. For token-hash emails, ensure the Site URL/template points to the preview or use a separate preview Supabase project. Run the connected acceptance flow.
-7. When connecting GitHub for automatic deployments, choose an intended production branch such as `main` in Vercel and keep `feature/sprint-1-division-1` as Preview. A newly created GitHub repository may otherwise make its first pushed branch the default. Promote only after the live checks pass.
+A visitor's upload may not be larger than 4.5 MB on Vercel, so posters are limited to 4 MB (`posterLimit` in `src/lib/events.ts`).
 
 The app uses Node.js Route Handlers and standard Next.js deployment. It does not depend on a persistent local filesystem or an in-process session store. Supabase Auth enforces its configured authentication rate limits; application RPCs enforce one pending submission per account.
 

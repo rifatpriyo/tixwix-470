@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applicationSchema,
   registerSchema,
@@ -7,6 +7,7 @@ import {
 } from "@/lib/validation";
 import { requireRole, requireViewer } from "@/services/authorization";
 import { mutationGuard, body, endpoint } from "@/controllers/http";
+import { appOrigin } from "@/lib/config";
 import { AppError } from "@/lib/errors";
 const input = {
   organizer_name: "A host",
@@ -113,5 +114,20 @@ describe("HTTP validation and authorization", () => {
       error: "Forbidden",
       code: "FORBIDDEN",
     });
+  });
+});
+
+describe("the site's own address", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("is the project's address on a published Vercel site", () => {
+    vi.stubEnv("APP_URL", "");
+    vi.stubEnv("VERCEL_URL", "tixwix-abc123.vercel.app");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "tixwix.vercel.app");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(appOrigin()).toBe("https://tixwix-abc123.vercel.app");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(appOrigin()).toBe("https://tixwix.vercel.app");
+    vi.stubEnv("APP_URL", "https://tixwix.example");
+    expect(appOrigin()).toBe("https://tixwix.example");
   });
 });

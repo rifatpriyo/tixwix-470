@@ -33,6 +33,7 @@ import { draftSchema } from "@/lib/event-schemas";
 import {
   categories,
   dhakaDate,
+  posterLimit,
   posterUrl,
   type EventDetail,
   type EventRecord,
@@ -49,7 +50,6 @@ type Result = {
 type Errors = Record<string, string[] | undefined>;
 type Message = { text: string; bad?: boolean };
 
-const maxPoster = 5 * 1024 * 1024;
 const saved = "Draft saved. Submit it for review when you are ready.";
 const typedIn = (values: DraftValues, form: HTMLFormElement) =>
   typedValues(values, new FormData(form));
@@ -299,10 +299,10 @@ export function EventEditor({
   }
   async function upload(file: File) {
     if (!record) return;
-    if (file.size > maxPoster) {
+    if (file.size > posterLimit) {
       setErrors((all) => ({
         ...all,
-        poster: ["This file is larger than 5 MB. Choose a smaller one."],
+        poster: ["This file is larger than 4 MB. Choose a smaller one."],
       }));
       return;
     }
@@ -651,7 +651,7 @@ export function EventEditor({
                     error={errors.poster}
                     hint={
                       record
-                        ? "JPEG, PNG or WebP, up to 5 MB. Upright pictures, 4 wide to 5 high, fill the card."
+                        ? "JPEG, PNG or WebP, up to 4 MB. Upright pictures, 4 wide to 5 high, fill the card."
                         : "Save your first draft, then add a poster."
                     }
                   />
