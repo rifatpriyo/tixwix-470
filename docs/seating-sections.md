@@ -6,7 +6,7 @@ This finishes requirement F2. It needs one new database migration, `supabase/mig
 
 - An event can have up to 8 sections, each on the floor or a balcony, with up to 8 prices and 600 seats in total. A section has at most 26 rows of 40 seats, with up to 6 aisles.
 - A seat can be marked as accessible, or blocked. The database refuses to sell, hold or offer a blocked seat.
-- The host chooses the room for the 3D hall: concert hall, cinema, comedy club, sports stand or auditorium. If nothing is chosen, it follows the event's category, as before.
+- The host chooses the room for the 3D hall: concert hall, cinema, comedy club, stadium or auditorium. If nothing is chosen, it follows the event's category, as before.
 - Capacity comes from the layout: seats that are not blocked.
 - At the door, the answer also names the section and seat.
 
