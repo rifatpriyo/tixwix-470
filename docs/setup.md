@@ -31,7 +31,7 @@ The application uses the caller's Supabase identity for database access. Only th
 
 ## Supabase setup
 
-The current development project is already configured. The steps below are for a fresh project; do not reapply the creation migration to the configured project. Current local settings are Site URL `http://127.0.0.1:3000`, callback/confirmation URLs for both loopback hostnames, an eight-character password minimum, and immediate sign-in with email confirmation disabled. Enable email confirmation and configure reliable SMTP before a public release.
+The current development project is already configured. The steps below are for a fresh project; do not reapply the creation migration to the configured project. Current local settings are Site URL `http://127.0.0.1:3000`, callback/confirmation URLs for both loopback hostnames, and an eight-character password minimum. Since 27 December 2026 the hosted project asks for a code by email (see below).
 
 1. Create a Supabase project dedicated to TixWix. Keep the database password private.
 2. Open the SQL Editor as project owner and execute `supabase/migrations/202611040001_division1.sql` **once**, or apply it through the Supabase CLI migration workflow below. It creates application tables and policies, backfills existing users as customers, and adds the Auth user trigger. It does not reset the database.
@@ -194,6 +194,8 @@ Use separate browser profiles for the customer and administrator:
 
 ## Publish on Vercel
 
+The site is live at <https://tixwix-470.vercel.app> since 28 December 2026 (Vercel project `tixwix-470`). The variables below are set there for Production, all seven, and the GitHub variable `APP_URL` too. The steps are for doing it again.
+
 Vercel builds `main` again after every merge. A free Hobby account is enough for a course project.
 
 1. Sign in at [vercel.com/new](https://vercel.com/new) with GitHub and import `rifatpriyo/tixwix-470`. Leave the framework (Next.js), the folder and the build command as they are.
@@ -211,7 +213,7 @@ Vercel builds `main` again after every merge. A free Hobby account is enough for
 
    Do not add an `APP_URL` with `127.0.0.1`: every sign-in would be refused. The email password, the worker's key and the `SUPABASE_TEST_*` values do not belong on Vercel.
 
-3. Deploy. Then choose the region nearest to the Supabase project under Settings → Functions, and deploy again. The first choice is Washington, D.C.
+3. Deploy. `vercel.json` sets the region of the functions: Tokyo (`hnd1`), beside the Supabase project (`ap-northeast-1`). Change it there if the database moves. A variable that changes counts only after another deployment.
 4. In Supabase, Authentication → URL Configuration: set the Site URL to the public address and add `https://ADDRESS/auth/callback` and `https://ADDRESS/auth/confirm` to the redirect URLs. Keep the local ones.
 5. In GitHub, set the repository variable `APP_URL` to the public address. The emails then have a button that leads to the site.
 6. On the public address, sign in, book a seat, pay, open the ticket and look at a poster.

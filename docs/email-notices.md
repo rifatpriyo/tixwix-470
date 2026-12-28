@@ -35,9 +35,13 @@ Somebody without an account, and a guest who is only invited, gets no email. The
 
 On 27 December 2026 lint, type check and build passed, and so did `npm test` (632), `test:postgres` (68 checks), `test:e2e` (61, and 1 skipped), `test:flow` (49), `test:flow:older` (1) and the lab tests of the changed screens (186).
 
-**With the real Gmail account,** on `npm run demo:local` the same day: the test email was sent. An account with the sending address then bought a ticket, and the worker ran twice. The first run sent one confirmation and the second none. The 38 notices of made-up accounts were skipped. Gmail accepted both emails; nobody has looked yet at how they arrived in the mailbox.
+**With the real Gmail account,** on `npm run demo:local` the same day: the test email was sent. An account with the sending address then bought a ticket, and the worker ran twice. The first run sent one confirmation and the second none. The 38 notices of made-up accounts were skipped. Gmail accepted both emails.
 
-**Not tested:** the schedule on GitHub, which starts only when the file is on `main`; an email from the hosted project; the button in a real email, because there is no public address yet; and many emails at once.
+**With the hosted project,** on 27 and 28 December 2026: a test account bought a ticket, and one confirmation reached the inbox, not spam. A second run of the worker sent nothing. On 28 December the booking was made on the live site and the worker was started by hand on GitHub; the button in the email leads to the notifications on the live site.
+
+**The schedule on GitHub** works, but far less often than every 5 minutes: between 27 December 12:09 and 28 December 09:42 (UTC) it ran five times, 4 to 8 hours apart. For a demo, start it by hand with `gh workflow run notices.yml`.
+
+**Not tested:** many emails at once.
 
 ## Settings
 

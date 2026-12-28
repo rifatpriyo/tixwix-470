@@ -2,6 +2,8 @@
 
 **CSE470 · Sprint 1 Divisions 1–2, Sprint 2 Divisions 1–2, and Sprint 3 Division 1**
 
+**Live site:** <https://tixwix-470.vercel.app>. Payments are a demo and take no real money.
+
 TixWix supports **approved host → event draft → correction → resubmission → administrator publication → public discovery**, building on Division 1 registration, roles, host verification and dashboards.
 
 ![The home page: a stage with the next events, and a search box](docs/images/homepage.png)
@@ -12,7 +14,7 @@ TixWix supports **approved host → event draft → correction → resubmission 
 
 The events in these pictures are invented. [What the redesign changed, how it was tested and what is untested](docs/ui-overhaul/RESULT.md) is recorded separately.
 
-The Sprint 1 migrations were applied to development Supabase project `euuastddghdsyodcnfhp`. The Sprint 2 handoffs describe verification against isolated databases. Review and apply the Sprint 2 migrations to an isolated demo stack to exercise the reservation and payment workflows. Vercel preview deployment remains pending.
+The Sprint 1 migrations were applied to development Supabase project `euuastddghdsyodcnfhp`. The Sprint 2 handoffs describe verification against isolated databases. Review and apply the Sprint 2 migrations to an isolated demo stack to exercise the reservation and payment workflows. The site is published on Vercel from `main`: see [Setup](docs/setup.md#publish-on-vercel).
 
 ## Features and scope
 
@@ -134,7 +136,7 @@ Full instructions: [Division 2 handoff](docs/sprint-1-division-2.md).
 | [Event JSON API](docs/division-2-api.md)                            | Endpoints, payloads, errors, permissions and publication rules      |
 | [Division 1 handoff](docs/sprint-1-division-1.md)                   | Historical account and host-verification record                     |
 | [Account/host API](docs/api.md)                                     | Existing Division 1 contract                                        |
-| [Setup](docs/setup.md)                                              | Auth, bootstrap and future Vercel connection                        |
+| [Setup](docs/setup.md)                                              | Auth, bootstrap and the site on Vercel                              |
 | [Architecture](docs/architecture.md)                                | Original MVC mapping                                                |
 | [Assets](docs/assets.md)                                            | Imagery and font provenance                                         |
 
