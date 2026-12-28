@@ -32,6 +32,6 @@ The script downloads each poster from the address in `scripts/real-events.mjs` i
 - Concerts, plays, matches and the run: the organizer's poster on its ticket page, at Tickify or Quicket.
 - Filmed stage shows and the concert film: Fandango and A24.
 
-None comes from TMDB, so the footer needs no TMDB notice. No poster was enlarged or drawn by a program. One was saved again at a lower quality, because it was over 5 MB. Some posters show the real date of the event, while the site shows a made-up one; the last line of each description says so.
+None comes from TMDB, so the footer needs no TMDB notice. No poster was enlarged or drawn by a program. One was saved again at a lower quality, because it was over 5 MB. Some posters show the real date of the event, while the site shows a made-up one; the footer says that listings are samples.
 
 `npm run demo:local` uses only invented events and drawn posters. Its films do not exist.

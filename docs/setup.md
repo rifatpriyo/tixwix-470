@@ -27,7 +27,7 @@ Application environment variables:
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project publishable key (or legacy anon key), never a secret/service-role key          |
 | `APP_URL`                              | Exact application origin, e.g. `http://127.0.0.1:3000` or your HTTPS deployment origin |
 
-The application uses the caller's Supabase identity for database access. Only the demo payments need a service key, on the server. The optional `SUPABASE_TEST_*` variables are only for a separate test project; do not configure them on Vercel.
+The application uses the caller's Supabase identity for database access. Only the test payments need a service key, on the server. The optional `SUPABASE_TEST_*` variables are only for a separate test project; do not configure them on Vercel.
 
 ## Supabase setup
 
@@ -113,11 +113,13 @@ delete from public.user_roles
 where user_id = 'VERIFIED-UUID'::uuid and role = 'admin';
 ```
 
+An administrator can also sign in with a name instead of an email address: see [payments and payouts](payments-and-payouts.md#an-administrator-who-signs-in-with-a-name).
+
 Do not expose either operation as a public RPC or web endpoint. Host roles are granted by the application review transaction; do not manually manufacture host rows.
 
 ## Fill the catalogue with demo events
 
-`npm run demo:events` prepares 28 events: 12 real films with made-up showtimes, and 16 invented concerts, comedy nights, matches and fairs. Every description says it is a demo. On its own the command only shows the plan and saves the posters in `.qa/demo-posters`.
+`npm run demo:events` prepares 28 events: 12 real films with made-up showtimes, and 16 invented concerts, comedy nights, matches and fairs. On its own the command only shows the plan and saves the posters in `.qa/demo-posters`.
 
 1. In the Supabase dashboard, open Project Settings, API keys, and copy the **secret** key.
 2. Create `.env.seed.local` with one line: `SUPABASE_SECRET_KEY=...`. Git and Next.js both ignore this file. Do not put the key in `.env.local`.

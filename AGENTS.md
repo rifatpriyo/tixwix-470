@@ -2,7 +2,7 @@
 
 ## Current scope
 
-This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) and Sprint 3 Division 1: accounts and host verification, event drafts and moderation, public discovery, numbered and general admission seating with timed reservations, promo codes, signed **demo** payments, QR tickets and check-in, refunds, reschedules, waitlists and an in-app inbox. The handoffs in `docs/` record what was verified and how.
+This repository contains Sprint 1 (Divisions 1–3), Sprint 2 (Divisions 1–2) and Sprint 3 Division 1: accounts and host verification, event drafts and moderation, public discovery, numbered and general admission seating with timed reservations, promo codes, signed test payments, QR tickets and check-in, refunds, reschedules, waitlists and an in-app inbox. The handoffs in `docs/` record what was verified and how.
 
 On 27 December 2026 the hosted project had every migration up to `20270102090000_notice_emails.sql`. The fallbacks below are for other databases.
 
@@ -20,7 +20,9 @@ F24 (reviews by people who were there) works only where the owner has applied `2
 
 F22 (private events with invited guests) works only where the owner has applied `20261228090000_private_events.sql`. Elsewhere an event has no `visibility` field and the editor, the Guests page and the menu say nothing about it; keep that fallback. `docs/private-events.md` has the rules, what was tested and the steps for the owner.
 
-F25 (host earnings and payouts, records only) works only where the owner has applied `20261229090000_host_payouts.sql`. Elsewhere the menu hides both pages, their addresses say that payouts are not ready and the requests answer 503; keep that fallback. `docs/host-payouts.md` has the rules, what was tested and the steps for the owner.
+F25 (host earnings and payouts, without real money) works only where the owner has applied `20261229090000_host_payouts.sql`. Elsewhere the menu hides both pages, their addresses say that payouts are not ready and the requests answer 503; keep that fallback. `docs/host-payouts.md` has the rules, what was tested and the steps for the owner.
+
+Test payment accounts, receipts, payout accounts with statements, and promo codes for the whole site (SOSB) need `20270103090000_payments_and_payouts.sql`. Elsewhere paying and requesting payouts work as before and the site hides the rest; keep that fallback. `docs/payments-and-payouts.md` has the rules and what was tested. The site calls itself "test mode" and has no words about a course or a demo on its pages: `tests/unit/words.test.ts` checks `src`, and `src/lib/test-mode.ts` has the sentences.
 
 F3 (several showtimes, halls, no overlaps) and F4 (several ticket types, sale dates, a limit per customer) work only where the owner has applied `20261230090000_showtimes_and_sales_rules.sql`. Elsewhere an event has no `customer_limit` field and the editor shows one showtime and one ticket type as before (`knowsLists` in `src/lib/events.ts`); keep that fallback. `docs/showtimes-and-sales-rules.md` has the rules, what was tested and the steps for the owner.
 
