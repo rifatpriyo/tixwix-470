@@ -12,7 +12,7 @@ import {
   draftSchema,
   versionSchema,
 } from "@/lib/event-schemas";
-import { eventStatuses, posterWidths } from "@/lib/events";
+import { eventStatuses, posterLimit, posterWidths } from "@/lib/events";
 import { calendarFile } from "@/lib/calendar";
 import { AppError } from "@/lib/errors";
 import { smallCache } from "@/lib/small-cache";
@@ -180,9 +180,9 @@ export function uploadPoster(request: Request, id: string) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > 5242880 + 16384) {
+      if (size > posterLimit + 16384) {
         await reader.cancel();
-        throw new AppError(413, "Poster must be at most 5 MB.");
+        throw new AppError(413, "Poster must be at most 4 MB.");
       }
       chunks.push(value);
     }
@@ -191,8 +191,8 @@ export function uploadPoster(request: Request, id: string) {
       headers: { "Content-Type": request.headers.get("content-type") ?? "" },
     }).formData();
     const file = form.get("poster");
-    if (!(file instanceof File) || file.size > 5242880 || file.size === 0)
-      throw new AppError(422, "Choose a JPEG, PNG or WebP poster up to 5 MB.");
+    if (!(file instanceof File) || file.size > posterLimit || file.size === 0)
+      throw new AppError(422, "Choose a JPEG, PNG or WebP poster up to 4 MB.");
     const content = Buffer.from(await file.arrayBuffer());
     const type = content
       .subarray(0, 8)

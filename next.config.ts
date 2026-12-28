@@ -3,6 +3,13 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // src/services/share-image.tsx reads these while it runs. The build does not
+  // see that, and Vercel only uploads what the build lists.
+  outputFileTracingIncludes: {
+    "/events/*/opengraph-image": [
+      "./node_modules/@fontsource/geist/files/geist-latin-{500,700}-normal.woff",
+    ],
+  },
   async headers() {
     return [
       {
