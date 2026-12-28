@@ -116,8 +116,8 @@ Page jump is the browser's layout shift score: 0 is still, and above 0.1 is a vi
 - **Screen readers,** such as NVDA, VoiceOver or TalkBack.
 - **Other graphics cards,** and computers without graphics acceleration beyond one check in Part 3, where the page froze for about a second as the hall opened.
 - **Many people at once,** apart from the poster test above and two buyers racing for the same seat.
-- **GitHub Actions.** The repository has a workflow, but it has never shown a run.
-- **A Vercel deployment.**
+
+Tested since then: the checks on GitHub Actions run and pass on `main`. The site is on Vercel, and on 28 December 2026 the home page, Explore and one event with its 3D hall were opened there in Chromium at desktop and phone size, and one seat was booked, paid with the demo payment and refunded.
 
 ## Before real people use it
 

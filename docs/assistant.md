@@ -33,7 +33,9 @@ These use `tests/support/fake-deepseek.mjs`, never the real DeepSeek.
 
 On 26 December 2026 lint, type check and build passed, and so did `npm test` (626), `test:postgres` (67 checks), `test:e2e` (61, and 1 skipped), `test:flow:older` (1) and the lab tests of the changed screens (74). In the full `test:flow` 47 of 48 passed. The other one, about accepting a ticket on a phone, passed when its file was repeated.
 
-**Not tested:** a deployed site, many people asking at once, and a real refund or complaint through the chat on the hosted project.
+On 28 December 2026 the assistant on the live site answered one question, about the time and place of an event, correctly and with its sources.
+
+**Not tested:** many people asking at once, and a real refund or complaint through the chat on the hosted project.
 
 ## Six questions to the real model
 
