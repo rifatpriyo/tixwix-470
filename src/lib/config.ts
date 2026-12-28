@@ -23,9 +23,14 @@ export function supabaseConfig() {
   };
 }
 export function appOrigin(requestUrl?: string) {
-  const value =
-    process.env.APP_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : requestUrl);
+  // On Vercel, VERCEL_URL is the address of one deployment. Visitors of the
+  // published site use the project's own address, and a request from any other
+  // is refused.
+  const host =
+    (process.env.VERCEL_ENV === "production" &&
+      process.env.VERCEL_PROJECT_PRODUCTION_URL) ||
+    process.env.VERCEL_URL;
+  const value = process.env.APP_URL || (host ? `https://${host}` : requestUrl);
   if (!value) throw new Error("APP_URL is required.");
   return new URL(value).origin;
 }

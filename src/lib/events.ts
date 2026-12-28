@@ -83,6 +83,8 @@ export type EventReview = {
   created_at: string;
 };
 export type EventInput = z.infer<typeof draftSchema>;
+/** A little under 4.5 MB, where Vercel stops an upload before the site sees it. */
+export const posterLimit = 4 * 1024 * 1024;
 export const posterWidths = [320, 640, 960, 1280] as const;
 /** `v` lets the browser keep its copy until the event changes. */
 export const posterUrl = (
