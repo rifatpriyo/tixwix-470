@@ -26,7 +26,8 @@ export type Block = {
   left: number;
   width: number;
 };
-/** Sections beside each other. The next band is behind it, or one storey up. */
+/** Sections beside each other. The next band is behind it, or one storey up. In
+    a stadium it is another stand, on another side of the pitch. */
 export type Band = {
   level: Level;
   rows: number;
@@ -61,11 +62,14 @@ function guess(seats: SeatPlace[]): Section[] {
 }
 
 /** `aisle` is the width of an aisle, and of the gap between two sections that
-    stand beside each other. A flat map draws them narrower. */
+    stand beside each other. A flat map draws them narrower. In a `stadium` no
+    band stands behind another, so each begins at its own first row, and rows are
+    drawn straight. */
 export function arrange(
   seats: SeatPlace[],
   sections: Section[] = guess(seats),
   aisle = 1.2,
+  stadium = false,
 ): Arrangement {
   const size = new Map<string, { rows: number; columns: number }>();
   for (const { section, row_index, columns } of seats) {
@@ -81,7 +85,7 @@ export function arrange(
     if (!rows) continue;
     let band = bands.at(-1);
     if (!band || !beside || band.level !== level) {
-      const before = band?.level === level ? band : null;
+      const before = !stadium && band?.level === level ? band : null;
       band = {
         level,
         rows: 0,
@@ -117,7 +121,7 @@ export function arrange(
     bands,
     blocks: bands.flatMap(({ blocks }) => blocks),
     // Wide halls curve less, or the ends of their rows would stand on the stage.
-    radius: Math.max(14, (reach * reach) / 6),
+    radius: stadium ? 1e5 : Math.max(14, (reach * reach) / 6),
   };
 }
 /** The middle of a seat, along its row. */

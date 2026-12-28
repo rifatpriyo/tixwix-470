@@ -39,8 +39,13 @@ export type MapBand = {
   rise: number;
 };
 
-export function seatPlan(seats: Seat[], sections?: Section[]) {
-  const { bands, blocks, radius } = arrange(seats, sections, aisle * pitch);
+export function seatPlan(seats: Seat[], sections?: Section[], stadium = false) {
+  const { bands, blocks, radius } = arrange(
+    seats,
+    sections,
+    aisle * pitch,
+    stadium,
+  );
   const byName = new Map(blocks.map((block) => [block.name, block]));
   const rows = new Map<string, MapRow>();
   const curve = (index: number, x: number) => {

@@ -8,10 +8,13 @@ import {
   type Band,
 } from "@/lib/arrangement";
 import type { Level, Seat, Section } from "@/lib/reservations";
+import type { RoomKind } from "./kinds";
+import { layoutStadium, stadiumFacts, type Bowl } from "./stadium/bowl";
 
 /** Turns seat records into places in a room. Units are metres. The audience
     looks towards -z, the middle of the first row stands at z = 5, and x grows to
-    the right as the audience sees it. No three.js here, so tests can run it. */
+    the right as the audience sees it. No three.js here, so tests can run it.
+    "sports" is a stadium with places of its own: see stadium/bowl.ts. */
 
 export type HallSeat = Pick<
   Seat,
@@ -28,13 +31,11 @@ export type HallSeat = Pick<
   | "accessible"
   | "blocked"
 >;
-export type RoomKind =
-  "concert" | "cinema" | "comedy" | "sports" | "auditorium";
 export type Point = { x: number; y: number; z: number };
 /** `y` is the floor under the seat. `turn` rotates it to face the front. */
 export type Spot = Point & { turn: number; level: Level };
 /** What every row must be able to see: the front edge of the stage, the bottom
-    of the screen or the near side of the pitch. */
+    of the screen, or in a stadium the nearest line of the pitch. */
 export type Edge = { height: number; z: number };
 
 /** Eye height of a seated person above the floor. */
@@ -46,27 +47,9 @@ export const edges: Record<RoomKind, Edge> = {
   concert: { height: 1, z: 1.7 },
   cinema: { height: 1.1, z: 0.2 },
   comedy: { height: 0.7, z: 0.7 },
-  sports: { height: 0, z: -3 },
+  sports: { height: 0, z: 34 },
   auditorium: { height: 1, z: 1.7 },
 };
-export const roomKinds = Object.keys(edges) as [RoomKind, ...RoomKind[]];
-
-export function roomFor(category: string): RoomKind {
-  if (category === "concert" || category === "comedy" || category === "sports")
-    return category;
-  return category === "movie" ? "cinema" : "auditorium";
-}
-
-/** The room of an inventory answer, or null when nothing can be drawn. Before
-    halls had sections, every mapped event answered "concert-hall-v1". */
-export function roomOf(
-  preview: string | null,
-  category: string,
-): RoomKind | null {
-  if (preview === "concert-hall-v1") return roomFor(category);
-  return roomKinds.find((kind) => kind === preview) ?? null;
-}
-
 /** Floor height of each row, using the rule real theatres use: each row sees
     the edge 12 cm above the eyes in front, which is about the top of a head.
     `false` is a row to walk along, halfway up to the next one. */
@@ -147,6 +130,9 @@ export type Layout = {
   halfWidth: number;
   /** The seat that stands furthest back. */
   back: number;
+  /** Set for a stadium: its tiers go all the way around, so `curve` and
+      `balcony` say nothing there, and `floor` is its lower tier. */
+  stadium: Bowl | null;
 };
 
 /** The rows of one storey, with the empty ones between its bands. */
@@ -187,6 +173,7 @@ export function layoutHall(
   room: RoomKind,
   sections?: Section[],
 ): Layout {
+  if (room === "sports") return layoutStadium(seats, sections);
   const { bands, radius }: Arrangement = arrange(seats, sections);
   const curve = radius - first;
   const letters = new Map(
@@ -272,6 +259,7 @@ export function layoutHall(
     top: (balcony?.steps ?? floor).at(-1)!.y,
     halfWidth: pitch / 2 + Math.max(0, ...spots.map(({ x }) => Math.abs(x))),
     back: Math.max(first, ...spots.map(({ z }) => z)),
+    stadium: null,
   };
 }
 /** Height of the floor at a place, or of the balcony where there is one. */
@@ -323,15 +311,15 @@ export function chosenRuns(seats: HallSeat[], chosen: ReadonlySet<string>) {
   return runs;
 }
 
-const fronts: Record<RoomKind, string> = {
+const fronts: Record<Exclude<RoomKind, "sports">, string> = {
   concert: "stage",
   cinema: "screen",
   comedy: "stage",
-  sports: "pitch",
   auditorium: "stage",
 };
 /** Measured on the model, so they are only as true as the model is. */
 export function seatFacts(spot: Spot, room: RoomKind) {
+  if (room === "sports") return stadiumFacts(spot);
   const distance = Math.hypot(spot.x, spot.z - edges[room].z);
   const side = Math.abs(spot.x);
   return {

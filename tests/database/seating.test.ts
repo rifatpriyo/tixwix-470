@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { roomFor } from "@/lib/hall/layout";
+import { roomFor } from "@/lib/hall/kinds";
 import type { Inventory } from "@/lib/reservations";
 
 // Real PostgreSQL engine (WASM) with one connection, and a scaffold in place of

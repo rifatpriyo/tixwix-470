@@ -7,6 +7,15 @@ import {
   type Spot,
   type Zone,
 } from "./layout";
+import {
+  blockOrbit,
+  orbitPose,
+  stadiumFlight,
+  stadiumPreset,
+  stadiumSeat,
+  stadiumTour,
+} from "./stadium/cameras";
+import { solidAt } from "./stadium/bowl";
 
 /** Where the cameras stand and how they travel. Plain numbers, no three.js. */
 
@@ -15,7 +24,7 @@ export type Preset = "overview" | "stage" | "top";
     so that the stage is at the top, as on the seat map. */
 export type Pose = { eye: Point; at: Point; up: Point; fov: number };
 
-const standing: Point = { x: 0, y: 1, z: 0 };
+export const standing: Point = { x: 0, y: 1, z: 0 };
 const radians = Math.PI / 180;
 /** Vertical angle that shows at least `across` degrees from side to side, and
     never less than `fov` degrees from top to bottom. */
@@ -27,7 +36,11 @@ export function fitFov(fov: number, across: number, aspect: number) {
 
 /** How far a point is from the middle of the picture: 1 is at its edge, and
     more is outside. */
-function offCentre({ eye, at, fov }: Pose, point: Point, aspect: number) {
+export function offCentre(
+  { eye, at, fov }: Pose,
+  point: Point,
+  aspect: number,
+) {
   const unit = (v: Point) => {
     const long = Math.hypot(v.x, v.y, v.z);
     return { x: v.x / long, y: v.y / long, z: v.z / long };
@@ -68,30 +81,18 @@ function overBalcony(
   const { top, back, halfWidth, balcony } = layout;
   const steps = balcony!.steps;
   const ends = steps[0].radius - layout.curve - 2;
-  const outdoors = dims.room === "sports";
   const all: Point[] = [-1, 1].flatMap((side) => [
     { x: side * halfWidth, y: top, z: back },
     { x: side * halfWidth, y: steps[0].y + 1, z: ends },
-    // A pitch is much larger than its stand: the near half is enough.
-    ...(outdoors
-      ? [
-          {
-            x: side * halfWidth,
-            y: 0,
-            z: (stage.front + stage.back) / 2,
-          },
-        ]
-      : [
-          { x: side * stage.half, y: stage.height, z: stage.front },
-          { x: side * screen.width * 0.5, y: screen.y, z: screen.z },
-        ]),
+    { x: side * stage.half, y: stage.height, z: stage.front },
+    { x: side * screen.width * 0.5, y: screen.y, z: screen.z },
   ]);
   const at = {
     x: 0,
     y: top * 0.4,
-    z: (stage.front + back) / 2 - (outdoors ? 3 : 0),
+    z: (stage.front + back) / 2,
   };
-  const steep = (outdoors ? 38 : 44) * radians;
+  const steep = 44 * radians;
   const pose = (away: number, fov: number): Pose => ({
     eye: {
       x: -dims.halfWidth * 0.2 * aside,
@@ -117,6 +118,7 @@ export function presetPose(
   layout: Layout,
   aspect: number,
 ): Pose {
+  if (layout.stadium) return stadiumPreset(preset, layout, aspect);
   const { space, stage } = dims;
   const { top, balcony } = layout;
   const middle = (layout.back + 5) / 2;
@@ -147,10 +149,7 @@ export function presetPose(
       },
       at: { x: 0, y: top * 0.45 + 0.6, z: middle + 1 },
       up: standing,
-      fov:
-        dims.room === "sports"
-          ? fitFov(38, 56, aspect)
-          : fitFov(52, 74, aspect),
+      fov: fitFov(52, 74, aspect),
     };
   // From a little to one side, but a narrow picture has no room for that.
   const aside = Math.min(1, Math.max(0, aspect - 0.5));
@@ -160,10 +159,6 @@ export function presetPose(
     y: Math.min(dims.rig - 0.3, Math.max(top + 3.6, dims.height * 0.86)),
     z: space.max.z - 0.1,
   };
-  if (dims.room === "sports") {
-    eye.y = top + 4.4;
-    eye.z = dims.back + 2.4;
-  }
   const fov = fitFov(62, 72, aspect);
   const { screen } = dims;
   // Look down at the seats, but not so far that the top of the screen is lost.
@@ -194,6 +189,8 @@ export function sectionPose(
   layout: Layout,
   aspect: number,
 ): Pose {
+  if (layout.stadium)
+    return orbitPose(layout.stadium, blockOrbit(zone, layout.stadium, aspect));
   const { front, back } = zone;
   const depth = back.z - front.z;
   const eye = keepInside(
@@ -212,12 +209,15 @@ export function sectionPose(
     fov: fitFov(58, 70, aspect),
   };
 }
-export const seatPose = (spot: Spot, dims: Dims, aspect: number): Pose => ({
-  eye: eyePoint(spot),
-  at: dims.focus,
-  up: standing,
-  fov: fitFov(52, 64, aspect),
-});
+export const seatPose = (spot: Spot, dims: Dims, aspect: number): Pose =>
+  dims.room === "sports"
+    ? stadiumSeat(spot, aspect)
+    : {
+        eye: eyePoint(spot),
+        at: dims.focus,
+        up: standing,
+        fov: fitFov(52, 64, aspect),
+      };
 
 /** Keeps a free camera inside the room and above people's heads. */
 export function keepInside(eye: Point, dims: Dims, layout: Layout): Point {
@@ -234,7 +234,7 @@ export function keepInside(eye: Point, dims: Dims, layout: Layout): Point {
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export type Path = (t: number) => Point;
-function bezier(a: Point, b: Point, c: Point, d: Point): Path {
+export function bezier(a: Point, b: Point, c: Point, d: Point): Path {
   const at = (axis: keyof Point, t: number) => {
     const s = 1 - t;
     return (
@@ -250,6 +250,8 @@ function bezier(a: Point, b: Point, c: Point, d: Point): Path {
     stage. A seat's back ends 1.02 m above its floor. Nothing flies below a
     balcony, so all of it counts as floor. */
 export function blocked(point: Point, dims: Dims, layout: Layout) {
+  if (layout.stadium)
+    return point.y <= solidAt(layout.stadium, point.x, point.z);
   if (
     point.y < dims.stage.height + 0.25 &&
     point.z < dims.stage.front + 0.2 &&
@@ -279,6 +281,7 @@ export function flight(
   dims: Dims,
   layout: Layout,
 ): Path {
+  if (layout.stadium) return stadiumFlight(from, to, layout.stadium);
   const far = Math.hypot(to.x - from.x, to.z - from.z);
   // Above the lamps they are not drawn. Between two places below them they
   // should not blink, unless there is a balcony to rise over.
@@ -301,15 +304,17 @@ export function flight(
   }
 }
 /** Long enough to follow, short enough not to wait for. */
-export const flightTime = (from: Point, to: Point) =>
-  Math.min(
-    1500,
-    550 + 55 * Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z),
-  );
+export const flightTime = (from: Point, to: Point, stadium = false) => {
+  const far = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  return stadium
+    ? Math.min(3000, 800 + 14 * far)
+    : Math.min(1500, 550 + 55 * far);
+};
 export const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
 /** The stops of the 20 second tour, ending where it began. */
 export function tourStops(dims: Dims, layout: Layout, aspect: number): Pose[] {
+  if (layout.stadium) return stadiumTour(layout, aspect);
   const overview = presetPose("overview", dims, layout, aspect);
   const stage = presetPose("stage", dims, layout, aspect);
   const { back, top } = layout;

@@ -16,11 +16,10 @@ import {
   edges,
   eyeHeight,
   layoutHall,
-  roomFor,
   seatFacts,
   type HallSeat,
-  type RoomKind,
 } from "@/lib/hall/layout";
+import { roomFor, type RoomKind } from "@/lib/hall/kinds";
 import { accents, clothFor, ink } from "@/lib/hall/palette";
 import { Governor } from "@/lib/hall/quality";
 import { seatTriangles } from "@/lib/hall/seats";
@@ -33,6 +32,9 @@ import {
 } from "@/lib/seating";
 
 const rooms = Object.keys(edges) as RoomKind[];
+/** Rooms with one stand. tests/unit/stadium.test.ts has the same rules for a
+    stadium, whose stands are on every side of the pitch. */
+const oneStand = rooms.filter((room) => room !== "sports");
 const sizes = [
   [1, 1],
   [1, 12],
@@ -117,7 +119,7 @@ describe("hall layout", () => {
   );
 
   it("never steps down towards the back, and never steps too high", () => {
-    for (const room of rooms) {
+    for (const room of oneStand) {
       const { floor } = layoutHall(hallSeats(25, 24), room);
       const heights = floor.map(({ y }) => y);
       heights.slice(1).forEach((height, row) => {
@@ -208,7 +210,7 @@ describe("a hall with sections", () => {
   it.each(Object.keys(sectioned))(
     "lets every eye see over heads: %s",
     (name) => {
-      for (const room of rooms) {
+      for (const room of oneStand) {
         const edge = edges[room];
         const { seats, layout } = built(name, room);
         const { spots, balcony, curve } = layout;
@@ -273,7 +275,7 @@ describe("a hall with sections", () => {
   });
   it("keeps the ends of the first row off the stage", () => {
     for (const name of Object.keys(sectioned))
-      for (const room of rooms) {
+      for (const room of oneStand) {
         const { layout } = built(name, room);
         const nearest = Math.min(...layout.spots.map(({ z }) => z));
         expect(nearest).toBeGreaterThan(edges[room].z + 0.8);

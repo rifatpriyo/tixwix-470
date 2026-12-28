@@ -13,7 +13,7 @@ import { Notice } from "@/components/ui/notice";
 import { Quantity } from "@/components/ui/quantity";
 import { Select } from "@/components/ui/select";
 import { bdt, knowsLists, textLang, type EventDetail } from "@/lib/events";
-import { roomFor, roomKinds, type RoomKind } from "@/lib/hall/layout";
+import { roomFor, roomKinds, type RoomKind } from "@/lib/hall/kinds";
 import { clothFor } from "@/lib/hall/palette";
 import { readHall, saveHall } from "@/lib/saved-draft";
 import {
@@ -48,7 +48,7 @@ const rooms: Record<RoomKind, string> = {
   concert: "Concert hall",
   cinema: "Cinema",
   comedy: "Comedy club",
-  sports: "Sports stand",
+  sports: "Stadium",
   auditorium: "Auditorium",
 };
 const levels = { floor: "Floor", balcony: "Balcony" };
@@ -84,11 +84,14 @@ function Swatch({ color }: { color?: string }) {
 function SectionFields({
   plan,
   index,
+  stadium,
   disabled,
   onChange,
 }: {
   plan: HallPlan;
   index: number;
+  /** Its stands are on different sides of a pitch. */
+  stadium: boolean;
   disabled: boolean;
   onChange: (next: Partial<PlannedSection>) => void;
 }) {
@@ -223,7 +226,9 @@ function SectionFields({
             onChange={(e) => onChange({ beside: e.target.value === "beside" })}
           >
             <option value="behind">
-              Behind {before.name.trim() || "the section before it"}
+              {stadium
+                ? "On another side of the pitch"
+                : `Behind ${before.name.trim() || "the section before it"}`}
             </option>
             <option value="beside">
               To the right of {before.name.trim() || "the section before it"}
@@ -528,7 +533,7 @@ export function SeatingEditor({
                 Start from a hall
               </h3>
               <div className="mt-3 grid grid-cols-2 gap-3 @xl:grid-cols-4">
-                {templates.map(({ key, name, about, sections }) => (
+                {templates.map(({ key, name, about, room, sections }) => (
                   <button
                     key={key}
                     type="button"
@@ -539,7 +544,7 @@ export function SeatingEditor({
                     }}
                     className="flex flex-col rounded-lg border border-input bg-field p-3 text-left text-sm transition-colors hover:border-foreground/60 disabled:opacity-55"
                   >
-                    <HallSketch sections={sections} />
+                    <HallSketch sections={sections} room={room} />
                     <span className="mt-2 font-medium">{name}</span>
                     <span className="text-muted-foreground">{about}</span>
                   </button>
@@ -623,6 +628,7 @@ export function SeatingEditor({
                           <SectionFields
                             plan={plan}
                             index={index}
+                            stadium={shownRoom === "sports"}
                             disabled={off}
                             onChange={(next) => changeSection(index, next)}
                           />

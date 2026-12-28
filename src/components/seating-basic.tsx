@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { draftSeats, seatingLimits } from "@/lib/event-draft";
 import type { EventDetail } from "@/lib/events";
 import type { Hall } from "@/lib/hall/engine";
-import { roomFor } from "@/lib/hall/layout";
+import { roomFor } from "@/lib/hall/kinds";
 import { hallFirst } from "@/lib/hall/support";
 import type { Seat } from "@/lib/reservations";
 import { cn } from "@/lib/utils";

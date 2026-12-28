@@ -16,7 +16,7 @@ import { Cross1Icon } from "@radix-ui/react-icons";
 import { AccessIcon } from "@/components/access-icon";
 import { Button } from "@/components/ui/button";
 import { textLang } from "@/lib/events";
-import type { RoomKind } from "@/lib/hall/layout";
+import type { RoomKind } from "@/lib/hall/kinds";
 import type { Seat, Section } from "@/lib/reservations";
 import { seatAfterKey, seatName, seatPlan, type MapRow } from "@/lib/seat-map";
 import { cn } from "@/lib/utils";
@@ -199,7 +199,12 @@ export function SeatMap({
   onFocus: Use;
   onPick: Use;
 }) {
-  const plan = useMemo(() => seatPlan(seats, sections), [seats, sections]);
+  /** In a stadium every stand looks at the pitch from a side of its own. */
+  const stadium = room === "sports";
+  const plan = useMemo(
+    () => seatPlan(seats, sections, stadium),
+    [seats, sections, stadium],
+  );
   const [large, setLarge] = useState(false);
   /** The map is wider than the page and scrolls sideways. Null until that has
       been measured: the seats wait for it, because placing hundreds of them
@@ -278,6 +283,11 @@ export function SeatMap({
     target?.scrollIntoView({ block: "center", inline: "center" });
   }
 
+  const front = (
+    <p aria-hidden className="seat-front">
+      <span>{fronts[room]}</span>
+    </p>
+  );
   return (
     <div className="@container">
       {/* What a click does is worth knowing before the click. */}
@@ -324,9 +334,7 @@ export function SeatMap({
         style={{ "--columns": plan.width } as CSSProperties}
       >
         <div className="seat-plan">
-          <p aria-hidden className="seat-front">
-            <span>{fronts[room]}</span>
-          </p>
+          {!stadium && front}
           <div
             role="grid"
             aria-label="Seat map"
@@ -345,12 +353,14 @@ export function SeatMap({
                 }
                 className="seat-band"
                 data-level={band.level}
+                data-stand={stadium || undefined}
                 // The balcony has a front of its own.
                 data-first={
                   plan.bands[index - 1]?.level !== band.level || undefined
                 }
                 style={{ "--rise": band.rise } as CSSProperties}
               >
+                {stadium && front}
                 {many && (
                   <div aria-hidden className="seat-names">
                     {band.sections.map(({ name, x, rise }) => (

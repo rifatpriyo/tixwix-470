@@ -11,9 +11,11 @@ import {
 } from "react";
 import { PreviewBoundary } from "@/components/preview-boundary";
 import { SeatMap } from "@/components/seat-map";
+import { StadiumPlan, standsInWords } from "@/components/stadium-plan";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { RoomKind } from "@/lib/hall/layout";
+import type { RoomKind } from "@/lib/hall/kinds";
+import { layoutHall } from "@/lib/hall/layout";
 import { clothFor } from "@/lib/hall/palette";
 import type { Inventory, Seat, Section } from "@/lib/reservations";
 
@@ -73,6 +75,9 @@ export function HallPreview({
         {tab === "map" && tools}
       </div>
       <TabsContent value="map" tabIndex={-1}>
+        {room === "sports" && (
+          <Stands seats={seats} sections={sections} colors={colors} />
+        )}
         <SeatMap
           seats={seats}
           sections={sections}
@@ -110,5 +115,36 @@ export function HallPreview({
         </div>
       </TabsContent>
     </Tabs>
+  );
+}
+/** Where each stand of a stadium goes, as a drawing and in words. */
+function Stands({
+  seats,
+  sections,
+  colors,
+}: {
+  seats: Seat[];
+  sections: Section[];
+  colors: Map<string, string>;
+}) {
+  const layout = useMemo(
+    () => layoutHall(seats, "sports", sections),
+    [seats, sections],
+  );
+  return (
+    <figure className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+      <StadiumPlan
+        layout={layout}
+        colorOf={(name) =>
+          colors.get(
+            seats.find(({ section }) => section === name)?.category_id ?? "",
+          )
+        }
+        className="w-52 shrink-0"
+      />
+      <figcaption className="max-w-sm flex-1 basis-56 text-sm">
+        {standsInWords(layout)}
+      </figcaption>
+    </figure>
   );
 }
