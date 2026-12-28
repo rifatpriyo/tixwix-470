@@ -1,3 +1,7 @@
+import { StadiumPlan } from "@/components/stadium-plan";
+import type { RoomKind } from "@/lib/hall/kinds";
+import { layoutStadium } from "@/lib/hall/stadium/bowl";
+import { clothFor } from "@/lib/hall/palette";
 import { seatPlan } from "@/lib/seat-map";
 import { seatsOf, type PlannedSection } from "@/lib/seating";
 
@@ -30,7 +34,14 @@ function drawing(sections: PlannedSection[]) {
 }
 
 /** A small drawing of a hall from above. The bar at the top is the stage. */
-export function HallSketch({ sections }: { sections: PlannedSection[] }) {
+export function HallSketch({
+  sections,
+  room,
+}: {
+  sections: PlannedSection[];
+  room: RoomKind;
+}) {
+  if (room === "sports") return <StadiumSketch sections={sections} />;
   const { lines, width, height } = drawing(sections);
   return (
     <svg
@@ -54,5 +65,20 @@ export function HallSketch({ sections }: { sections: PlannedSection[] }) {
         />
       ))}
     </svg>
+  );
+}
+function StadiumSketch({ sections }: { sections: PlannedSection[] }) {
+  const { seats, sections: known } = seatsOf({ prices: [], sections });
+  const colors = clothFor(Array.from({ length: 8 }, (_, i) => String(i)));
+  return (
+    <StadiumPlan
+      layout={layoutStadium(seats, known)}
+      colorOf={(name) =>
+        colors.get(
+          String(sections.find((section) => section.name === name)?.price),
+        )
+      }
+      className="h-20 w-full"
+    />
   );
 }

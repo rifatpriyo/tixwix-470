@@ -3,7 +3,7 @@
 import { useState } from "react";
 import SeatPreview from "@/components/seat-preview";
 import type { Hall, HallView } from "@/lib/hall/engine";
-import type { RoomKind } from "@/lib/hall/layout";
+import type { RoomKind } from "@/lib/hall/kinds";
 import type { Inventory, Seat, Section } from "@/lib/reservations";
 
 /** Any room at any size, on its own. The hall is put on `window` so that
@@ -14,6 +14,7 @@ export function HallStand({
   sections,
   categories,
   poster,
+  title,
   start,
 }: {
   room: RoomKind;
@@ -21,6 +22,7 @@ export function HallStand({
   sections?: Section[];
   categories: Inventory["categories"];
   poster: string | null;
+  title: string;
   start: HallView;
 }) {
   const [chosen, setChosen] = useState(() =>
@@ -41,6 +43,7 @@ export function HallStand({
       categories={categories}
       chosen={chosen}
       poster={poster}
+      title={title}
       start={start}
       onReady={(hall) => {
         (window as { hall?: Hall }).hall = hall;

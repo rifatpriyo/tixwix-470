@@ -38,6 +38,8 @@ Preserve existing work and unrelated changes. Never reset a shared/production da
 
 `npm run seed:real` fills a hosted project with real events and made-up customers (`scripts/real-events.mjs` is the data, `scripts/seed-real-events.mjs` the steps). Every account it makes has an address that starts with `tixwix-demo-`; never touch another account with it. Try changes on `tests/support/stand-in.mjs` first, twice with `--write` and once with `--remove`.
 
+The 3D stadium of sports events is adapted from StadiView and has its own licence, for noncommercial use only: `src/lib/hall/stadium/LICENSE.md`. Keep its notices. `docs/stadium.md` describes it.
+
 ## Architecture and checks
 
 - Next.js App Router with Node.js Route Handlers, TypeScript, React, Tailwind CSS, shadcn/ui, Supabase PostgreSQL and Auth.

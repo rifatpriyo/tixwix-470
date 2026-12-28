@@ -120,6 +120,7 @@ export function BestSeatsFinder({
   disabled,
   max,
   accessible = false,
+  stadium = false,
   onPrice,
   onFound,
 }: {
@@ -128,6 +129,8 @@ export function BestSeatsFinder({
   max: number;
   /** The visitor looks for accessible seats. */
   accessible?: boolean;
+  /** Its stands are on different sides of a pitch. */
+  stadium?: boolean;
   /** A price was chosen, so the hall can show where it is. */
   onPrice?: (category: string) => void;
   onFound: (seats: Seat[]) => void;
@@ -150,6 +153,7 @@ export function BestSeatsFinder({
         accessible,
       },
       inventory.sections,
+      stadium,
     );
     setCount(size);
     setResult(found);

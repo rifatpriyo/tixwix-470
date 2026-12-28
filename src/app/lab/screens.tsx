@@ -142,7 +142,7 @@ import { ReportsNotReady, ReportView } from "@/components/screens/report-view";
 import { catalogueSchema } from "@/lib/event-schemas";
 import { posterUrl, type EventDetail } from "@/lib/events";
 import type { Role } from "@/lib/domain";
-import type { RoomKind } from "@/lib/hall/layout";
+import type { RoomKind } from "@/lib/hall/kinds";
 import { workspaceGroups } from "@/lib/navigation";
 import { splitBookings } from "@/lib/my-tickets";
 import { section, type PlannedSection } from "@/lib/seating";
@@ -416,8 +416,9 @@ const hallSizes = {
   large: () => ({ ...labHall(20, 24), sections: undefined }),
   theatre: () => labSections("theatre"),
   full: () => labSections("full"),
+  stands: () => labSections("stands"),
 };
-/** `?size=small|medium|large|theatre|full` and `?view=overview|stage|top|seat`,
+/** `?size=small|medium|large|theatre|full|stands` and `?view=overview|stage|top|seat`,
     or the name of a section. */
 const hall =
   (room: RoomKind, title: string, event: number) =>
@@ -447,6 +448,7 @@ const hall =
           sections={sections}
           categories={categories}
           poster={posterUrl(labEvents()[event], 960)}
+          title={labEvents()[event].title}
           start={
             view === "seat"
               ? { kind: "seat", id }
@@ -547,6 +549,10 @@ export const screens: Record<string, Screen> = {
     title: "Event, 600 seats in four sections",
     render: () => grand("full"),
   },
+  "event-stadium": {
+    title: "Event, a stadium with two stands",
+    render: () => grand("stands"),
+  },
   "event-small": {
     title: "Event, 4×6 seats, Bangla",
     render: () => event(labSlug.small),
@@ -627,7 +633,7 @@ export const screens: Record<string, Screen> = {
         ["concert", "Concert hall", 0],
         ["cinema", "Cinema", 2],
         ["comedy", "Comedy club", 3],
-        ["sports", "Sports stand", 4],
+        ["sports", "Stadium", 4],
         ["auditorium", "Auditorium", 7],
       ] as const
     ).map(([room, title, event]): [string, Screen] => [

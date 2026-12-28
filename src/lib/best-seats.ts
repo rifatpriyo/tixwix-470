@@ -56,19 +56,21 @@ function freeRuns(seats: Seat[], places: string[]) {
     close to the centre line of the hall and to the middle rows of its storey. A
     group split by an aisle comes after one that is not, and the balcony after the
     floor, unless they stand much better. Accessible seats stay free for people
-    who need them: they are offered when asked for, or when nothing else fits. */
+    who need them: they are offered when asked for, or when nothing else fits. In
+    a stadium every stand has a middle of its own. */
 export function bestSeats(
   seats: Seat[],
   categories: Inventory["categories"],
   { count, category = null, budget = null, accessible = false }: SeatWish,
   sections?: Section[],
+  stadium = false,
 ): BestSeats {
   const price = new Map(categories.map((c) => [c.id, c.price_minor]));
   const wanted = category
     ? seats.filter((seat) => seat.category_id === category)
     : seats;
   // Without the width of the aisles, places are counted in seats.
-  const { bands, blocks } = arrange(seats, sections, 0);
+  const { bands, blocks } = arrange(seats, sections, 0, stadium);
   const places = blocks.map(({ name }) => name);
   const block = new Map(blocks.map((one) => [one.name, one]));
   const all = freeRuns(wanted, places);
@@ -94,7 +96,7 @@ export function bestSeats(
       2 /
       Math.max(pitch, band.width / 2);
     // Rows count from 0, so half the last index is the middle row.
-    const middle = (depth[own.level] - 1) / 2;
+    const middle = ((stadium ? band.rows : depth[own.level]) - 1) / 2;
     const back = (band.start + first.row_index - middle) / Math.max(1, middle);
     const split = own.aisles.some(
       (after) => first.seat_number <= after && last.seat_number > after,
@@ -164,15 +166,18 @@ export function nearestFree(
   seats: Seat[],
   keep: string[],
   sections?: Section[],
+  stadium = false,
 ) {
   const used = new Set([...keep, ...lost.map(({ id }) => id)]);
   const friends = seats.filter(({ id }) => keep.includes(id));
-  const { bands, blocks } = arrange(seats, sections, 0);
+  const { bands, blocks } = arrange(seats, sections, 0, stadium);
   const block = new Map(blocks.map((one) => [one.name, one]));
   const apart = (a: Seat, b: Seat) => {
     const [here, there] = [block.get(a.section)!, block.get(b.section)!];
     return (
       (here === there ? 0 : here.level === there.level ? 100 : 200) +
+      // Another stand is on another side of the pitch.
+      (stadium && here.band !== there.band ? 400 : 0) +
       Math.hypot(
         along(here, a.seat_number) - along(there, b.seat_number),
         (bands[here.band].start +

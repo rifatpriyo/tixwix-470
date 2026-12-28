@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Layout } from "./layout";
 import { Bin, softBox } from "./kit";
 import { softSpot } from "./paint";
+import type { Sitters } from "./stadium/stadium";
 
 /** The seats: one model drawn many times. A taken seat is dark and its cushion
     is folded up. A chosen seat shines and has an outline. */
@@ -11,6 +12,18 @@ const hinge = new THREE.Vector3(0, 0.4, 0.2);
 const folded = 1.32;
 const lean = 0.2;
 
+/** A plastic seat without arms, for a stadium. */
+function plastic() {
+  const back = softBox(0.46, 0.5, 0.07, 0.03);
+  back.applyMatrix4(
+    new THREE.Matrix4().makeRotationX(0.16).setPosition(0, 0.7, 0.26),
+  );
+  const cushion = softBox(0.46, 0.08, 0.44, 0.03);
+  cushion.translate(0, 0.02, -0.23);
+  const foot = new THREE.BoxGeometry(0.4, 0.4, 0.08);
+  foot.translate(0, 0.2, 0.26);
+  return { back, cushion, frame: foot };
+}
 function model() {
   const back = softBox(0.48, 0.62, 0.1, 0.035);
   back.applyMatrix4(
@@ -41,7 +54,8 @@ export const seatTriangles = () => {
   );
 };
 
-export type SeatState = { taken: boolean; chosen: boolean };
+/** A blocked seat is not for sale, so nobody ever sits in it. */
+export type SeatState = { taken: boolean; chosen: boolean; blocked: boolean };
 type Paint = { fabric: THREE.Color; chosen: THREE.Color };
 
 export class SeatField {
@@ -67,13 +81,15 @@ export class SeatField {
     layout: Layout,
     private paints: Paint[],
     states: SeatState[],
+    /** In a stadium a person sits in a taken seat, instead of folding it up. */
+    private sitters?: Sitters,
   ) {
     const count = layout.spots.length;
     this.states = states;
     this.base = layout.spots.map(({ x, y, z, turn }) =>
       new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z),
     );
-    const { back, cushion, frame } = model();
+    const { back, cushion, frame } = sitters ? plastic() : model();
     const outline = mergeGeometries([
       back.clone(),
       cushion.clone().translate(...hinge.toArray()),
@@ -214,7 +230,12 @@ export class SeatField {
     let changed = false;
     states.forEach((state, index) => {
       const old = this.states[index];
-      if (old.taken === state.taken && old.chosen === state.chosen) return;
+      if (
+        old.taken === state.taken &&
+        old.chosen === state.chosen &&
+        old.blocked === state.blocked
+      )
+        return;
       this.states[index] = state;
       this.moving.add(index);
       changed = true;
@@ -249,18 +270,23 @@ export class SeatField {
   }
   private draw(index: number) {
     const fold = this.fold[index];
+    const { blocked } = this.states[index];
+    const sits = !!this.sitters && !blocked;
+    if (sits) this.sitters!.set(index, fold);
     const turned = matrix
-      .makeRotationX(fold * folded)
+      .makeRotationX(sits ? 0 : fold * folded)
       .setPosition(hinge.x, hinge.y, hinge.z);
     this.cushion.setMatrixAt(index, turned.premultiply(this.base[index]));
     const { fabric, chosen } = this.paints[index];
     color
       .copy(fabric)
-      .lerp(dark, fold * 0.86)
+      .lerp(dark, fold * (sits ? 0.6 : 0.86))
       .lerp(deep.copy(chosen).multiplyScalar(0.5), this.lit[index]);
     this.back.setColorAt(index, color);
     this.cushion.setColorAt(index, color);
-    this.glow.setX(index, this.lit[index] * 0.55);
+    // Under floodlights the colour of a price has to be seen from far away.
+    const free = this.sitters ? 0.3 * (1 - fold) : 0;
+    this.glow.setX(index, Math.max(free, this.lit[index] * 0.55));
     this.glow.needsUpdate = true;
     this.cushion.instanceMatrix.needsUpdate = true;
     this.back.instanceColor!.needsUpdate = true;

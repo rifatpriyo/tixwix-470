@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { roomKinds, type RoomKind } from "@/lib/hall/layout";
+import { roomKinds, type RoomKind } from "@/lib/hall/kinds";
 import type { Level, Seat, Section } from "@/lib/reservations";
 
 /** What the seating editor knows about a hall. No React and no requests here.
@@ -493,7 +493,7 @@ export const templates: {
   },
   {
     key: "stand",
-    name: "Sports stand",
+    name: "Stadium",
     about: "Three blocks side by side along the pitch",
     room: "sports",
     prices: ["Side seat"],

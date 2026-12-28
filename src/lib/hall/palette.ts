@@ -1,4 +1,4 @@
-import type { RoomKind } from "./layout";
+import type { RoomKind } from "./kinds";
 
 /** Colours the 3D hall needs as plain values. The hall is dark in both themes,
     so `ink` and `accents` repeat the dark tokens of globals.css, and

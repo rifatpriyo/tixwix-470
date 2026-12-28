@@ -1,4 +1,6 @@
-import { edges, type Layout, type Point, type RoomKind } from "./layout";
+import type { RoomKind } from "./kinds";
+import { edges, type Layout, type Point } from "./layout";
+import { field, type Bowl } from "./stadium/bowl";
 
 const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value));
@@ -8,7 +10,7 @@ export type Box = { min: Point; max: Point };
     24 seats get a small room and 480 a large one. */
 export type Dims = {
   room: RoomKind;
-  /** Side walls stand at ±halfWidth, or the ends of the stand outdoors. */
+  /** Side walls stand at ±halfWidth. */
   halfWidth: number;
   height: number;
   /** z of the wall behind the last row. */
@@ -32,44 +34,42 @@ function picture(width: number, height: number, ratio = 16 / 9) {
   return { width: w, height: w / ratio };
 }
 
+/** A stadium is measured from the middle of its pitch. */
+function measureStadium({ a, b, roof }: Bowl): Dims {
+  const [x, z] = [a + 14 + roof.outer, b + 14 + roof.outer];
+  return {
+    room: "sports",
+    halfWidth: x,
+    height: roof.high,
+    back: z,
+    front: -z,
+    stage: { half: field.x, height: 0, front: field.z, back: -field.z },
+    // Two of them, one over each end.
+    screen: {
+      ...picture(18, 10.2),
+      y: roof.low - 6.4,
+      z: a + 14 + roof.inner - 1.6,
+    },
+    rig: Infinity,
+    focus: { x: 0, y: 0, z: 0 },
+    space: {
+      min: { x: -900, y: 0.4, z: -900 },
+      max: { x: 900, y: 1200, z: 900 },
+    },
+  };
+}
+
 export function measure(layout: Layout, room: RoomKind): Dims {
+  if (layout.stadium) return measureStadium(layout.stadium);
   const edge = edges[room];
   const { top, balcony } = layout;
   // A cross aisle behind the last row, where the overview camera stands. Above
   // a balcony it stands higher, and needs none.
-  const back =
-    layout.back +
-    (room === "sports" || balcony ? 1.5 : room === "comedy" ? 2.5 : 3);
+  const back = layout.back + (balcony ? 1.5 : room === "comedy" ? 2.5 : 3);
   const halfWidth = Math.max(
-    layout.halfWidth + (room === "sports" ? 0.9 : 1.5),
+    layout.halfWidth + 1.5,
     room === "comedy" ? 3.6 : 4.2,
   );
-  if (room === "sports") {
-    const half = Math.max(12, halfWidth * 1.7);
-    const depth = half * 1.15;
-    const far = edge.z - depth;
-    const height = Math.max(11, top + 6);
-    const screen = picture(half * 0.62, 5.2);
-    return {
-      room,
-      halfWidth,
-      height,
-      back,
-      front: far - 7,
-      stage: { half, height: 0, front: edge.z, back: far },
-      screen: { ...screen, y: 2.6 + screen.height / 2, z: far - 3.4 },
-      rig: Infinity,
-      focus: { x: 0, y: 0.6, z: edge.z - depth * 0.42 },
-      space: {
-        min: { x: -halfWidth - 3, y: 0.4, z: far + 1 },
-        max: {
-          x: halfWidth + 3,
-          y: height + 50,
-          z: back + (balcony ? (back - edge.z) * 0.35 : 3.5),
-        },
-      },
-    };
-  }
   const small = room === "comedy";
   const height = clamp(
     Math.max(

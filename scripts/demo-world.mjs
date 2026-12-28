@@ -277,6 +277,31 @@ export async function fillWorld(standIn, site) {
       };
     };
 
+  /** Two stands that face each other across the pitch, at two prices. */
+  const stands = (host) => async (id) => ({
+    room: "sports",
+    categories: [
+      ...(
+        await host.db
+          .from("event_ticket_categories")
+          .select("id,name,price_minor")
+          .eq("event_id", id)
+      ).data,
+      { id: null, name: "West stand seat", price_minor: 40_000 },
+    ],
+    sections: ["West A", "West B", "East A", "East B"].map((name, index) => ({
+      name,
+      category: index < 2 ? 1 : 0,
+      level: "floor",
+      beside: index % 2 === 1,
+      rows: 10,
+      columns: 12,
+      aisles: [],
+      accessible: index ? [] : ["A1", "A2"],
+      blocked: [],
+    })),
+  });
+
   const now = Date.now();
   const at = (days, hour, minutes) => {
     const midnight =
@@ -294,7 +319,10 @@ export async function fillWorld(standIn, site) {
     const host = event.host === "sports" ? people.sports : people.host;
     events[event.key] = await publish(host, {
       ...event,
-      layout: event.seats && block(host, event.seats),
+      layout:
+        event.key === "winter-shield"
+          ? stands(host)
+          : event.seats && block(host, event.seats),
     });
   }
   for (const [index, film] of films.entries())

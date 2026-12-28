@@ -47,7 +47,7 @@ import {
   type EventDetail,
 } from "@/lib/events";
 import type { Hall } from "@/lib/hall/engine";
-import { roomFor, roomOf } from "@/lib/hall/layout";
+import { roomFor, roomOf } from "@/lib/hall/kinds";
 import { clothFor } from "@/lib/hall/palette";
 import { hallFirst } from "@/lib/hall/support";
 import {
@@ -225,61 +225,72 @@ export function SeatBooking({
   /** Takes out what is no longer free, and says so. A request that got no clear
       answer may have reserved these very seats, so then nothing changes: trying
       again finds that reservation. */
-  const settle = useCallback((next: Inventory) => {
-    const { selection, quantities, busy } = latest.current;
-    if (
-      busy ||
-      request.current ||
-      next.session_id !== selection.session_id ||
-      (sent.current && sameSelection(sent.current, selection))
-    )
-      return;
-    const gone = next.seats.filter(
-      (seat) => !seat.available && selection.seat_ids.includes(seat.id),
-    );
-    const short = next.categories.filter(
-      (c) => c.remaining !== null && (quantities[c.id] ?? 0) > c.remaining,
-    );
-    if (!gone.length && !short.length) return;
-    // Nobody took these: their sale ended while the visitor was choosing.
-    const closed = next.categories.filter(
-      (c) =>
-        saleOf(next, c) !== "open" &&
-        (short.includes(c) || gone.some((seat) => seat.category_id === c.id)),
-    );
-    const taken = gone.filter(
-      (seat) => !closed.some(({ id }) => id === seat.category_id),
-    );
-    const keep = selection.seat_ids.filter(
-      (id) => !gone.some((seat) => seat.id === id),
-    );
-    setSelected(keep);
-    setQuantities((all) => ({
-      ...all,
-      ...Object.fromEntries(short.map((c) => [c.id, c.remaining!])),
-    }));
-    setLost({
-      seats: taken,
-      swap: next.eligible
-        ? nearestFree(taken, next.seats, keep, next.sections)
-        : none,
-      fewer: [
-        ...closed.map(
-          (c) =>
-            `The sale of ${c.name} has ended, so we took it off your list.`,
-        ),
-        ...short
-          .filter((c) => !closed.includes(c))
-          .map((c) =>
-            c.remaining
-              ? `Only ${c.remaining} ${c.name} left, so we changed your number.`
-              : `${c.name} is sold out now, so we took it off your list.`,
+  const settle = useCallback(
+    (next: Inventory) => {
+      const { selection, quantities, busy } = latest.current;
+      if (
+        busy ||
+        request.current ||
+        next.session_id !== selection.session_id ||
+        (sent.current && sameSelection(sent.current, selection))
+      )
+        return;
+      const gone = next.seats.filter(
+        (seat) => !seat.available && selection.seat_ids.includes(seat.id),
+      );
+      const short = next.categories.filter(
+        (c) => c.remaining !== null && (quantities[c.id] ?? 0) > c.remaining,
+      );
+      if (!gone.length && !short.length) return;
+      // Nobody took these: their sale ended while the visitor was choosing.
+      const closed = next.categories.filter(
+        (c) =>
+          saleOf(next, c) !== "open" &&
+          (short.includes(c) || gone.some((seat) => seat.category_id === c.id)),
+      );
+      const taken = gone.filter(
+        (seat) => !closed.some(({ id }) => id === seat.category_id),
+      );
+      const keep = selection.seat_ids.filter(
+        (id) => !gone.some((seat) => seat.id === id),
+      );
+      setSelected(keep);
+      setQuantities((all) => ({
+        ...all,
+        ...Object.fromEntries(short.map((c) => [c.id, c.remaining!])),
+      }));
+      setLost({
+        seats: taken,
+        swap: next.eligible
+          ? nearestFree(
+              taken,
+              next.seats,
+              keep,
+              next.sections,
+              roomOf(next.preview, event.category) === "sports",
+            )
+          : none,
+        fewer: [
+          ...closed.map(
+            (c) =>
+              `The sale of ${c.name} has ended, so we took it off your list.`,
           ),
-      ],
-      maybeMine: taken.some((seat) => sent.current?.seat_ids.includes(seat.id)),
-    });
-    setMessage("");
-  }, []);
+          ...short
+            .filter((c) => !closed.includes(c))
+            .map((c) =>
+              c.remaining
+                ? `Only ${c.remaining} ${c.name} left, so we changed your number.`
+                : `${c.name} is sold out now, so we took it off your list.`,
+            ),
+        ],
+        maybeMine: taken.some((seat) =>
+          sent.current?.seat_ids.includes(seat.id),
+        ),
+      });
+      setMessage("");
+    },
+    [event.category],
+  );
   const refresh = useCallback(async () => {
     if (!session) return;
     try {
@@ -346,12 +357,12 @@ export function SeatBooking({
   const seat = seats.find(({ id }) => id === focused) ?? null;
   const focusedPrice = numbered.find((c) => c.id === seat?.category_id);
   const sections = current?.sections;
+  const room = roomOf(current?.preview ?? null, event.category);
   const across = useMemo(
-    () => seatPlan(seats, sections).width,
-    [seats, sections],
+    () => seatPlan(seats, sections, room === "sports").width,
+    [seats, sections, room],
   );
   const wide = useWide(across > wideHall ? "panelAndWideHall" : "panel");
-  const room = roomOf(current?.preview ?? null, event.category);
   const mapped = !!room && seats.length > 0;
   const called = (seat: Seat) => seatName(seat, sections);
   const names = (list: Seat[]) => listed(list.map(called));
@@ -544,6 +555,7 @@ export function SeatBooking({
       disabled={locked}
       max={Math.min(finderLimit, most)}
       accessible={marked}
+      stadium={room === "sports"}
       onPrice={(category) => {
         const name = seats.find((s) => s.category_id === category)?.section;
         if (name) hall.current?.show({ kind: "section", name });
@@ -736,6 +748,7 @@ export function SeatBooking({
                             hall.current = ready;
                           }}
                           poster={event.poster ? posterUrl(event, 960) : null}
+                          title={event.title}
                         />
                       </PreviewBoundary>
                     </div>

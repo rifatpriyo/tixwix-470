@@ -91,46 +91,6 @@ export function brickTexture() {
   }
   return { map: texture(surface), bump: texture(relief, true, false) };
 }
-/** Mown stripes and the lines of a small football pitch. */
-export function pitchTexture(ratio: number) {
-  const width = 1024;
-  const height = Math.round(width / ratio);
-  const [surface, draw] = canvas(width, height);
-  const random = randomizer(5);
-  for (let stripe = 0; stripe < 12; stripe++) {
-    draw.fillStyle = stripe % 2 ? "#2f7a34" : "#266a2c";
-    draw.fillRect((stripe * width) / 12, 0, width / 12 + 1, height);
-  }
-  for (let blade = 0; blade < 9000; blade++) {
-    draw.fillStyle = `rgb(${random() > 0.5 ? "0 30 0" : "190 230 140"} / ${random() * 0.12})`;
-    draw.fillRect(random() * width, random() * height, 1.5, 3);
-  }
-  draw.strokeStyle = "rgb(240 248 240 / 0.92)";
-  draw.lineWidth = 5;
-  const edge = 34;
-  draw.strokeRect(edge, edge, width - edge * 2, height - edge * 2);
-  draw.beginPath();
-  draw.moveTo(width / 2, edge);
-  draw.lineTo(width / 2, height - edge);
-  draw.stroke();
-  draw.beginPath();
-  draw.arc(width / 2, height / 2, height * 0.15, 0, Math.PI * 2);
-  draw.stroke();
-  for (const side of [0, 1]) {
-    const x = side ? width - edge : edge;
-    draw.beginPath();
-    draw.arc(
-      x,
-      height / 2,
-      height * 0.27,
-      Math.PI * (side + -0.5),
-      Math.PI * (side + 0.5),
-    );
-    draw.stroke();
-  }
-  return texture(surface, false);
-}
-
 /** The event's poster, whole, over a large soft copy of itself. */
 export function screenPicture(poster: HTMLImageElement | null, accent: string) {
   const [width, height] = [1280, 720];

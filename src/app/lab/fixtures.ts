@@ -32,7 +32,7 @@ import {
   type PlannedSection,
   type SeatingLayout,
 } from "@/lib/seating";
-import { roomFor } from "@/lib/hall/layout";
+import { roomFor } from "@/lib/hall/kinds";
 
 /** Every fixture id starts with "1ab", so the poster rewrite in next.config.ts
     can tell lab events from real ones. */
@@ -329,7 +329,7 @@ export function labInventory(
       server_now: new Date().toISOString(),
       eligible: true,
       canceled: false,
-      preview: "auditorium",
+      preview: grand === "stands" ? "sports" : "auditorium",
       ...hall,
       seats: seats.map((seat) =>
         taken(seat) ? { ...seat, available: false } : seat,
@@ -414,8 +414,8 @@ export const labClosed = (event: EventDetail): EventDetail => ({
     canceled_at: n === 1 ? at(-4, 12) : null,
   })),
 });
-/** Halls with sections: the 400 seat theatre that hosts can start from, and the
-    largest hall there can be, with 600 seats. */
+/** Halls with sections: the 400 seat theatre that hosts can start from, the
+    largest hall there can be, with 600 seats, and a stadium. */
 export const labPlans = {
   theatre: {
     prices: [
@@ -444,6 +444,19 @@ export const labPlans = {
         level: "balcony",
         aisles: [8, 24],
       }),
+    ],
+  },
+  /** Two stands that face each other across a pitch. */
+  stands: {
+    prices: [
+      ["West stand", 900],
+      ["East stand", 600],
+    ],
+    sections: [
+      section("West A", 10, 15, { aisles: [] }),
+      section("West B", 10, 15, { beside: true, aisles: [] }),
+      section("East A", 10, 15, { price: 1, aisles: [] }),
+      section("East B", 10, 15, { price: 1, beside: true, aisles: [] }),
     ],
   },
 } satisfies Record<
@@ -494,6 +507,13 @@ export function labGrand(kind: keyof typeof labPlans): EventDetail {
     category: "other",
     organizer_name: "Ghat Theatre",
     venue: { name: "Meghna Hall", address: "Shahbagh", city: "Dhaka" },
+    ...(kind === "stands" && {
+      title: "Riverside Cup Final",
+      description: "The last match of the season, under the lights.",
+      category: "sports" as const,
+      organizer_name: "Riverside League",
+      venue: { name: "Riverside Stadium", address: "Mirpur", city: "Dhaka" },
+    }),
     sessions,
     tickets: categories.map(({ id, name, price_minor }) => ({
       id,

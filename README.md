@@ -138,7 +138,14 @@ Full instructions: [Division 2 handoff](docs/sprint-1-division-2.md).
 | [Account/host API](docs/api.md)                                     | Existing Division 1 contract                                        |
 | [Setup](docs/setup.md)                                              | Auth, bootstrap and the site on Vercel                              |
 | [Architecture](docs/architecture.md)                                | Original MVC mapping                                                |
+| [The stadium](docs/stadium.md)                                      | The 3D football stadium: seats, scenery, speed and its licence      |
 | [Assets](docs/assets.md)                                            | Imagery and font provenance                                         |
+
+## Licence of the stadium
+
+The 3D stadium in [`src/lib/hall/stadium`](src/lib/hall/stadium) is adapted from [StadiView](https://github.com/thebuggeddev/football-stadium). That folder has its own licence, the [PolyForm Noncommercial License 1.0.0](src/lib/hall/stadium/LICENSE.md), and is for **noncommercial use only**. A real ticket business needs a commercial licence from its author, or has to replace the folder.
+
+Required Notice: Copyright 2026 thebuggeddev. Contact: <thebuggeddev@gmail.com>. Creator: <https://x.com/thebuggeddev>
 
 **Maintainer:** [Rifat Sadeq Priyo](https://github.com/rifatpriyo) · **Course:** CSE470
 
@@ -149,7 +156,7 @@ Full instructions: [Division 2 handoff](docs/sprint-1-division-2.md).
 Implemented by [mercyous14](https://github.com/mercyous14), extending the team's existing event creation, moderation and discovery workflows:
 
 - Session-specific numbered seats and general-admission inventory, with host controls for assigning a small concert-hall layout.
-- Keyboard-accessible seat selection and an on-demand 3D hall built with Three.js from the event's own seats: a concert hall, cinema, comedy club, sports stand or auditorium by category. Visitors can look round it, take a tour, pick seats, see the approximate view from any seat and compare two. The seat map keeps working when 3D is unavailable.
+- Keyboard-accessible seat selection and an on-demand 3D hall built with Three.js from the event's own seats: a concert hall, cinema, comedy club, football stadium or auditorium by category. Visitors can look round it, take a tour, pick seats, see the approximate view from any seat and compare two. The seat map keeps working when 3D is unavailable.
 - Atomic 10-minute reservations with pending checkout, stored BDT price breakdowns, retry protection, refresh recovery, cancellation and database-clock expiry.
 - Availability updates, owner-only reservation access, and safeguards against host edits that would invalidate allocated inventory.
 - JSON APIs for future Flutter/payment integration, an additive migration, reproducible local demo data, and database/browser verification.

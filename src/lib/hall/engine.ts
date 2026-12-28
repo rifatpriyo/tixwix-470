@@ -15,6 +15,7 @@ import {
 } from "./camera";
 import type { Section } from "@/lib/reservations";
 import { measure, type Dims } from "./dims";
+import type { RoomKind } from "./kinds";
 import { Bin, Kit } from "./kit";
 import { accessLabel, Labels, type Label } from "./labels";
 import {
@@ -23,9 +24,8 @@ import {
   type HallSeat,
   type Layout,
   type Point,
-  type RoomKind,
 } from "./layout";
-import { pitchTexture, screenPicture, screenTexture } from "./paint";
+import { screenPicture, screenTexture } from "./paint";
 import { Governor, type Quality } from "./quality";
 import {
   furnish,
@@ -35,6 +35,17 @@ import {
   type RoomLight,
 } from "./rooms";
 import { SeatField } from "./seats";
+import {
+  aimedAt,
+  blockOrbit,
+  homeOrbit,
+  limited,
+  orbitPose,
+  zoomed,
+  type Orbit,
+} from "./stadium/cameras";
+import { CrowdSound } from "./stadium/sound";
+import { Stadium } from "./stadium/stadium";
 
 export type HallView =
   | { kind: Preset }
@@ -54,6 +65,8 @@ export type HallOptions = {
   /** Colours of a chosen seat, its label and the row letters. */
   ink: { chosen: string; onChosen: string; text: string };
   poster: string | null;
+  /** The event's title, for the boards of the stadium. */
+  title?: string;
   view: HallView;
   /** Cuts instead of flights, and nothing moves by itself. */
   still: boolean;
@@ -65,15 +78,19 @@ export type HallOptions = {
   /** A double click: show me the view from there. */
   onSit?: (id: string) => void;
   onView?: (view: HallView) => void;
+  /** After each picture of the stadium: where the camera is. */
+  onCamera?: (camera: Look) => void;
   /** The first picture is on the canvas. */
   onDrawn?: () => void;
   onLost?: () => void;
 };
-type Look = { eye: Point; yaw: number; pitch: number; fov: number };
+export type Look = { eye: Point; yaw: number; pitch: number; fov: number };
 type Travel = {
   path: Path;
   from: THREE.Quaternion;
   to: THREE.Quaternion;
+  /** In the stadium the head turns level, however far it has to turn. */
+  looks?: [Look, Look];
   fov: [number, number];
   start: number;
   length: number;
@@ -89,6 +106,12 @@ const facing = (pose: Pose) =>
       vector(pose.up),
     ),
   );
+const shortest = (angle: number) =>
+  Math.atan2(Math.sin(angle), Math.cos(angle));
+/** A picture at most this often, in milliseconds, while only the players and the
+    crowd move. A little less than two frames of a usual screen. */
+const pause = 31;
+const thumb = [320, 180];
 const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value));
 
@@ -109,6 +132,17 @@ export class Hall {
   private labels: Labels;
   private signs: Label[];
   private overhead: THREE.Group;
+  private stadium: Stadium | null = null;
+  /** The camera that goes around the stadium or one of its stands. */
+  private orbit: { now: Orbit; goal: Orbit; usual: number } | null = null;
+  /** Where the visitor was before they sat down. */
+  private before: { view: HallView; orbit: Orbit | null } | null = null;
+  /** The stadium turns slowly until somebody touches anything. */
+  private idle = true;
+  private lived = 0;
+  private sounds: CrowdSound | null = null;
+  private loud = false;
+  private wanted: { id: string; done: (picture: string) => void } | null = null;
   private bloom: Bloom | null = null;
   private governor: Governor;
   private observers: { disconnect(): void }[] = [];
@@ -125,8 +159,8 @@ export class Hall {
   private rig!: {
     sky: THREE.HemisphereLight;
     lamps: THREE.DirectionalLight;
-    key: THREE.SpotLight;
-    spill: THREE.PointLight;
+    key?: THREE.SpotLight;
+    spill?: THREE.PointLight;
     washes: THREE.MeshBasicMaterial[];
   };
   private ready = false;
@@ -135,6 +169,8 @@ export class Hall {
   private frame = 0;
   private last = 0;
   private moving = false;
+  /** Something other than the players has changed since the last picture. */
+  private fresh = true;
   private shown = true;
   private dead = false;
   private counted = {
@@ -176,27 +212,39 @@ export class Hall {
     this.layout = layoutHall(this.seats, options.room, options.sections);
     this.dims = measure(this.layout, options.room);
 
-    const kit = new Kit(this.bin);
-    this.lights = furnish(kit, this.layout, this.dims, options.accent);
-    const { room, overhead, washes } = kit.build();
-    this.overhead = overhead;
-    this.scene.add(room, overhead);
-    this.scene.background = new THREE.Color(this.lights.background);
-    if (options.room === "sports") {
-      // Seen from behind a deep stand, the pitch is further away.
-      const deep = Math.max(0, this.layout.back - 20);
-      this.scene.fog = new THREE.Fog(
-        this.lights.background,
-        34 + deep,
-        78 + deep,
+    const { stadium: bowl } = this.layout;
+    if (bowl) {
+      this.stadium = new Stadium(
+        this.bin,
+        this.layout,
+        this.dims,
+        this.seats,
+        {
+          accent: options.accent,
+          title: options.title ?? "",
+          colors: options.colors,
+          ink: options.ink.text,
+        },
+        () => this.wake(),
       );
+      this.overhead = new THREE.Group();
+      this.scene.add(this.stadium.group, this.overhead);
+      this.lights = this.stadium.lights;
+      this.scene.fog = this.stadium.fog;
+      this.addScreen();
+      this.addSun();
+    } else {
+      const kit = new Kit(this.bin);
+      this.lights = furnish(kit, this.layout, this.dims, options.accent);
+      const { room, overhead, washes } = kit.build();
+      this.overhead = overhead;
+      this.scene.add(room, overhead);
+      this.addScreen();
+      this.addLights(washes);
     }
-    if (options.room === "sports") this.addSky();
-    this.addScreen();
-    if (options.room === "sports") this.addPitch();
+    this.scene.background = new THREE.Color(this.lights.background);
     this.addBeams(this.lights.beams);
     this.addLamps(this.lights.lamps);
-    this.addLights(washes);
 
     const chosenColor = new THREE.Color(options.ink.chosen);
     this.field = new SeatField(
@@ -209,6 +257,7 @@ export class Hall {
         chosen: chosenColor,
       })),
       this.states(this.seats, options.chosen),
+      this.stadium?.sitters,
     );
     this.scene.add(this.field.group);
     this.labels = new Labels(this.bin, {
@@ -217,7 +266,9 @@ export class Hall {
       onTag: options.ink.onChosen,
     });
     this.scene.add(this.labels.mesh);
-    this.signs = rowSigns(this.layout);
+    this.signs = bowl
+      ? bowl.signs.map((sign) => ({ ...sign, size: 0.42 }))
+      : rowSigns(this.layout);
     this.write();
 
     this.view = options.view;
@@ -250,12 +301,42 @@ export class Hall {
   show(view: HallView) {
     if (view.kind === "tour") return this.tour();
     if (view.kind === "seat" && !this.index.has(view.id)) return;
+    this.idle = false;
+    if (view.kind === "seat" && this.view.kind !== "seat")
+      this.before = {
+        view: this.view.kind === "tour" ? { kind: "overview" } : this.view,
+        orbit: this.orbit?.goal ?? null,
+      };
     this.view = view;
     // A click before this and one after it are not a double click.
     this.clicked.index = -1;
     if (view.kind !== "seat") this.labels.showTags(true);
     this.go(this.poseOf(view), () => this.settle(view));
     this.options.onView?.(view);
+  }
+  /** From a seat to where the visitor was before they sat down. */
+  back() {
+    const { before, stadium } = this;
+    if (!before || !stadium) return this.show({ kind: "overview" });
+    const { view, orbit } = before;
+    this.view = view;
+    this.clicked.index = -1;
+    this.labels.showTags(true);
+    this.go(orbit ? orbitPose(stadium.bowl, orbit) : this.poseOf(view), () =>
+      this.settle(view, orbit),
+    );
+    this.options.onView?.(view);
+  }
+  /** Turns the sound of the crowd on or off. It has to follow a click. */
+  sound(on: boolean) {
+    this.loud = on;
+    if (on) this.sounds ??= new CrowdSound();
+    this.sounds?.play(on && this.shown);
+  }
+  /** What somebody in this seat sees, drawn when the camera rests. */
+  picture(id: string, done: (picture: string) => void) {
+    this.wanted = { id, done };
+    this.wake();
   }
   setHouse(up: boolean) {
     this.house.goal = up ? 1 : 0;
@@ -290,7 +371,25 @@ export class Hall {
   }
   zoom(factor: number) {
     this.interrupt();
-    const least = this.view.kind === "top" ? 14 : 26;
+    const { orbit, stadium } = this;
+    if (orbit && stadium) {
+      const { zones } = this.layout;
+      const most = this.farthest;
+      const goal = aimedAt(
+        zones,
+        orbitPose(stadium.bowl, orbit.goal),
+        stadium.bowl,
+      );
+      orbit.goal = limited(
+        // Of a whole stadium one step has to be a longer one.
+        zoomed(orbit.goal, factor ** 1.6, goal, most),
+        stadium.bowl,
+        most,
+      );
+      this.wake();
+      return;
+    }
+    const least = this.view.kind === "top" ? (stadium ? 4 : 14) : 26;
     this.aim = {
       ...this.aim,
       fov: clamp(this.aim.fov * factor, least, 88),
@@ -330,7 +429,8 @@ export class Hall {
     this.stop.abort();
     this.observers.forEach((observer) => observer.disconnect());
     this.bloom?.dispose();
-    this.rig.key.dispose();
+    this.sounds?.dispose();
+    this.rig.key?.dispose();
     this.scene.environment?.dispose();
     this.bin.empty();
     this.renderer.renderLists.dispose();
@@ -368,6 +468,7 @@ export class Hall {
   private states(seats: HallSeat[], chosen: ReadonlySet<string>) {
     return seats.map((seat) => ({
       taken: !seat.available && !chosen.has(seat.id),
+      blocked: !!seat.blocked,
       chosen: chosen.has(seat.id),
     }));
   }
@@ -407,7 +508,7 @@ export class Hall {
       // Bright enough to lead the room, not so bright that faces wash out.
       material.color.setScalar(room === "comedy" ? 0.8 : 0.94);
       material.needsUpdate = true;
-      if (average && this.rig)
+      if (average && this.rig?.spill)
         // Half white, so that seats keep the colour of their price.
         this.rig.spill.color
           .set("#ffffff")
@@ -416,14 +517,16 @@ export class Hall {
     };
     paint(null);
     const plane = new THREE.Mesh(
-      this.bin.add(new THREE.PlaneGeometry(screen.width, screen.height)),
+      this.stadium?.screens ??
+        this.bin.add(new THREE.PlaneGeometry(screen.width, screen.height)),
       material,
     );
-    plane.position.set(
-      0,
-      screen.y,
-      screen.z + (room === "auditorium" ? 0.2 : 0.02),
-    );
+    if (!this.stadium)
+      plane.position.set(
+        0,
+        screen.y,
+        screen.z + (room === "auditorium" ? 0.2 : 0.02),
+      );
     this.scene.add(plane);
     if (!this.options.poster) return;
     const image = new Image();
@@ -435,54 +538,17 @@ export class Hall {
     };
     image.src = this.options.poster;
   }
-  /** Dusk: a last band of light behind the trees. */
-  private addSky() {
-    const dome = this.bin.add(new THREE.SphereGeometry(90, 24, 16));
-    const position = dome.getAttribute("position");
-    const colors = new Float32Array(position.count * 3);
-    const [low, high] = [
-      new THREE.Color("#3b5673"),
-      new THREE.Color("#060c18"),
-    ];
-    const color = new THREE.Color();
-    for (let i = 0; i < position.count; i++) {
-      const up = clamp(position.getY(i) / 45, 0, 1);
-      color
-        .copy(low)
-        .lerp(high, up ** 0.55)
-        .toArray(colors, i * 3);
-    }
-    dome.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const sky = new THREE.Mesh(
-      dome,
-      this.bin.add(
-        new THREE.MeshBasicMaterial({
-          vertexColors: true,
-          side: THREE.BackSide,
-          fog: false,
-          depthWrite: false,
-        }),
-      ),
-    );
-    sky.renderOrder = -1;
-    this.scene.add(sky);
-  }
-  private addPitch() {
-    const { half, front, back } = this.dims.stage;
-    const [wide, deep] = [half * 2, front - back];
-    const pitch = new THREE.Mesh(
-      this.bin.add(new THREE.PlaneGeometry(wide, deep)),
-      this.bin.add(
-        new THREE.MeshStandardMaterial({
-          map: this.bin.add(pitchTexture(wide / deep)),
-          roughness: 0.95,
-        }),
-      ),
-    );
-    pitch.rotation.x = -Math.PI / 2;
-    pitch.position.set(0, 0.005, (front + back) / 2);
-    pitch.receiveShadow = true;
-    this.scene.add(pitch);
+  /** Floodlights from everywhere: light without shadows that can be seen. */
+  private addSun() {
+    const { house } = this.lights;
+    const sky = new THREE.HemisphereLight(house.sky, house.ground, house.power);
+    const lamps = new THREE.DirectionalLight("#fff6e8", 0);
+    lamps.position.set(-0.35, 1, 0.5);
+    const other = new THREE.DirectionalLight("#cfe0ff", 0.7);
+    other.position.set(0.5, 0.8, -0.6);
+    this.scene.add(sky, lamps, other);
+    this.rig = { sky, lamps, washes: [] };
+    this.dim();
   }
   /** Cones of lit air: bright at the lamp, gone at the floor, soft at the rim. */
   private addBeams(beams: Beam[]) {
@@ -705,6 +771,7 @@ export class Hall {
     this.scene.environmentIntensity = 0.5 * level + 0.06;
     for (const wash of this.rig.washes)
       wash.color.setScalar(0.45 + 0.55 * this.house.now);
+    this.stadium?.dim(this.house.now);
   }
 
   // ---- quality ----
@@ -724,6 +791,7 @@ export class Hall {
       });
     }
     this.field.shade.visible = shadows;
+    this.stadium?.setLevel(level);
     this.renderer.shadowMap.needsUpdate = true;
     if (level === "high") this.bloom ??= new Bloom();
     else {
@@ -765,6 +833,21 @@ export class Hall {
       this.aspect,
     );
   }
+  private orbitOf(view: HallView): Orbit | null {
+    const { stadium, zones } = this.layout;
+    if (!stadium) return null;
+    if (view.kind === "section") {
+      const zone = zones.find(({ name }) => name === view.name) ?? zones[0];
+      return blockOrbit(zone, stadium, this.aspect);
+    }
+    return view.kind === "overview" || view.kind === "tour"
+      ? homeOrbit(stadium, this.aspect)
+      : null;
+  }
+  /** As far as somebody can zoom out. */
+  private get farthest() {
+    return homeOrbit(this.layout.stadium!, this.aspect).far * 1.1;
+  }
   private lookOf({ eye, at, up, fov }: Pose): Look {
     const [dx, dy, dz] = [at.x - eye.x, at.y - eye.y, at.z - eye.z];
     return up.z
@@ -777,8 +860,12 @@ export class Hall {
         };
   }
   /** The camera has arrived; free movement starts from here. */
-  private settle(view: HallView) {
-    const pose = this.poseOf(view);
+  private settle(view: HallView, orbit = this.orbitOf(view)) {
+    const { stadium } = this;
+    const usual = this.orbitOf(view)?.far ?? 0;
+    this.orbit = orbit && { now: orbit, goal: orbit, usual };
+    const pose =
+      orbit && stadium ? orbitPose(stadium.bowl, orbit) : this.poseOf(view);
     this.labels.showTags(view.kind !== "seat");
     this.look = this.lookOf(pose);
     this.aim = { ...this.look };
@@ -790,6 +877,7 @@ export class Hall {
   }
   private go(pose: Pose, then?: () => void) {
     const from = this.camera.position;
+    this.orbit = null;
     if (this.options.still) {
       this.travel = null;
       then?.();
@@ -805,9 +893,10 @@ export class Hall {
       ),
       from: this.camera.quaternion.clone(),
       to: facing(pose),
+      looks: this.stadium ? [{ ...this.look }, this.lookOf(pose)] : undefined,
       fov: [this.camera.fov, pose.fov],
       start: 0,
-      length: flightTime(from, pose.eye),
+      length: flightTime(from, pose.eye, !!this.stadium),
       then,
     };
     this.wake();
@@ -835,6 +924,7 @@ export class Hall {
   /** Any input takes the camera back from a tour. A flight to a seat goes on:
       stopped halfway, the picture would not be the view it says it is. */
   private interrupt() {
+    this.idle = false;
     if (this.view.kind !== "tour") return;
     this.travel = null;
     const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(
@@ -854,10 +944,43 @@ export class Hall {
       .addScaledVector(ahead, Math.max(4, this.dims.halfWidth));
     this.pivot.y = Math.max(0.5, this.pivot.y);
     this.view = { kind: "overview" };
+    if (this.stadium) {
+      const down = Math.max(0.16, -this.look.pitch);
+      const far = clamp(y / Math.sin(down), 20, 260);
+      const flat = Math.cos(down) * far;
+      const now: Orbit = {
+        at: {
+          x: x - Math.sin(this.look.yaw) * flat,
+          y: y - Math.sin(down) * far,
+          z: z - Math.cos(this.look.yaw) * flat,
+        },
+        turn: this.look.yaw,
+        tilt: down,
+        far,
+      };
+      const usual = this.orbitOf(this.view)!.far;
+      this.orbit = { now, goal: now, usual };
+    }
     this.options.onView?.(this.view);
   }
   /** Two fingers move the overview over the floor. */
   private slide(dx: number, dy: number) {
+    const { orbit, stadium } = this;
+    if (orbit && stadium) {
+      const { at, turn, far } = orbit.goal;
+      const step = (0.77 * far) / Math.max(1, this.host.clientHeight);
+      const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+      const { halfWidth, back } = this.layout;
+      orbit.goal = {
+        ...orbit.goal,
+        at: {
+          x: clamp(at.x - (dx * cos + dy * sin) * step, -halfWidth, halfWidth),
+          y: at.y,
+          z: clamp(at.z + (dx * sin - dy * cos) * step, -back, back),
+        },
+      };
+      return;
+    }
     if (this.view.kind !== "overview") return this.drag(dx, dy);
     const { eye, yaw, fov } = this.aim;
     const step =
@@ -881,6 +1004,20 @@ export class Hall {
     const scale =
       (this.aim.fov * Math.PI) / 180 / Math.max(1, this.host.clientHeight);
     const { kind } = this.view;
+    const { orbit, stadium } = this;
+    if (stadium) {
+      // A flight in a stadium goes on to its end.
+      if (this.travel) return;
+      if (orbit) {
+        const { turn, tilt } = orbit.goal;
+        orbit.goal = limited(
+          { ...orbit.goal, turn: turn - dx * 0.0052, tilt: tilt + dy * 0.004 },
+          stadium.bowl,
+          this.farthest,
+        );
+        return;
+      }
+    }
     if (kind === "top") {
       const { eye } = this.aim;
       const step = scale * (eye.y - 1);
@@ -890,7 +1027,11 @@ export class Hall {
         eye: {
           x: clamp(eye.x - dx * step, -halfWidth, halfWidth),
           y: eye.y,
-          z: clamp(eye.z - dy * step, this.dims.stage.front - 2, back),
+          z: clamp(
+            eye.z - dy * step,
+            stadium ? -back : this.dims.stage.front - 2,
+            back,
+          ),
         },
       };
       return;
@@ -925,8 +1066,9 @@ export class Hall {
     // Sitting or standing: a head turns so far and no further.
     const rest = this.lookOf(this.poseOf(this.view));
     let yaw = this.aim.yaw + dx * scale;
-    const off = Math.atan2(Math.sin(yaw - rest.yaw), Math.cos(yaw - rest.yaw));
-    yaw = rest.yaw + clamp(off, -1.45, 1.45);
+    // On the pitch there is a stand on every side.
+    const far = stadium && kind === "stage" ? Infinity : 1.45;
+    yaw = rest.yaw + clamp(shortest(yaw - rest.yaw), -far, far);
     this.aim = {
       ...this.aim,
       yaw,
@@ -947,6 +1089,7 @@ export class Hall {
     const { clientWidth: width, clientHeight: height } = this.host;
     if (!width || !height) return;
     this.renderer.setSize(width, height, false);
+    this.stadium?.names.size(width, height);
     this.bloom?.setSize(this.canvas.width, this.canvas.height);
     this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
@@ -961,16 +1104,41 @@ export class Hall {
     }
   }
   private wake() {
+    this.fresh = true;
     if (this.dead || !this.ready || !this.shown || this.frame) return;
     this.frame = requestAnimationFrame(this.step);
   }
   private step = (now: number) => {
     this.frame = 0;
+    const alive = this.alive;
+    if (alive && !this.moving && !this.fresh && now - this.last < pause) {
+      this.frame = requestAnimationFrame(this.step);
+      return;
+    }
+    this.fresh = false;
     const gap = this.moving ? now - this.last : 0;
+    const beat = now - this.last;
     this.last = now;
     const seconds = Math.min(0.05, (gap || 16) / 1000);
+    if (alive && now - this.lived >= pause) {
+      const passed = Math.min(0.06, (now - this.lived) / 1000);
+      this.stadium!.tick(passed);
+      this.lived = now;
+      if (this.idle && this.orbit && this.view.kind === "overview") {
+        const { now, goal } = this.orbit;
+        const turned = { ...goal, turn: goal.turn + passed * 0.035 };
+        this.orbit = {
+          ...this.orbit,
+          now: now === goal ? turned : now,
+          goal: turned,
+        };
+      }
+    }
     let more = this.fly(now);
-    if (!this.travel) {
+    if (this.orbit && !this.travel) {
+      if (this.swing(this.options.still ? 1 : 1 - Math.exp(-seconds * 10)))
+        more = true;
+    } else if (!this.travel) {
       const pull = this.options.still ? 1 : 1 - Math.exp(-seconds * 13);
       const { look, aim } = this;
       const near = (a: number, b: number) =>
@@ -981,15 +1149,7 @@ export class Hall {
           y: near(look.eye.y, aim.eye.y),
           z: near(look.eye.z, aim.eye.z),
         },
-        yaw:
-          look.yaw +
-          near(
-            0,
-            Math.atan2(
-              Math.sin(aim.yaw - look.yaw),
-              Math.cos(aim.yaw - look.yaw),
-            ),
-          ),
+        yaw: look.yaw + near(0, shortest(aim.yaw - look.yaw)),
         pitch: near(look.pitch, aim.pitch),
         fov: near(look.fov, aim.fov),
       };
@@ -1019,17 +1179,56 @@ export class Hall {
       this.renderer.shadowMap.needsUpdate = true;
       more = true;
     }
+    if (this.wanted && !more && !this.pinned) this.take();
     this.draw();
     if (gap) {
       this.counted.times.push(gap);
       if (this.counted.times.length > 900) this.counted.times.shift();
-      const level = this.governor.add(gap);
-      if (level) this.setQuality(level);
     }
+    // Two frames of the screen pass for each picture of the players alone.
+    const level = gap || alive ? this.governor.add(gap || beat / 2) : null;
+    if (level) this.setQuality(level);
     this.moving = more;
-    if (more) this.wake();
+    if (more || this.alive) this.frame ||= requestAnimationFrame(this.step);
     else this.governor.rest();
   };
+  /** Whether the players and the crowd move. */
+  private get alive() {
+    const { still, light } = this.options;
+    return !!this.stadium && !still && !light && this.governor.level !== "low";
+  }
+  /** Brings the camera nearer to where it should go around. */
+  private swing(pull: number) {
+    const { orbit, stadium } = this;
+    if (!orbit || !stadium) return false;
+    const { now, goal } = orbit;
+    const more = now !== goal;
+    if (more) {
+      const near = (a: number, b: number) => a + (b - a) * pull;
+      const next = {
+        at: {
+          x: near(now.at.x, goal.at.x),
+          y: near(now.at.y, goal.at.y),
+          z: near(now.at.z, goal.at.z),
+        },
+        turn: near(now.turn, goal.turn),
+        tilt: near(now.tilt, goal.tilt),
+        far: near(now.far, goal.far),
+      };
+      const left =
+        Math.abs(next.turn - goal.turn) +
+        Math.abs(next.tilt - goal.tilt) +
+        (Math.abs(next.far - goal.far) +
+          Math.abs(next.at.x - goal.at.x) +
+          Math.abs(next.at.y - goal.at.y) +
+          Math.abs(next.at.z - goal.at.z)) /
+          goal.far;
+      orbit.now = left < 0.0006 ? goal : next;
+    }
+    this.look = this.aim = this.lookOf(orbitPose(stadium.bowl, orbit.now));
+    this.place();
+    return more;
+  }
   private fly(now: number) {
     const travel = this.travel;
     if (!travel) return false;
@@ -1037,10 +1236,22 @@ export class Hall {
     const t = Math.min(1, (now - travel.start) / travel.length);
     const eased = ease(t);
     const { x, y, z } = travel.path(eased);
-    this.camera.position.set(x, y, z);
-    this.camera.quaternion.slerpQuaternions(travel.from, travel.to, eased);
-    this.camera.fov = travel.fov[0] + (travel.fov[1] - travel.fov[0]) * eased;
-    this.camera.updateProjectionMatrix();
+    const fov = travel.fov[0] + (travel.fov[1] - travel.fov[0]) * eased;
+    if (travel.looks) {
+      const [from, to] = travel.looks;
+      this.look = {
+        eye: { x, y, z },
+        yaw: from.yaw + shortest(to.yaw - from.yaw) * eased,
+        pitch: from.pitch + (to.pitch - from.pitch) * eased,
+        fov,
+      };
+      this.place();
+    } else {
+      this.camera.position.set(x, y, z);
+      this.camera.quaternion.slerpQuaternions(travel.from, travel.to, eased);
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
     if (t === 1) {
       this.travel = null;
       travel.then?.();
@@ -1053,14 +1264,20 @@ export class Hall {
       info: this.renderer.info,
     };
     info.reset();
-    const hide = (camera: THREE.Camera) => {
+    const hide = (camera: THREE.PerspectiveCamera) => {
       this.overhead.visible = camera.position.y < this.dims.rig - 0.15;
+      if (!this.stadium) return;
+      // In a seat the names of the stands are in the way.
+      this.stadium.ready(
+        camera,
+        camera === this.camera && this.view.kind !== "seat",
+      );
     };
     if (this.pinned) {
       const { clientWidth: width, clientHeight: height } = this.host;
       const { beside } = this;
       renderer.setScissorTest(true);
-      const part = (camera: THREE.Camera, second: boolean) => {
+      const part = (camera: THREE.PerspectiveCamera, second: boolean) => {
         const [w, h] = beside ? [width / 2, height] : [width, height / 2];
         const x = beside && second ? w : 0;
         const y = !beside && !second ? h : 0;
@@ -1084,11 +1301,53 @@ export class Hall {
     }
     this.counted.calls = info.render.calls;
     this.counted.triangles = info.render.triangles;
+    if (this.stadium) this.options.onCamera?.(this.look);
+  }
+  /** Draws the view from a seat in a corner and keeps it as a small picture. The
+      next picture covers it at once, so nobody sees it on the canvas. */
+  private take() {
+    const { id, done } = this.wanted!;
+    this.wanted = null;
+    const spot = this.layout.spots[this.index.get(id) ?? -1];
+    const [w, h] = thumb;
+    const { clientWidth: width, clientHeight: height } = this.host;
+    if (!spot || width < w || height < h) return;
+    const { renderer } = this;
+    const pose = seatPose(spot, this.dims, w / h);
+    const camera = new THREE.PerspectiveCamera(pose.fov, w / h);
+    camera.position.copy(vector(pose.eye));
+    camera.quaternion.copy(facing(pose));
+    this.stadium?.ready(camera, false);
+    this.labels.mesh.visible = false;
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, w, h);
+    renderer.setScissor(0, 0, w, h);
+    renderer.render(this.scene, camera);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, width, height);
+    this.labels.mesh.visible = true;
+    const small = document.createElement("canvas");
+    [small.width, small.height] = thumb;
+    const ratio = renderer.getPixelRatio();
+    small
+      .getContext("2d")!
+      .drawImage(
+        this.canvas,
+        0,
+        this.canvas.height - h * ratio,
+        w * ratio,
+        h * ratio,
+        0,
+        0,
+        w,
+        h,
+      );
+    done(small.toDataURL("image/jpeg", 0.8));
   }
 
   // ---- input ----
 
-  private seatAt(clientX: number, clientY: number) {
+  private rayAt(clientX: number, clientY: number) {
     const box = this.canvas.getBoundingClientRect();
     let [x, y, w, h] = [
       clientX - box.left,
@@ -1104,7 +1363,7 @@ export class Hall {
         h /= 2;
         y -= h;
       }
-      if (x < 0 || y < 0) return -1;
+      if (x < 0 || y < 0) return null;
     }
     const ray = new THREE.Raycaster();
     ray.setFromCamera(
@@ -1112,7 +1371,46 @@ export class Hall {
       this.camera,
     );
     ray.near = 0.7;
-    return ray.intersectObject(this.field.target)[0]?.instanceId ?? -1;
+    return { ray, x, y, h };
+  }
+  private seatAt(clientX: number, clientY: number) {
+    const found = this.rayAt(clientX, clientY);
+    if (!found) return -1;
+    const [hit] = found.ray.intersectObject(this.field.target);
+    if (!hit || this.stadium?.covered(found.ray, hit.distance)) return -1;
+    return hit.instanceId ?? -1;
+  }
+  /** The stand of ours that is meant, where its seats are too small to hit. */
+  private blockAt(clientX: number, clientY: number, finger: boolean) {
+    const found = this.stadium && this.rayAt(clientX, clientY);
+    if (!found) return null;
+    const { ray, x, y, h } = found;
+    const zone = (name: string) =>
+      this.layout.zones.find((one) => one.name === name)!;
+    const called = this.stadium!.names.at(x, y, this.camera);
+    const hit = this.stadium!.blockAt(ray);
+    const name = called ?? hit?.name;
+    if (!name) return null;
+    const point = called
+      ? { ...zone(name).back }
+      : { x: hit!.point.x, y: hit!.point.y, z: hit!.point.z };
+    const far = this.camera.position.distanceTo(vector(point));
+    // Half a metre, in pixels.
+    const size =
+      (0.56 * h) / (far * 2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    return called || size < (finger ? 12 : 9) ? { name, point } : null;
+  }
+  /** Flies to a stand, or closer to where the click was if it is there. */
+  private visit({ name, point }: { name: string; point: Point }) {
+    const { orbit, stadium, view } = this;
+    if (view.kind !== "section" || view.name !== name || !orbit || !stadium)
+      return this.show({ kind: "section", name });
+    orbit.goal = limited(
+      { ...orbit.goal, at: point, far: Math.min(14, orbit.goal.far * 0.6) },
+      stadium.bowl,
+      this.farthest,
+    );
+    this.wake();
   }
   /** Where the middle of a seat is, in pixels from the corner of the canvas. */
   where(id: string) {
@@ -1136,8 +1434,8 @@ export class Hall {
     let moved = 0;
     let turning = false;
     let hovered = -1;
-    const hover = (index: number) => {
-      canvas.style.cursor = index >= 0 ? "pointer" : "grab";
+    const hover = (index: number, block = false) => {
+      canvas.style.cursor = index >= 0 || block ? "pointer" : "grab";
       if (index === hovered) return;
       hovered = index;
       if (this.field.point(index)) this.wake();
@@ -1166,8 +1464,10 @@ export class Hall {
       (event) => {
         const finger = fingers.get(event.pointerId);
         if (!finger) {
-          if (event.pointerType === "mouse")
-            hover(this.travel ? -1 : this.seatAt(event.clientX, event.clientY));
+          if (event.pointerType !== "mouse") return;
+          const { clientX: x, clientY: y } = event;
+          const block = !this.travel && !!this.blockAt(x, y, false);
+          hover(this.travel || block ? -1 : this.seatAt(x, y), block);
           return;
         }
         const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
@@ -1209,6 +1509,14 @@ export class Hall {
       const alone = fingers.size === 1;
       if (!fingers.delete(event.pointerId)) return;
       if (event.type === "pointercancel" || !alone || moved >= 6) return;
+      const block = this.travel
+        ? null
+        : this.blockAt(
+            event.clientX,
+            event.clientY,
+            event.pointerType === "touch",
+          );
+      if (block) return this.visit(block);
       const index = this.seatAt(event.clientX, event.clientY);
       if (index < 0) return;
       const { id } = this.seats[index];
@@ -1254,10 +1562,16 @@ export class Hall {
       },
       options,
     );
+    if (this.stadium) {
+      const calm = () => void (this.idle = false);
+      for (const kind of ["pointerdown", "keydown"])
+        document.addEventListener(kind, calm, { ...options, capture: true });
+    }
     const visible = { page: !document.hidden, view: true };
     const show = () => {
       this.shown = visible.page && visible.view;
       this.moving = false;
+      this.sounds?.play(this.loud && this.shown);
       if (this.shown) this.wake();
       else {
         cancelAnimationFrame(this.frame);
@@ -1280,7 +1594,18 @@ export class Hall {
     seen.observe(this.host);
     const sized = new ResizeObserver(() => {
       this.resize();
-      if (!this.travel) {
+      if (this.orbit) {
+        // The same part of the stadium in a picture of another shape.
+        const usual = this.orbitOf(this.view)?.far ?? this.orbit.usual;
+        const by = usual / this.orbit.usual;
+        const { now, goal } = this.orbit;
+        const next = { ...goal, far: goal.far * by };
+        this.orbit = {
+          now: now === goal ? next : { ...now, far: now.far * by },
+          goal: next,
+          usual,
+        };
+      } else if (!this.travel) {
         const fov = this.poseOf(this.view).fov;
         this.look = { ...this.look, fov };
         this.aim = { ...this.aim, fov };

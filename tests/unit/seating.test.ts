@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roomOf } from "@/lib/hall/layout";
+import { roomOf } from "@/lib/hall/kinds";
 import { keepSeats, type Inventory } from "@/lib/reservations";
 import {
   capacities,

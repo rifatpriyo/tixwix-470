@@ -354,6 +354,8 @@ test.describe("on a phone", () => {
       "noindex",
     );
     await fits(page);
+    // This is a new page. A tap before its script is there does nothing.
+    await page.waitForLoadState("networkidle");
     await button(page, "Accept ticket").tap();
     await expect(title).toHaveText("The ticket is yours");
     await expect(title).toBeFocused();
