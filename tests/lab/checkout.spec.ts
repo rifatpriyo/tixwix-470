@@ -48,6 +48,7 @@ test("pays with the keyboard alone and is taken to each next step", async ({
   await expect(ways).toBeFocused();
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Mobile wallet" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("radio", { name: /Wallet ending 0001/ }),

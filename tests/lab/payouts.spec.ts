@@ -24,7 +24,7 @@ test("shows what it will do, and requests everything once", async ({
   ).toBeFocused();
   // 13,750.50 less 875 is 12,875.50, and five percent of it is 643.78.
   const due = page.getByRole("region", { name: "Available to pay out" });
-  await expect(due).toContainText("BDT 643.78");
+  await expect(due).toContainText("−643.78");
   await expect(due).toContainText("City Bank, ending 4821");
   await button(page, "Confirm request").focus();
   await page.keyboard.press("Enter");

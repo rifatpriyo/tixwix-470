@@ -107,7 +107,11 @@ function checkout(step: string, body: unknown) {
       { error: "This promo code cannot be used for this order." },
       409,
     );
-  window.dispatchEvent(new CustomEvent("lab:checkout", { detail: next }));
+  window.dispatchEvent(
+    new CustomEvent("lab:checkout", {
+      detail: { state: next, method: sent?.method },
+    }),
+  );
   // Like the real answer, which leads back to the same page after a payment.
   return json({
     redirect: next === "confirmed" ? window.location.pathname : undefined,
