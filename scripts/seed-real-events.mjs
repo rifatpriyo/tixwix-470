@@ -3,6 +3,9 @@
 //   npm run seed:real              show the plan; sends nothing
 //   npm run seed:real -- --write   add whatever is missing
 //   npm run seed:real -- --remove  delete what this script made
+// To swap one event on a site that is already filled, and leave the rest alone:
+//   npm run seed:real -- --write harry-potter-sorcerers-stone   the key of one event
+//   npm run seed:real -- --remove "King"                        the title of one event
 //
 // Everything goes through the site's own steps, as each host and customer. Only
 // dates are changed with SQL: a sale can not be made in the past, and an evening
@@ -27,6 +30,8 @@ import sharp from "sharp";
 import { customers, hosts, realEvents } from "./real-events.mjs";
 
 const mode = process.argv[2] ?? "--plan";
+/** One event only: its key for --write, its title on the site for --remove. */
+const only = process.argv[3];
 if (!["--plan", "--write", "--remove"].includes(mode))
   throw new Error(`Unknown option ${mode}. Use --write or --remove.`);
 for (const file of [".env.local", ".env.seed.local"])
@@ -38,7 +43,10 @@ const bucket = "event-posters";
 const posterFolder = ".qa/real-posters";
 const accountsFile = ".qa/real-accounts.json";
 const types = { jpg: "image/jpeg", webp: "image/webp" };
-const events = realEvents(Date.now());
+const events = realEvents(Date.now()).filter(
+  ({ key }) => mode !== "--write" || !only || key === only,
+);
+if (!events.length) throw new Error(`No event has the key ${only}.`);
 
 const hostEmail = (name) => `tixwix-demo-host-${name}@example.com`;
 const customerEmail = (index) =>
@@ -963,7 +971,8 @@ async function write(service) {
   for (const [index, name] of customers.entries())
     buyers.push(await account(service, users, customerEmail(index), name));
   await sellAll(service, people, buyers, ids, await readState());
-  await refundsAndTransfers(service, buyers, await readState());
+  // These are chosen among the bookings of all events, so not for one alone.
+  if (!only) await refundsAndTransfers(service, buyers, await readState());
   const state = await readState();
   await moveSales(ids, state);
   await endPastEvents(people, buyers, ids, state);
@@ -974,21 +983,25 @@ async function write(service) {
 }
 
 /** Deletes the made-up customers and what they did, then the events that no real
-    account has a part in, then the hosts that have no event left. */
+    account has a part in, then the hosts that have no event left. With a title it
+    deletes that event and its bookings, and every account stays. */
 async function remove(service) {
   const users = await allUsers(service);
   await deleteOldAdministrators(service, users);
+  const text = (words) => `'${words.replaceAll("'", "''")}'`;
   // A ticket that went from or to a real account ties that booking to it.
   const [{ found }] = await sql(
     `with mine as (select id from auth.users where id in ${ownCustomers}),
-    ours as (select id, host_id, title from public.events where host_id in ${ownHosts}),
+    ours as (select id, host_id, title from public.events where host_id in ${ownHosts}
+      ${only ? `and title = ${text(only)}` : ""}),
     tied as (select distinct b.id, b.event_id from public.bookings b join public.booking_items i on i.booking_id = b.id
       join public.tickets t on t.item_id = i.id
       where b.customer_id in (select id from mine) and t.holder_id not in (select id from mine)),
     kept as (select id from ours o where exists (select 1 from public.bookings b where b.event_id = o.id
         and (b.customer_id not in (select id from mine) or b.id in (select id from tied)))
       or exists (select 1 from private.waitlist_entries w where w.event_id = o.id and w.customer_id not in (select id from mine))),
-    gone as (select id from public.bookings where customer_id in (select id from mine) and id not in (select id from tied)),
+    gone as (select id from public.bookings where customer_id in (select id from mine) and id not in (select id from tied)
+      ${only ? "and event_id in (select id from ours where id not in (select id from kept))" : ""}),
     busy as (select customer_id as id from public.bookings where id in (select id from tied)
       union select t.holder_id from public.tickets t join public.booking_items i on i.id = t.item_id
         where t.holder_id is not null and i.booking_id not in (select id from gone))
@@ -996,7 +1009,7 @@ async function remove(service) {
       'events', (select coalesce(jsonb_agg(to_jsonb(o)), '[]') from ours o where id not in (select id from kept)),
       'kept', (select coalesce(jsonb_agg(o.title), '[]') from ours o where id in (select id from kept)),
       'bookings', (select coalesce(jsonb_agg(id), '[]') from gone),
-      'people', (select coalesce(jsonb_agg(id), '[]') from mine where id not in (select id from busy))) as found`,
+      'people', (select coalesce(jsonb_agg(id), '[]') from mine where ${only ? "false" : "id not in (select id from busy)"})) as found`,
     { readOnly: true },
   );
   const {
@@ -1005,6 +1018,10 @@ async function remove(service) {
     bookings,
     people,
   } = typeof found === "string" ? JSON.parse(found) : found;
+  if (only && !gone.length && !kept.length) {
+    console.log(`No event of these hosts is called ${only}.`);
+    return;
+  }
   const list = (ids) =>
     rowsOf(
       ids.map((id) => ({ id })),
@@ -1013,7 +1030,7 @@ async function remove(service) {
   await sql(`begin;
     create temp table e on commit drop as select v.id from ${list(gone.map(({ id }) => id))} join public.events v on v.id = r.id where v.host_id in ${ownHosts};
     create temp table b on commit drop as select v.id from ${list(bookings)} join public.bookings v on v.id = r.id where v.customer_id in ${ownCustomers};
-    create temp table p on commit drop as select id from auth.users where id in ${ownCustomers};
+    create temp table p on commit drop as select id from auth.users where ${only ? "false" : `id in ${ownCustomers}`};
     create temp table t on commit drop as select x.id from public.tickets x join public.booking_items i on i.id = x.item_id where i.booking_id in (select id from b);
     create temp table rated on commit drop as select id from private.ratings
       where author_id in (select id from p) or event_id in (select id from e) or ticket_id in (select id from t);
@@ -1036,6 +1053,10 @@ async function remove(service) {
     set local session_replication_role = replica;
     delete from private.payout_rows where payout_id in (select id from settled);
     delete from private.payouts where id in (select id from settled);
+    -- The history of points never changes either, except here, with its bookings.
+    delete from private.point_entries where booking_id in (select id from b) or customer_id in (select id from p);
+    delete from private.complaint_messages where complaint_id in (select id from private.complaints where booking_id in (select id from b));
+    delete from private.complaints where booking_id in (select id from b);
     set local session_replication_role = origin;
     delete from private.refund_history where refund_id in (select id from back);
     delete from private.refund_items where refund_id in (select id from back);
@@ -1077,7 +1098,7 @@ async function remove(service) {
       if (!left.some(({ id }) => id === folder.name))
         await deletePosters(service, user.id, folder.name);
     // Deleting a host deletes its events, so one that still has some stays.
-    if (!left.length) await deleteUser(service, user);
+    if (!only && !left.length) await deleteUser(service, user);
   }
   console.log(
     `Deleted ${gone.length} events, ${bookings.length} bookings and ${people.length} customers.`,

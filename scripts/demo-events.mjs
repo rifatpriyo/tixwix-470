@@ -76,18 +76,6 @@ const films = [
     text: "A repair man switches the old console back on, and this time the game comes out into the real world.\n\nDirected by Jake Kasdan, with Dwayne Johnson, Jack Black, Kevin Hart and Karen Gillan. In English, 2 hours 6 minutes.",
   },
   {
-    key: "king",
-    opens: 2,
-    title: "King",
-    from: "2026-12-24",
-    minutes: 197,
-    cinema: "port",
-    seats: large,
-    taka: 550,
-    poster: "King (Hindi film).jpg",
-    text: "An action thriller directed by Siddharth Anand, with Shah Rukh Khan, and Suhana Khan in her first film for cinemas.\n\nAlso with Deepika Padukone, Abhishek Bachchan and Rani Mukerji. In Hindi, 3 hours 17 minutes.",
-  },
-  {
     key: "werwulf",
     title: "Werwulf",
     from: "2026-12-25",
