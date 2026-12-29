@@ -119,7 +119,7 @@ Do not expose either operation as a public RPC or web endpoint. Host roles are g
 
 ## Fill the catalogue with demo events
 
-`npm run demo:events` prepares 28 events: 12 real films with made-up showtimes, and 16 invented concerts, comedy nights, matches and fairs. On its own the command only shows the plan and saves the posters in `.qa/demo-posters`.
+`npm run demo:events` prepares 27 events: 11 real films with made-up showtimes, and 16 invented concerts, comedy nights, matches and fairs. On its own the command only shows the plan and saves the posters in `.qa/demo-posters`.
 
 1. In the Supabase dashboard, open Project Settings, API keys, and copy the **secret** key.
 2. Create `.env.seed.local` with one line: `SUPABASE_SECRET_KEY=...`. Git and Next.js both ignore this file. Do not put the key in `.env.local`.
@@ -128,7 +128,7 @@ Do not expose either operation as a public RPC or web endpoint. Host roles are g
 
 The script works on the project named in `.env.local`. It creates three host accounts and sends each event through the usual application, approval, review and publication steps. Approving needs an administrator, so it makes a temporary one and deletes it at the end. The hosts' passwords are saved only in `.qa/demo-hosts.json`. Running it again adds whatever is missing and changes nothing else.
 
-Dates count from the day of the first run, and the films play for about three weeks. To start again with new dates, run `npm run demo:events -- --remove` and then `--write`. Removing skips any event that someone has booked. To use a better poster, put a file named after the event, such as `king.jpg`, in `.qa/demo-posters` before writing.
+Dates count from the day of the first run, and the films play for about three weeks. To start again with new dates, run `npm run demo:events -- --remove` and then `--write`. Removing skips any event that someone has booked. To use a better poster, put a file named after the event, such as `werwulf.jpg`, in `.qa/demo-posters` before writing.
 
 ## Fill the site with real events and made-up people
 
@@ -145,6 +145,15 @@ The project needs every migration in `supabase/migrations`, the last one include
 Everything else goes through the site's own steps, as in a real sale. Running `--write` again adds only what is missing. The passwords are saved only in `.qa/real-accounts.json`; try `tixwix-demo-customer-01@example.com` and `tixwix-demo-host-live@example.com`.
 
 `npm run seed:real -- --remove` deletes the made-up customers with their bookings, the events and the organizers. An event that a real account has booked, or waits for, stays, and so does its organizer.
+
+To swap one event on a site that is already filled, name it. This removes King with its made-up bookings, adds the Harry Potter film, and leaves every other event and account alone:
+
+```
+npm run seed:real -- --remove "King"
+npm run seed:real -- --write harry-potter-sorcerers-stone
+```
+
+`--remove` takes the title on the site and `--write` the key in `scripts/real-events.mjs`. Run both in the folder that has `.qa/real-accounts.json`; without that file the made-up accounts get new passwords. To use another poster, put it in `.qa/real-posters` as `harry-potter-sorcerers-stone.jpg` before writing.
 
 To try it without a Supabase project, start `node tests/support/stand-in.mjs 54391` and point the variables at `http://127.0.0.1:54391`, with the two keys from `tests/support/stand-in-env.mjs`.
 

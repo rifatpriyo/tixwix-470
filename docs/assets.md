@@ -20,7 +20,7 @@ The TixWix ticket mark in `src/components/logo.tsx` and `src/app/icon.svg` was d
 
 ## Demo events
 
-`npm run demo:events` fills a Supabase project with sample events. Twelve use real films and their posters, by the project owner's decision of 22 December 2026. Those posters belong to the film studios and carry no free licence. The script downloads them from English Wikipedia, which hosts small copies as fair use, into the ignored `.qa/demo-posters` folder. They are not in this repository. Replace them with licensed images before any use beyond the course. The facts about each film were read from its English Wikipedia article and rewritten.
+`npm run demo:events` fills a Supabase project with sample events. Eleven use real films and their posters, by the project owner's decision of 22 December 2026. Those posters belong to the film studios and carry no free licence. The script downloads them from English Wikipedia, which hosts small copies as fair use, into the ignored `.qa/demo-posters` folder. They are not in this repository. Replace them with licensed images before any use beyond the course. The facts about each film were read from its English Wikipedia article and rewritten.
 
 The other sixteen events are invented, and so are their venues and organizers. Their posters are drawn by `src/app/lab/poster-art.ts`.
 
