@@ -384,7 +384,7 @@ export function realEvents(now) {
       ],
       venue: cineplexCity("Hall 2"),
       minutes: 152,
-      opens: 2,
+      opens: 1,
       count: 16,
       hours: ["18:00", "14:00"],
       tickets: [["Regular seat", 500]],
