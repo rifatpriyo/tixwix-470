@@ -72,7 +72,7 @@ export function EventView({
   preview?: React.ReactNode;
   /** What people who were there gave this organizer, in one line. */
   organizerAverage?: React.ReactNode;
-  /** The section with the chat, where the site has it. */
+  /** Tells the chat which event this is, where the site has it. */
   assistant?: React.ReactNode;
   /** The section with reviews. Never on a preview. */
   reviews?: React.ReactNode;

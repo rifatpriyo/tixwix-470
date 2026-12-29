@@ -30,6 +30,8 @@ export type OwnBooking = {
   complaints: BuyerComplaint[] | null;
 };
 
+const price = (minor: number | null) =>
+  minor === 0 ? "BDT 0, which is free" : bdt(minor);
 const when = (value: string | null) =>
   value ? `${dhakaDay(value)}, ${dhakaTime(value)}` : "time not set";
 
@@ -73,7 +75,7 @@ function eventSources(
       text: [
         ...event.tickets.map((ticket) =>
           [
-            `${ticket.name}: ${bdt(ticket.price_minor)}`,
+            `${ticket.name}: ${price(ticket.price_minor)}`,
             ticket.kind === "numbered" ? "numbered seats" : "no fixed seat",
             saleNote(ticket, now) ?? "on sale",
           ].join(", "),
@@ -146,18 +148,88 @@ function bookingSources({ care, complaints }: OwnBooking): Source[] {
   ];
 }
 
+const bookings = {
+  open: "Tickets can be bought now.",
+  sold_out: "Sold out.",
+  closed: "Not on sale now.",
+};
+const start = (text: string, most: number) =>
+  text.length > most ? `${text.slice(0, most).trimEnd()}…` : text;
+/** What the list of events says about one, and how its page begins. */
+const inShort = (event: EventDetail): Source => ({
+  title: event.title,
+  text: [
+    `${event.category} event. Next showtime: ${when(event.next_session)}${event.sessions.length > 1 ? ", and there are more" : ""}.`,
+    event.venue &&
+      `At ${[venueName(event.venue), event.venue.city].filter(Boolean).join(", ")}.`,
+    event.starting_price !== null &&
+      `Tickets from ${price(event.starting_price)}.`,
+    event.booking && bookings[event.booking],
+    start(event.description.replace(/\s+/g, " "), 300),
+  ]
+    .filter(Boolean)
+    .join(" "),
+});
+
 /** Everything the assistant may answer from, in the order it is numbered. */
-export const assistantSources = (
-  event: EventDetail,
-  known: Known,
-  booking: OwnBooking | null,
+export function assistantSources({
+  event,
+  known,
+  booking = null,
+  others = [],
+  all = [],
+  named = false,
   now = Date.now(),
-): Source[] => [
-  ...eventSources(event, known, now),
-  ...(booking ? bookingSources(booking) : []),
-  ...known.entries.map(({ kind, title, body }) => ({
-    title,
-    text: `${kinds[kind]} from the organizer: ${body}`,
-  })),
-  ...platformRules,
-];
+}: {
+  /** The event that the question is about, if there is one. */
+  event: EventDetail | null;
+  known: Known;
+  booking?: OwnBooking | null;
+  /** Other events that everybody can see, those that fit the question first. */
+  others?: EventDetail[];
+  /** Every event that is coming up, for "what is on?". */
+  all?: EventDetail[];
+  /** The customer is not on the event's page, so each source says its name. */
+  named?: boolean;
+  now?: number;
+}): Source[] {
+  const about = event
+    ? [
+        ...eventSources(event, known, now),
+        ...(booking ? bookingSources(booking) : []),
+        ...known.entries.map(({ kind, title, body }) => ({
+          title,
+          text: `${kinds[kind]} from the organizer: ${body}`,
+        })),
+      ].map((source) =>
+        named
+          ? { ...source, title: `${event.title}: ${source.title}` }
+          : source,
+      )
+    : [];
+  return [
+    ...about,
+    ...platformRules,
+    ...(all.length
+      ? [
+          {
+            title: "Upcoming events on TixWix",
+            text: all
+              .map((one) =>
+                [
+                  `${one.title} (${one.category})`,
+                  when(one.next_session),
+                  one.starting_price !== null &&
+                    `from ${price(one.starting_price)}`,
+                  one.booking && bookings[one.booking],
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              )
+              .join("\n"),
+          },
+        ]
+      : []),
+    ...others.map(inShort),
+  ];
+}

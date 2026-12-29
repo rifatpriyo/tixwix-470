@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { Suspense } from "react";
 import "@fontsource/geist/400.css";
 import "@fontsource/geist/500.css";
 import "@fontsource/geist/600.css";
@@ -8,10 +9,12 @@ import "@fontsource/geist/700.css";
 // one. Browsers fetch it only on pages that contain Bangla text.
 import "@fontsource-variable/anek-bangla/wdth.css";
 import "./globals.css";
+import { AssistantButton } from "@/components/assistant-button";
 import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
 import { appOrigin } from "@/lib/config";
 import { parseTheme, themeColor, themeCookie } from "@/lib/theme";
+import { siteHasAssistant } from "@/services/assistant";
 
 export const metadata: Metadata = {
   // Share images need a whole address.
@@ -28,6 +31,8 @@ const currentTheme = async () =>
 export async function generateViewport(): Promise<Viewport> {
   return { themeColor: themeColor[await currentTheme()] };
 }
+/** No page waits for it. */
+const Assistant = async () => (await siteHasAssistant()) && <AssistantButton />;
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export default async function RootLayout({
@@ -48,6 +53,9 @@ export default async function RootLayout({
           {children}
         </main>
         <Footer />
+        <Suspense>
+          <Assistant />
+        </Suspense>
       </body>
     </html>
   );

@@ -228,8 +228,9 @@ A list is complete: a row whose `id` is null is new, and one that is missing is 
 
 These need `DEEPSEEK_API_KEY` and `supabase/migrations/20270101090000_event_assistant.sql`; without them every request answers 503 with the code `ASSISTANT_UNAVAILABLE`, as it does when DeepSeek does not answer. Too many questions are a 429. See [the document](assistant.md).
 
-| Method | Path                                      | What it does                                                                                                                         |
-| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| POST   | `/api/events/[slug]/assistant`            | `{question, earlier?, booking?}` → `{answer, sources, suggestion}`, for signed-in people. `answer` is null when no source covers it. |
-| POST   | `/api/host/events/[id]/knowledge`         | `{id, kind, title, body, published}` → `{entry}`, for the event's host. `id` is null for a new entry (201).                          |
-| POST   | `/api/host/events/[id]/knowledge/[entry]` | `{"action":"delete"}` → `{deleted}`, for the event's host                                                                            |
+| Method | Path                                      | What it does                                                                                                                                                |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/assistant`                          | `{question, earlier?}` → the same answer as below, about upcoming events and the rules of the site. `events` in an answer lists other events that it names. |
+| POST   | `/api/events/[slug]/assistant`            | `{question, earlier?, booking?}` → `{answer, sources, suggestion}`, for signed-in people. `answer` is null when no source covers it.                        |
+| POST   | `/api/host/events/[id]/knowledge`         | `{id, kind, title, body, published}` → `{entry}`, for the event's host. `id` is null for a new entry (201).                                                 |
+| POST   | `/api/host/events/[id]/knowledge/[entry]` | `{"action":"delete"}` → `{deleted}`, for the event's host                                                                                                   |

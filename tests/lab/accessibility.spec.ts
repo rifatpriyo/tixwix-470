@@ -3,6 +3,9 @@ import { faults } from "../support/axe";
 import { open } from "./open";
 
 const screens = [
+  "chat",
+  "chat-signed-out",
+  "chat-booking",
   "home",
   "confirm-email",
   "forgot-password",

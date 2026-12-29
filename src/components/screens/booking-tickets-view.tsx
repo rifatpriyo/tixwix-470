@@ -68,6 +68,7 @@ export function BookingTicketsView({
     <BookingAssistant
       booking={id}
       slug={event.slug}
+      title={cards[0].ticket.event_title}
       care={care}
       complaints={complaints}
     />

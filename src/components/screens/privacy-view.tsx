@@ -72,18 +72,20 @@ export const PrivacyView = () => (
         body: (
           <>
             <p>
-              When you ask the assistant a question, TixWix sends it to
-              DeepSeek, a company that runs the language model. With it go the
-              information about the event, up to 8 earlier messages of the
-              conversation and, on the page of a booking, the seats, amounts and
-              state of that booking.
+              When you ask the assistant a question, TixWix sends it to another
+              company, which runs the language model. With it go information
+              about events, up to 8 earlier messages of the conversation and, on
+              the page of a booking, the seats, amounts and state of that
+              booking.
             </p>
             <p>
               Your name, your email address and your ticket codes are not sent,
               and email addresses and codes that you type are taken out. Other
               personal details that you type are sent, so please leave them out.
-              TixWix does not keep the conversation. It only remembers for 24
-              hours that you asked something, to limit how often.
+              The conversation stays in your browser until you start a new one,
+              sign out or close the tab. TixWix does not keep it. It only
+              remembers for 24 hours that you asked something, to limit how
+              often.
             </p>
           </>
         ),

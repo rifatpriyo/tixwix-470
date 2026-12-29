@@ -44,14 +44,16 @@ test("a host's rule answers a question, and a refund is confirmed in the chat", 
   await signIn(page, customer);
   await page.goto(`/checkout/${booking}/tickets`);
   await ready(page);
-  const chat = page.getByRole("region", { name: "Ask the assistant" });
+  const chat = page.getByRole("dialog", { name: "TixWix assistant" });
   const ask = async (question: string) => {
     await chat.getByLabel("Your question").fill(question);
-    await chat.getByRole("button", { name: "Ask", exact: true }).click();
+    await chat.getByRole("button", { name: "Send" }).click();
     await expect(chat.getByLabel("Your question")).toHaveValue("");
   };
+  await button(page, "Chat with the assistant").click();
+  await expect(chat).toContainText("Hello sir, how can I help you?");
   await ask("Are umbrellas fine?");
-  await expect(chat).toContainText("does not cover that");
+  await expect(chat).toContainText("Sorry sir, I do not have that information");
   await expect(
     chat.getByRole("button", { name: "Write a complaint" }),
   ).toBeVisible();
@@ -79,4 +81,23 @@ test("a host's rule answers a question, and a refund is confirmed in the chat", 
     page.getByText("Refunded · BDT 500 · 1 ticket", { exact: true }),
   ).toBeVisible();
   await fits(page);
+
+  // The same conversation goes on, on a page about no event.
+  await page.goto("/help");
+  await button(page, "Chat with the assistant").click();
+  await expect(chat.getByRole("log")).toContainText("Leave them outside.");
+  await ask("Where do I type a promo?");
+  await expect(chat.getByRole("log")).toContainText("typed in at checkout");
+  await ask("Thank you!");
+  await expect(chat.getByRole("log")).toContainText("You are welcome, sir.");
+
+  // It is gone for whoever comes next.
+  const kept = () => page.evaluate(() => sessionStorage.getItem("tixwix:chat"));
+  expect(await kept()).toContain("umbrellas");
+  await page.context().clearCookies();
+  await page.goto("/help");
+  await expect.poll(kept).toBeNull();
+  await button(page, "Chat with the assistant").click();
+  await expect(chat.getByRole("link", { name: "sign in" })).toBeVisible();
+  await expect(chat).not.toContainText("Leave them outside.");
 });
