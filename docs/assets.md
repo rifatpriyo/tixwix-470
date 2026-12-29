@@ -16,7 +16,7 @@ The TixWix ticket mark in `src/components/logo.tsx` and `src/app/icon.svg` was d
 
 `payment.png`, `receipt.png`, `payout.png` and `settlements.png` in `docs/images` show the design lab on 29 December 2026, with invented events and hosts.
 
-`hall.png`, `homepage.png` and `phone.png` in `docs/images` are screenshots of a production build of this site, taken on 23 December 2026. The events, people and venues in them are invented, and their posters come from `src/app/lab/poster-art.ts`. The ticket code in `phone.png` was made in a database that no longer exists. They replace the version 0.1 screenshot of 5 November 2026, which is still in Git history. The three pictures whose names begin with `stadium` were taken on 28 December 2026 from the design lab, `/lab/event-stadium`, with invented events too. Generated browser test reports stay out of Git.
+The pictures in `docs/images/readme` were taken on 30 December 2026 from the design lab and `npm run demo:local`, in both themes. `stadium-flight.webp` was recorded frame by frame from the 3D stadium in the design lab. The events, people and venues in them are invented, and their posters come from `src/app/lab/poster-art.ts`. The ticket code in them was made in a database that no longer exists. The three pictures whose names begin with `stadium` in `docs/images` were taken on 28 December 2026 from the design lab, `/lab/event-stadium`, with invented events too. Generated browser test reports stay out of Git.
 
 ## Demo events
 
