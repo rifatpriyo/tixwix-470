@@ -79,6 +79,8 @@ import {
   labHostComplaints,
   labPoints,
 } from "./aftercare-fixtures";
+import { AssistantButton } from "@/components/assistant-button";
+import { AssistantPlace } from "@/components/assistant-place";
 import { BookingTicketsView } from "@/components/screens/booking-tickets-view";
 import {
   AdminComplaintsView,
@@ -1471,6 +1473,45 @@ export const screens: Record<string, Screen> = {
           <LabSettlements first={labSettlements()} />
         ),
       ),
+  },
+  chat: {
+    title: "Chat with the assistant",
+    render: () => (
+      <div data-signed-in>
+        <HelpView />
+        <AssistantButton always />
+      </div>
+    ),
+  },
+  "chat-signed-out": {
+    title: "Chat, signed out, on an event's page",
+    render: () => (
+      <>
+        {event(labSlug.general)}
+        <AssistantPlace
+          slug={labSlug.general}
+          title={labEvent(labSlug.general)!.title}
+        />
+        <AssistantButton always />
+      </>
+    ),
+  },
+  "chat-booking": {
+    title: "Chat on the page of a booking",
+    render: () => (
+      <div data-signed-in>
+        <BookingTicketsView
+          id={labId(6, 0)}
+          cards={labTickets("valid").map((ticket) => ({ ticket, qr: null }))}
+          care={labCare("valid")}
+          event={labEvents()[0]}
+          demo
+          complaints={[]}
+          assistant
+        />
+        <AssistantButton always />
+      </div>
+    ),
   },
   "tickets-complaints": {
     title: "Tickets, complaints about the booking",

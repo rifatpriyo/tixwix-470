@@ -1,12 +1,16 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ context: vi.fn(), find: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  context: vi.fn(),
+  find: vi.fn(),
+  catalogue: vi.fn(),
+}));
 vi.mock("@/services/context", () => ({
   requestContext: mocks.context,
   pageContext: mocks.context,
 }));
 vi.mock("@/services/events", () => ({
-  publicEvents: () => ({ find: mocks.find }),
+  publicEvents: () => ({ find: mocks.find, catalogue: mocks.catalogue }),
 }));
 
 import { askAssistant } from "@/controllers/assistant";
@@ -106,6 +110,7 @@ beforeEach(() => {
     db,
     viewer: { id: id(8), email, roles: ["customer"] },
   });
+  mocks.catalogue.mockResolvedValue({ events: [], total: 0, pageSize: 12 });
   mocks.find.mockResolvedValue({
     id: event,
     host_id: id(9),
@@ -231,6 +236,97 @@ it("tries a broken answer once more, and says when the model is away", async () 
   expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
     "not-a-real-key",
   );
+});
+
+/** Two events of the public catalogue. */
+const listed = () => {
+  const one = (n: number, title: string, category: string) => ({
+    id: id(n),
+    host_id: id(9),
+    slug: `event-${n}`,
+    title,
+    category,
+    description: `All about ${title}.`,
+    organizer_name: "Rafiq Uddin",
+    venue: { name: "Padma Hall", address: "Road 2", city: "Sylhet" },
+    sessions: [
+      { id: id(n + 1), starts_at: "2099-11-01T13:00:00Z", ends_at: null },
+    ],
+    tickets: [{ id: id(n + 2), name: "Floor", price_minor: 30000 }],
+    next_session: "2099-11-01T13:00:00Z",
+    starting_price: 30000,
+    booking: "open",
+  });
+  return {
+    events: [
+      one(20, "Laugh Out Loud", "comedy"),
+      one(30, "Winter Jazz", "concert"),
+    ],
+    total: 2,
+    pageSize: 12,
+  };
+};
+async function askAnywhere(data: object) {
+  const reply = await askAssistant(
+    new Request(`${origin}/api/assistant`, {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify(data),
+    }),
+  );
+  return { status: reply.status, body: await reply.json() };
+}
+
+it("answers about the events that are on, from any page", async () => {
+  mocks.catalogue.mockResolvedValue(listed());
+  replies = [says("Winter Jazz is on 1 November, sir.", [1])];
+  const { status, body } = await askAnywhere({
+    question: "How much is it?",
+    earlier: [
+      { from: "customer", text: "Tell me about winter jazz" },
+      { from: "assistant", text: "It is a concert." },
+    ],
+  });
+  expect(status).toBe(200);
+  // The event of the question before, and a button that opens it.
+  expect(body).toMatchObject({
+    sources: ["Winter Jazz: About this event"],
+    events: [{ title: "Winter Jazz", slug: "event-30" }],
+  });
+  expect(rpc).toHaveBeenCalledWith("ask_assistant", {
+    p_event: id(30),
+    p_question: "How much is it? Tell me about winter jazz",
+  });
+  const text = JSON.stringify(model.calls[0].body);
+  expect(text).toContain("Laugh Out Loud");
+  for (const secret of ["Rafiq", ...[9, 20, 30, 31, 32].map(id)])
+    expect(text).not.toContain(secret);
+  expect(mocks.find).not.toHaveBeenCalled();
+});
+
+it("is polite without the model, and without counting a question", async () => {
+  expect((await ask({ question: "Hello!" })).body).toEqual({
+    answer: "Hello sir, how can I help you?",
+    sources: [],
+    suggestion: "none",
+  });
+  expect((await ask({ question: "ধন্যবাদ" })).body.answer).toContain("স্যার");
+  expect(model.calls).toEqual([]);
+  expect(rpc).not.toHaveBeenCalled();
+  // The model only says what kind it is. Its own words are not shown.
+  replies = [says("I am made by Somebody Ltd.", [], "about_me")];
+  const { answer } = (await ask({ question: "Which AI are you?" })).body;
+  expect(answer).toContain("I am the TixWix assistant");
+  expect(answer).not.toContain("Somebody");
+});
+
+it("may ask back, but not say a fact that way", async () => {
+  replies = [says("Which showtime do you mean, sir?", [], "clarify")];
+  expect((await ask({})).body.answer).toBe("Which showtime do you mean, sir?");
+  for (const fact of ["It is free.", "Did you know it costs BDT 5?"]) {
+    replies = [says(fact, [], "clarify")];
+    expect((await ask({})).body.answer).toBeNull();
+  }
 });
 
 it("is not there without a key", async () => {

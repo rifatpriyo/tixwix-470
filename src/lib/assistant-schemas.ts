@@ -6,7 +6,9 @@ import {
   mostOfEarlier,
   mostQuestion,
   mostTitle,
+  smallTalk,
   type Kind,
+  type SmallTalk,
 } from "@/lib/assistant";
 
 const words = (most: number, missing: string) =>
@@ -48,5 +50,13 @@ export type QuestionInput = z.infer<typeof questionSchema>;
 export const replySchema = z.object({
   answer: z.string().trim().min(1).max(4000),
   sources: z.array(z.unknown()).catch([]),
-  suggestion: z.enum(["none", "clarify", "complaint", "refund"]).catch("none"),
+  suggestion: z
+    .enum([
+      "none",
+      "clarify",
+      "complaint",
+      "refund",
+      ...(Object.keys(smallTalk) as SmallTalk[]),
+    ])
+    .catch("none"),
 });

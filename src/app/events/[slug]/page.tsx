@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
-import { AssistantChat } from "@/components/assistant-chat";
+import { AssistantPlace } from "@/components/assistant-place";
 import { EventReviews, OrganizerAverage } from "@/components/event-reviews";
 import { EventView } from "@/components/screens/event-view";
 import { pageSchema } from "@/lib/checkout";
@@ -142,7 +142,9 @@ export default async function EventPage({ params, searchParams }: Props) {
       organizerAverage={show((found) => (
         <OrganizerAverage ratings={found} />
       ))}
-      assistant={assistant && <AssistantChat slug={event.slug} />}
+      assistant={
+        assistant && <AssistantPlace slug={event.slug} title={event.title} />
+      }
       reviews={show(
         (found) => (
           <EventReviews

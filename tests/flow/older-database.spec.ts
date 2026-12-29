@@ -221,7 +221,7 @@ test("says that tickets cannot be sent, and everything else still works", async 
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByText("Ask the assistant")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Chat with the assistant" })).toHaveCount(0);
   }
   expect(
     await buyer.send(`events/${event.slug}/assistant`, { question: "Where?" }),

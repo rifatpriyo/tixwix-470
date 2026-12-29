@@ -220,6 +220,9 @@ body:has([data-workspace]) {
     &:has(.bottom-bar textarea) {
       scroll-padding-bottom: 13rem;
     }
+    &:has(.chat-button):not(:has(.bottom-bar)) {
+      scroll-padding-bottom: 6rem;
+    }
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
@@ -851,6 +854,14 @@ body:has([data-workspace]) {
   .needs-script {
     display: none !important;
   }
+}
+
+/* The way into the chat, above a bar at the bottom while there is one. */
+.chat-button {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+body:has(.bottom-bar:not([inert])) .chat-button {
+  bottom: 6.5rem;
 }
 
 /* The poster travels from its card to the event page. */

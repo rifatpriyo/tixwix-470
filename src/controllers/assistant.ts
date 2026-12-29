@@ -18,10 +18,12 @@ async function workflow(request: Request) {
   return { context, service: new AssistantService(context) };
 }
 
-export function askAssistant(request: Request, slug: string) {
+/** Without a slug the question comes from a page that is about no event. */
+export function askAssistant(request: Request, slug?: string) {
   return endpoint(async () => {
     const { context, service } = await workflow(request);
     const input = questionSchema.parse(await body(request));
+    if (slug === undefined) return json(await service.ask(null, input));
     const found = await visibleEvent(slug, async () => context);
     if (!found) throw new AppError(404, "Event unavailable.", "NOT_FOUND");
     return json(await service.ask(found.event, input));

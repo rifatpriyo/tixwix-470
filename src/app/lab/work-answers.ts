@@ -288,6 +288,37 @@ function seating(id: string, { version, layout }: LayoutInput): SeatingLayout {
 /** Answers the working pages: the editor, operations, promos, decisions, tickets
     to send, reviews and the door. The fixtures behind the page do not change. `?answer=409` or
     `?answer=offline` sets how every change ends. */
+/** An assistant that knows a few words. */
+function assistant(question: string) {
+  const has = (word: RegExp) => word.test(question.toLowerCase());
+  const [answer, sources, suggestion, events] = has(/refund|money/)
+    ? [
+        "Sorry to hear that, sir. You can get BDT 400 back for each ticket until 24 hours before the start.",
+        ["Your booking", "Refund policy of this event"],
+        "refund",
+      ]
+    : has(/coming up|concert/)
+      ? [
+          `These are coming up, sir:\n${labEvents()
+            .slice(0, 2)
+            .map(({ title }) => title)
+            .join("\n")}`,
+          ["Upcoming events on TixWix"],
+          "none",
+          labEvents()
+            .slice(0, 2)
+            .map(({ title, slug }) => ({ title, slug })),
+        ]
+      : has(/when|where/)
+        ? [
+            "It starts at 7 pm in Meghna Hall, Dhaka, sir.",
+            ["Venue", "Showtimes and free places"],
+            "none",
+          ]
+        : [null, [], "complaint"];
+  return json({ answer, sources, suggestion, events });
+}
+
 export function work(
   path: string,
   init?: RequestInit,
@@ -295,6 +326,10 @@ export function work(
   const page = window.location;
   const asked = new URLSearchParams(page.search).get("answer");
   const sent = () => JSON.parse(String(init?.body));
+  if (/^\/api\/(events\/[^/]+\/)?assistant$/.test(path))
+    return asked === "offline"
+      ? Promise.reject(new TypeError("No network"))
+      : assistant(sent().question);
   const area = path.match(
     /^\/api\/(host\/events|host\/invitations|host\/payouts|host\/payout-account|invitations|manage\/events|admin|admission|notifications|tickets|transfers|me\/reviews|reviews)(\/|$)/,
   );

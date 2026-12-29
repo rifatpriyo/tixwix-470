@@ -2,7 +2,7 @@ import "server-only";
 import { notReady } from "@/repositories/assistant";
 
 // The only file that knows which company answers. Another provider needs another
-// askModel, and another name in src/lib/assistant.ts for the note on the page.
+// askModel. The site does not name the company; docs/assistant.md does.
 
 /** Without a key there is no assistant anywhere on the site. */
 export const modelConfigured = () => !!process.env.DEEPSEEK_API_KEY;

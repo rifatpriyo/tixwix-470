@@ -10,6 +10,11 @@ export const platformRules: {
   text: string;
 }[] = [
   {
+    title: "TixWix: finding and booking",
+    question: "How do I book tickets?",
+    text: "Explore events lists what is on, with a search by title and filters. Open an event, choose a showtime, then your seats or the number of tickets, and go on to checkout. Booking needs an account, and looking around does not. After the payment your tickets are under My tickets.",
+  },
+  {
     title: "TixWix: holding seats",
     question: "How long are my seats held?",
     text: "Tickets you choose are held for 10 minutes while you pay. After that they are free for others again. One booking has at most 20 tickets.",
@@ -23,6 +28,16 @@ export const platformRules: {
     title: "TixWix: how refunds work",
     question: "How do I get a refund?",
     text: "The buyer asks for a refund on the booking's page, which opens from My tickets. The refund policy at the time of the purchase counts. A ticket that was checked in, canceled or passed on cannot be refunded. The tickets stop working at once, and work again only if the refund fails. The booking's page shows the steps Requested, Processing and Refunded with their times, and the refund goes back to the way it was paid. A result that is not certain is checked by a person.",
+  },
+  {
+    title: "TixWix: promo codes",
+    question: "Where do I use a promo code?",
+    text: "A promo code is typed in at checkout, before the payment starts, and the new total is shown at once. One booking takes one code, and not together with points.",
+  },
+  {
+    title: "TixWix: sold-out events and the waitlist",
+    question: "What if an event is sold out?",
+    text: "On the event's page you can join the waitlist for tickets that are sold out. When enough tickets come back, they are held for you for a limited time and you get a notice. Then accept and pay, or the tickets go to the next person. A place on the waitlist is not a ticket and costs nothing.",
   },
   {
     title: "TixWix: canceled or moved sessions",
@@ -43,6 +58,16 @@ export const platformRules: {
     title: "TixWix: complaints",
     question: "What if something went wrong?",
     text: "The buyer of a paid booking reports a problem on the booking's page and gets a case number. A booking has one open complaint at a time. The organizer answers first. Without an answer for 3 days, or when the answer does not help, the buyer can pass the case on to TixWix, and an administrator decides. An outcome moves no money.",
+  },
+  {
+    title: "TixWix: your account",
+    question: "How do I sign up, and what if I forget my password?",
+    text: "Create an account with your name, your email address and a password, and type in the code that comes by email. If you forget your password, choose Forgot password on the sign-in page: a code by email lets you set a new one.",
+  },
+  {
+    title: "TixWix: organizing an event",
+    question: "How can I sell tickets for my own event?",
+    text: "Sign in and send a host application from your account. An administrator looks at it. Once it is approved you can write events, and an administrator checks each event before it is published.",
   },
   {
     title: "TixWix: private events",

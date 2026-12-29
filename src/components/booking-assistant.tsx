@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AssistantChat } from "@/components/assistant-chat";
+import { createPortal } from "react-dom";
+import { AssistantPlace } from "@/components/assistant-place";
 import {
   consequences,
   refundStates,
@@ -16,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Notice } from "@/components/ui/notice";
 import { Select } from "@/components/ui/select";
 import { WordsForm } from "@/components/words-form";
+import { useChat } from "@/lib/chat";
 import { mostWords, topics, type BuyerComplaint } from "@/lib/complaints";
 import { bdt, textLang } from "@/lib/events";
 import type { BookingCare, RefundRecord } from "@/lib/post-purchase";
@@ -232,16 +234,19 @@ function ComplaintStep({
   );
 }
 
-/** The chat on the page of a booking. The assistant only suggests a refund or a
-    complaint. The person opens it, sees what the database says, and confirms. */
+/** What the chat can do on the page of a booking, shown under its last answer.
+    The assistant only suggests a refund or a complaint. The person opens it, sees
+    what the database says, and confirms. */
 export function BookingAssistant({
   booking,
   slug,
+  title,
   care,
   complaints,
 }: {
   booking: string;
   slug: string;
+  title: string;
   care: BookingCare;
   /** Null on a database without them. */
   complaints: BuyerComplaint[] | null;
@@ -250,48 +255,59 @@ export function BookingAssistant({
     what: "refund" | "complaint";
     question: string;
   }>();
+  const { turns, slot } = useChat();
+  const last = turns.at(-1);
+  // A new chat starts without the step of the one before.
+  if (step && !last) setStep(undefined);
   // The button that was pressed goes away with the step.
   const close = () => {
     setStep(undefined);
     document.getElementById("assistant-question")?.focus();
   };
   return (
-    <AssistantChat
-      slug={slug}
-      booking={booking}
-      actions={({ question, suggestion, answer }) =>
-        step?.what === "refund" ? (
-          <RefundStep booking={booking} care={care} onClose={close} />
-        ) : step?.what === "complaint" ? (
-          <ComplaintStep
-            booking={booking}
-            complaints={complaints ?? []}
-            words={step.question}
-            onClose={close}
-          />
-        ) : (
-          <div className="flex flex-wrap gap-3 empty:hidden">
-            {suggestion === "refund" && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setStep({ what: "refund", question })}
-              >
-                Choose tickets to refund
-              </Button>
-            )}
-            {complaints && (suggestion === "complaint" || !answer) && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setStep({ what: "complaint", question })}
-              >
-                Write a complaint
-              </Button>
-            )}
-          </div>
-        )
-      }
-    />
+    <>
+      <AssistantPlace slug={slug} title={title} booking={booking} />
+      {slot &&
+        last?.booking === booking &&
+        createPortal(
+          step?.what === "refund" ? (
+            <RefundStep booking={booking} care={care} onClose={close} />
+          ) : step?.what === "complaint" ? (
+            <ComplaintStep
+              booking={booking}
+              complaints={complaints ?? []}
+              words={step.question}
+              onClose={close}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-3 empty:hidden">
+              {last.suggestion === "refund" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setStep({ what: "refund", question: last.question })
+                  }
+                >
+                  Choose tickets to refund
+                </Button>
+              )}
+              {complaints &&
+                (last.suggestion === "complaint" || !last.answer) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      setStep({ what: "complaint", question: last.question })
+                    }
+                  >
+                    Write a complaint
+                  </Button>
+                )}
+            </div>
+          ),
+          slot,
+        )}
+    </>
   );
 }
